@@ -22,7 +22,7 @@ self.ASOBI_GAMES = [
   { id: 'dodge', cat: 'play', name: 'ドッジボール たいけつ', icon: '🏐', color: 'orange', tag: '対戦', who: '1人（CPUと たいせん）', desc: 'てまえの あかチームで CPUと ドッジボール。ジョイスティックで はしって、なげる・キャッチ・ジャンプ。ダッシュして なげると ひっさつ シュート！' },
   { id: 'kendo', cat: 'play', name: 'メン！コテ！ドウ！', icon: '🥋', color: 'berry', tag: '一人で', who: '1人', desc: 'まえから とんでくる ヘンな ものを しないで おとせ！ うえは メン、よこは コテ、まんなかは ドウ。かけごえも でるよ' },
   { id: 'bath', cat: 'play', name: 'おふろピカピカ大作戦', icon: '🛁', color: 'sky', tag: '一人で', who: '1人', desc: '3Dの おふろばを あわで シュー、スポンジで ゴシゴシ、シャワーで ザー！ どうぐを つかいわけて おふろの よごれ「ヨゴレン」を やっつけよう' },
-  { id: 'phone', cat: 'play', name: 'スマホを まもれ！', icon: '📱', color: 'orange', tag: '一人で', who: '1人', desc: 'ほどうきょうから おちる スマホ！ いい タイミングで クッションを なげて まもろう' },
+  { id: 'phone', cat: 'play', name: 'スマホを まもれ！', icon: '📱', color: 'orange', tag: '一人で', who: '1人', desc: '上から おちる スマホに、よこから クッションを なげて まもろう。はやすぎても おそすぎても スカッ！' },
   { id: 'bouken', hidden: true, cat: 'play', name: 'ぷっちーのぼうけん', icon: '🚩', color: 'grass', tag: '一人で', who: '1人', desc: 'はしって とんで てきを ふんで、ゴールの はたを めざす よこスクロール アクション' },
   { id: 'puchic', cat: 'play', name: 'ぷちぷちチャレンジ', icon: '🫧', color: 'sky', tag: '対戦', who: '1〜2人＋CPU', desc: 'ぷちぷちを つぶして とくてんを きそおう' },
   { id: 'kamizumo', cat: 'play', name: '紙ずもう', icon: '🤼', color: 'orange', tag: '対戦', who: '1〜2人', desc: 'トントン たたいて 紙の 力士を たたかわせよう。番付を 上がって 横綱へ' },
