@@ -491,7 +491,8 @@ function pickEnVoice() { try { const v = speechSynthesis.getVoices(); enVoice = 
 try { pickEnVoice(); speechSynthesis.addEventListener('voiceschanged', pickEnVoice); } catch (e) { }
 function sayEn(text) {
   if (!snd()) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/"/g, '')); u.lang = 'en-US'; if (enVoice) u.voice = enVoice; u.rate = .9; speechSynthesis.speak(u); } catch (e) { }
+  try { const u = new SpeechSynthesisUtterance(text.replace(/"/g, ''));   // かけごえの あとに ならべて よむ（とめない）
+ u.lang = 'en-US'; if (enVoice) u.voice = enVoice; u.rate = .9; speechSynthesis.speak(u); } catch (e) { }
 }
 const weakList = () => Kit.store.get('kendo:en:weak', []);
 function showEnMenu() {
@@ -552,7 +553,7 @@ function enAnswer(o) {
     E.ok++;
     for (const x of cur.objs) if (x !== o) x.cut = -1;
     if (E.cat === 'weak' || q.re) { const w = wl.find(w => w.key === q.key); if (w) { w.s = (w.s || 0) + 1; if (w.s >= 2) wl = wl.filter(x => x !== w); } }
-    E.fb = { ok: true, q, t: 0, dur: 1.5, pick: o.en, quick };
+    E.fb = { ok: true, q, t: 0, dur: Infinity, pick: o.en, quick };
   } else {
     G.combo = 0; G.shake = .3; if (snd()) Kit.sfx('bad'); Kit.vibrate && Kit.vibrate(80);
     if (o) o.wrong = 1.5; G.flash = .25;
@@ -564,13 +565,13 @@ function enAnswer(o) {
     const w = wl.find(w => w.key === q.key);
     if (w) { w.w = (w.w || 0) + 1; w.s = 0; } else wl.push({ cat: q.cat, txt: q.txt, right: q.right, opts: q.opts, tag: q.tag, rule: q.rule, hint: q.hint, full: q.full, key: q.key, w: 1, s: 0 });
     if (wl.length > 80) wl = wl.slice(-80);
-    E.fb = { ok: false, q, t: 0, dur: 3.2, pick: o ? o.en : '' };
+    E.fb = { ok: false, q, t: 0, dur: Infinity, pick: o ? o.en : '' };
   }
   Kit.store.set('kendo:en:weak', wl);
   setTimeout(() => sayEn(q.full), ok ? 250 : 400);
   hud();
 }
-function enSkip() { const E = G && G.en; if (E && E.fb && E.fb.t > .5) E.fb.t = E.fb.dur; }
+function enSkip() { const E = G && G.en; if (E && E.fb && E.fb.t > .5) { E.fb.dur = 0; Kit.sfx && Kit.sfx('tap'); try { speechSynthesis.cancel(); } catch (e) { } } }
 function enStep(dt) {
   const E = G.en;
   for (const o of G.objs) { o.wrong = Math.max(0, o.wrong - dt); }
@@ -661,7 +662,7 @@ function enDraw(t, dt) {
     cx.fillText(fb.ok ? (fb.quick ? '⭕ せいかい！ はやわざ +5' : '⭕ せいかい！') : `${fb.pick ? '❌' : '⏰ じかんぎれ'} こたえは「${fb.q.right}」`, W / 2, y + hh * .24);
     cx.font = `900 ${Math.min(15, W * .038)}px 'Zen Maru Gothic', sans-serif`; cx.fillStyle = '#2a1000';
     const rl = wrapLines(fb.q.rule, W - 44, cx.font); rl.slice(0, 2).forEach((ln, i) => cx.fillText(ln, W / 2, y + hh * .55 + i * 19));
-    if (!fb.ok && fb.t > .5) { cx.font = `700 11px 'Zen Maru Gothic', sans-serif`; cx.fillStyle = '#8a6a4a'; cx.fillText('タップで つぎへ', W / 2, y + hh - 9); }
+    if (fb.t > .5) { cx.globalAlpha = a * (.65 + Math.sin(t * 5) * .35); cx.font = `900 13px 'Zen Maru Gothic', sans-serif`; cx.fillStyle = '#1f5ad8'; cx.fillText('▶ タップで つぎの 問題へ', W / 2, y + hh - 11); }
     cx.restore();
   }
 }
