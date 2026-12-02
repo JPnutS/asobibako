@@ -72,7 +72,7 @@
   </div></div>
   <div class="over" id="enOv" hidden><div class="card">
     <div class="ttl" style="color:#1f5ad8">🔤 English どうじょう</div>
-    <p>文の <b>［？］</b> に 入る ことばを 4つの まとから えらんで うとう！ <b>まとを タップ</b> しても、メン・コテ・ドウの わざでも OK。1回 20問。</p>
+    <p>文の <b>［？］</b> に 入る ことばを 4つの まとから えらんで うとう！ うちかたは いつもと おなじ：<b>メン</b>＝上から下へ ながく、<b>ドウ</b>＝よこに、<b>コテ</b>＝みじかく か タップ（<b>画面の 左がわ</b>なら 左の コテ、<b>右がわ</b>なら 右の コテ）。1回 20問。</p>
     <div class="cats" id="enCats"></div>
     <div class="best" id="enTotal"></div>
     <button class="btn" id="enBack">もどる</button>
@@ -399,12 +399,7 @@ function classify(dx, dy) {
 function endSwipe() {
   const s = sw; sw = null; if (!s) return;
   const a = s.pts[0], b = s.pts[s.pts.length - 1];
-  if (G && G.en && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40) {   // English：まとを タップ
-    if (G.en.fb) { enSkip(); return; }
-    let best = null, bd = ringR() * 1.6;
-    for (const [k2, sd] of [['men', 1], ['kote', -1], ['kote', 1], ['dou', 1]]) { const p = laneTarget(k2, sd), d = Math.hypot(p.x - a[0], p.y - a[1]); if (d < bd) { bd = d; best = [k2, sd]; } }
-    if (best) swing(best[0], best[1]); return;
-  }
+  if (G && G.en && G.en.fb) { enSkip(); return; }   // English：せつめい中は タップで つぎへ
   const k = classify(b[0] - a[0], b[1] - a[1]); if (!k) return;
   swing(k, a[0] < W / 2 ? -1 : 1);
 }
@@ -540,7 +535,8 @@ function enSwing(k, side) {
   if (E.fb) { enSkip(); return; }
   if (!E.cur) return;
   const o = E.cur.objs.find(o => o.lane === k && (k !== 'kote' || o.side === side));
-  if (!o || o.u < .08) return;
+  voice(k);
+  if (!o || o.u < .08) { if (snd()) whoosh(); return; }
   G.swing = { t: 0, ...objPos(o), k }; if (snd()) whoosh();
   enAnswer(o);
 }
@@ -894,7 +890,7 @@ Kit.bar({ id: 'kendo', title: '🥋 メン！コテ！ドウ！', help: `
     <li>ときどき じけん：はやい、たくさん、くねくね、コースが かわる、チカチカ、でっかい</li>
     <li>🎤 メニューの「じぶんの かけごえを ろくおん」で、じぶんの こえ（または おんせい ファイル）を かけごえに できる。ろくおんは この きかいの 中だけに のこる</li>
     <li>キーボード：↑ か J＝メン、← か K＝コテ、→ か L＝ドウ</li>
-    <li>🔤 English どうじょう：英文の［？］に 入る ことばを 4つの まとから えらんで うつ（まとを タップでも OK）。be動詞・3単現・過去形・進行形・代名詞・can / will・疑問詞・前置詞。こたえの あとに 正しい文の 読みあげと ルールが でる。まちがえた 問題は その回の 中で もう一度 でて、「にがて」にも たまる。キーボード：↑＝メン ←→＝コテ ↓＝ドウ</li>
+    <li>🔤 English どうじょう：英文の［？］に 入る ことばを 4つの まとから えらんで うつ。うちかたは いつもと おなじ（コテは 画面の 左がわ・右がわで 左右の コテを うちわける）。be動詞・3単現・過去形・進行形・代名詞・can / will・疑問詞・前置詞。こたえの あとに 正しい文の 読みあげと ルールが でる。まちがえた 問題は その回の 中で もう一度 でて、「にがて」にも たまる。キーボード：↑＝メン ←→＝コテ ↓＝ドウ</li>
   </ul>` });
 resize(); showMenu(); requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__t = { get G() { return G; }, newGame, swing, step, spawn, classify, objPos, enStart, enSkip, laneTarget, showEnMenu };
