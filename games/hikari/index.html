@@ -819,8 +819,8 @@ function drawProt() {
     cx.strokeStyle = t % 10 === 0 ? 'rgba(235,245,255,.95)' : 'rgba(210,235,255,.7)'; cx.lineWidth = t % 10 === 0 ? 1.4 : 1;
     cx.beginPath(); cx.moveTo(co * R, si * R); cx.lineTo(co * (R - L), si * (R - L)); cx.stroke();
     if (t % 10 === 0) {
-      cx.save(); cx.translate(co * (R - 22), si * (R - 22)); cx.rotate(Math.atan2(si, co) + Math.PI / 2); cx.font = `900 10px sans-serif`; cx.fillStyle = '#ffffff'; cx.fillText(String(180 - t), 0, 0); cx.restore();
-      cx.save(); cx.translate(co * (R - 35), si * (R - 35)); cx.rotate(Math.atan2(si, co) + Math.PI / 2); cx.font = `700 8.5px sans-serif`; cx.fillStyle = '#ffb36b'; cx.fillText(String(t), 0, 0); cx.restore();
+      cx.save(); cx.translate(co * (R - 22), si * (R - 22)); cx.rotate(Math.atan2(si, co) + (sg < 0 ? 1 : -1) * Math.PI / 2); cx.font = `900 10px sans-serif`; cx.fillStyle = '#ffffff'; cx.fillText(String(180 - t), 0, 0); cx.restore();
+      cx.save(); cx.translate(co * (R - 35), si * (R - 35)); cx.rotate(Math.atan2(si, co) + (sg < 0 ? 1 : -1) * Math.PI / 2); cx.font = `700 8.5px sans-serif`; cx.fillStyle = '#ffb36b'; cx.fillText(String(t), 0, 0); cx.restore();
     }
   }
   cx.strokeStyle = 'rgba(235,245,255,.95)'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-R, 0); cx.lineTo(R, 0); cx.stroke();
@@ -834,7 +834,7 @@ function prSnapAngle(a) {
   for (const c of [base, base + 180, base - 180, base + 90, base - 90]) if (Math.abs(a - c) < 4) return c;
   return Math.round(a);
 }
-function prPlace() { const g = Q.g, P = g.given[0] ? g.given[0].b : (g.P || g.O || { x: W / 2, y: H / 2 }); Q.pr.x = P.x; Q.pr.y = P.y; Q.pr.a = g.ang || 0; Q.pr.flip = !!(Q.q.type === 'refr2' && Q.q.below); }
+function prPlace() { const g = Q.g, P = g.given[0] ? g.given[0].b : (g.P || g.O || { x: W / 2, y: H / 2 }); Q.pr.x = P.x; Q.pr.y = P.y; Q.pr.a = g.ang || 0; Q.pr.flip = Q.q.type.startsWith('refr') ? !(Q.q.type === 'refr2' && Q.q.below) : false; }
 
 // ---- かいた 線
 const anchors = () => {
@@ -881,8 +881,9 @@ function qualRefr(seg, nx) { // 屈折：曲がる むきが あっていて 角
   const into = V.dot(seg.d, nx.nn) < 0, same = Math.abs(nx.dir.x) < .02 || Math.sign(seg.d.x) === Math.sign(nx.dir.x);
   const phi = Math.acos(clamp(-V.dot(seg.d, nx.nn), -1, 1)) / DEG, n1 = MED[nx.m1].n, n2 = MED[nx.m2].n;
   const bendOK = into && same && (n1 < n2 ? phi < nx.inc - 1.5 : phi > nx.inc + 1.5 && phi < 89.5);
-  if (err <= 4) return 2;
-  if (bendOK) return Math.abs(phi - nx.out) <= 10 ? 2 : 1;
+  // 屈折角の 数字が 出ているので、分度器で ねらった 角度で 採点
+  if (err <= 3) return 2;
+  if (err <= 7 || (bendOK && Math.abs(phi - nx.out) <= 10)) return 1;
   return 0;
 }
 function gradeQ() {
@@ -910,8 +911,12 @@ function gradeQ() {
 }
 function qText(q) {
   if (q.type === 'refl') return ['鏡で 反射した 光を 引こう', q.showInc ? `入射角は ${q.inc}°。📐 分度器で 同じ角度を ねらおう` : '📐 分度器で 入射角を はかって、同じ角度で 反射の 光を 引こう'];
-  if (q.type === 'refr2') return [`${NAME(q.m1)} → ${NAME(q.m2)}。境界面を 通った あとの 光を 引こう`, '屈折？ 全反射？ 光が 当たった 点から ドラッグ'];
-  if (q.type === 'refr3') return [`空気 → ${NAME(q.m)} → 空気。${NAME(q.m)}の 中と、出た あとの 光を 引こう`, `まず ${NAME(q.m)}の中を 下の 境界面まで。つぎに そこから 空気へ`];
+  if (q.type === 'refr2') {
+    const n1 = MED[q.m1].n, n2 = MED[q.m2].n, sn = n1 / n2 * Math.sin(q.inc * DEG), crit = n1 > n2 ? Math.round(Math.asin(n2 / n1) / DEG) : 0;
+    const info = sn > 1 ? `入射角 ${q.inc}°。${NAME(q.m1)}から 空気へは、入射角が ${crit}° を こえると 全反射` : `入射角 ${q.inc}° → <b>屈折角 ${Math.round(Math.asin(sn) / DEG)}°</b>${crit ? `（${crit}° を こえると 全反射）` : ''}`;
+    return [`${NAME(q.m1)} → ${NAME(q.m2)}。境界面を 通った あとの 光を 引こう`, `${info}。📐 分度器で 法線から はかって 引こう`];
+  }
+  if (q.type === 'refr3') { const o = Math.round(Math.asin(Math.sin(q.inc * DEG) / MED[q.m].n) / DEG); return [`空気 → ${NAME(q.m)} → 空気。${NAME(q.m)}の 中と、出た あとの 光を 引こう`, `入射角 ${q.inc}° → <b>${NAME(q.m)}の中の 屈折角 ${o}°</b>。下の 境界面で 出るときの 屈折角は？（📐 分度器で）`]; }
   if (q.type === 'lensRay') return ['凸レンズを 通った あとの 光を 引こう', { par: '光軸に 平行な 光', cen: 'レンズの 中心を 通る 光', foc: '手前の 焦点を 通る 光' }[q.kind] + '。焦点や 中心の 点に よせると ぴたっと 合う'];
   if (q.type === 'lensDraw') return ['作図して、ろうそくの ほのおの 先の 像を 見つけよう', 'ほのおの 先から 光を 2本 以上 引き、交わる 点を タップ'];
   return ['鏡に うつる ろうそくの ほのおの 先の 像は どこ？', '📐 分度器で 鏡に 垂直な 線を ねらって、同じ きょりの 所を タップ'];
@@ -932,8 +937,8 @@ function qExplain(q, g) {
 function qSteps() {
   const q = Q.q, c0 = Q.segs.length ? childOf(0) : -1;
   if (q.type === 'refl') return [['📐 分度器を 出して 入射角を はかる', Q.pr.on], ['反射した 光を 引く', c0 >= 0], ['「↺ 1°／1° ↻」で 角度を ぴったり合わせる', c0 >= 0 && Q.tweaked]];
-  if (q.type === 'refr2') return [['光が 当たった点から、つぎの 光を 引く', c0 >= 0]];
-  if (q.type === 'refr3') return [[`${NAME(q.m)}の 中の 光を 引く（下の 境界面まで）`, c0 >= 0], ['下の 境界面から 空気へ 出た 光を 引く', c0 >= 0 && childOf(c0) >= 0]];
+  if (q.type === 'refr2') return [['📐 分度器で 法線から 屈折角を はかる', Q.pr.on], ['光が 当たった点から、つぎの 光を 引く', c0 >= 0], ['「↺ 1°／1° ↻」で ぴったり 合わせる', c0 >= 0 && Q.tweaked]];
+  if (q.type === 'refr3') return [['📐 分度器で 屈折角を ねらう', Q.pr.on], [`${NAME(q.m)}の 中の 光を 引く（下の 境界面まで）`, c0 >= 0], ['下の 境界面に 分度器を うつして、空気へ 出た 光を 引く', c0 >= 0 && childOf(c0) >= 0]];
   if (q.type === 'lensRay') return [['レンズの 点から、レンズを 通った あとの 光を 引く', c0 >= 0]];
   if (q.type === 'lensDraw') {
     const src = Q.segs.map((s, i) => [s, i]).filter(([s]) => s.par === -1);
@@ -978,7 +983,7 @@ const quiz = {
     renderCtrl();
   },
   start() { Q.phase = 'ask'; Q.i = 0; Q.score = 0; Q.marks = []; this.next(); },
-  next() { Q.q = makeQ(pick(QPOOL[Q.cat]), Q.i); Q.hint = false; Q.res = null; Q.phase = 'ask'; Q.pr.on = Q.q.type === 'refl' && Q.i === 0 ? true : Q.pr.on && (Q.q.type === 'refl' || Q.q.type === 'mirImg' || Q.q.type.startsWith('refr')); this.initQ(); renderCtrl(); },
+  next() { Q.q = makeQ(pick(QPOOL[Q.cat]), Q.i); Q.hint = false; Q.res = null; Q.phase = 'ask'; Q.pr.on = Q.q.type === 'refl' || Q.q.type.startsWith('refr') ? (Q.i === 0 || Q.prWant !== false) : false; this.initQ(); renderCtrl(); },
   submit() {
     let r = gradeQ(); if (Q.hint && r === 2) r = 1.5;
     Q.res = r; Q.score += r === 2 ? 3 : r === 1.5 ? 2 : r; Q.marks.push(r); Q.phase = 'show';
@@ -1018,7 +1023,7 @@ const quiz = {
         if (g.u) { dashLine(g.P, V.add(g.P, V.mul(nrm, Math.min(H * .6, 300))), 'rgba(255,255,255,.7)', 2, [8, 6]); const t = V.add(g.P, V.mul(nrm, Math.min(H * .6, 300) + 10)); tag('法線', t.x, t.y, '#fff', 12); }
         else for (const sg of Q.segs) if (sg.hit >= 0) dashLine({ x: sg.b.x, y: sg.b.y - 90 }, { x: sg.b.x, y: sg.b.y + 90 }, 'rgba(255,255,255,.6)', 1.5, [7, 5]);
       }
-      if ((q.type === 'refl' && (q.showInc || hint)) || (q.type.startsWith('refr') && (q.normal || hint))) arcMark(s0.b, V.ang(g.u ? g.n : (q.type === 'refr2' && q.below ? { x: 0, y: 1 } : { x: 0, y: -1 })), V.ang(V.sub(s0.a, s0.b)), 46, C.inc, `入射角 ${q.inc}°`);
+      if ((q.type === 'refl' && (q.showInc || hint)) || q.type.startsWith('refr')) arcMark(s0.b, V.ang(g.u ? g.n : (q.type === 'refr2' && q.below ? { x: 0, y: 1 } : { x: 0, y: -1 })), V.ang(V.sub(s0.a, s0.b)), 46, C.inc, `入射角 ${q.inc}°`);
       if (Q.hint && !show && q.type.startsWith('refr')) dashLine(s0.b, V.add(s0.b, V.mul(s0.d, 130)), 'rgba(255,120,120,.5)', 1.5, [3, 5]);
     }
     if (q.type === 'mirImg' && hint) dashLine(V.add(g.O, V.mul(g.n, g.ch * 0)), V.sub(g.O, V.mul(g.n, Math.min(W, H) * .8)), 'rgba(255,211,107,.6)', 1.5, [3, 5]);
@@ -1076,7 +1081,7 @@ const quiz = {
       return `<span class="big">${head}</span><span class="sub">${qExplain(Q.q, Q.g)}</span>`;
     }
     const [a, b] = qText(Q.q);
-    const nh = Q.hint && Q.q.type.startsWith('refr') ? `<span class="sub">💡 屈折率（光の 進みにくさ）：空気 1.00 ＜ 水 1.33 ＜ ガラス 1.5。<b>屈折率が 大きい 物質に 入る</b>と 法線に 近づき、<b>小さい 物質に 出る</b>と 法線から はなれる。${Q.q.type === 'refr2' && Q.q.m1 !== 'air' ? `${NAME(Q.q.m1)}から 空気へは 入射角が 約${Math.round(Math.asin(1 / MED[Q.q.m1].n) / DEG)}°を こえると 全反射。` : ''}</span>` : '';
+    const nh = Q.hint && Q.q.type.startsWith('refr') ? `<span class="sub">💡 屈折率（光の 進みにくさ）：空気 1.00 ＜ 水 1.33 ＜ ガラス 1.5。<b>屈折率が 大きい 物質に 入る</b>と 法線に 近づき、<b>小さい 物質に 出る</b>と 法線から はなれる。${Q.q.type === 'refr3' ? `出るときは 光の 道すじを 逆に たどるのと 同じ → 屈折角は 最初の 入射角（${Q.q.inc}°）と 同じ。` : ''}${Q.q.type === 'refr2' && Q.q.m1 !== 'air' ? `${NAME(Q.q.m1)}から 空気へは 入射角が 約${Math.round(Math.asin(1 / MED[Q.q.m1].n) / DEG)}°を こえると 全反射。` : ''}</span>` : '';
     return `<span class="big">${a}</span><span class="sub">${b}</span>${nh}`;
   },
   ctrl(c) {
@@ -1088,7 +1093,7 @@ const quiz = {
     }
     if (Q.phase === 'ask') {
       const t = Q.q.type, tools = [];
-      if (t !== 'lensRay' && t !== 'lensDraw') tools.push([Q.pr.on ? '📐 分度器：オン' : '📐 分度器', () => { Q.pr.on = !Q.pr.on; if (Q.pr.on) prPlace(); renderCtrl(); }, Q.pr.on ? 'is-sun' : '']);
+      if (t !== 'lensRay' && t !== 'lensDraw') tools.push([Q.pr.on ? '📐 分度器：オン' : '📐 分度器', () => { Q.pr.on = !Q.pr.on; Q.prWant = Q.pr.on; if (Q.pr.on) prPlace(); renderCtrl(); }, Q.pr.on ? 'is-sun' : '']);
       if (Q.pr.on && t !== 'lensRay' && t !== 'lensDraw') tools.push(['🔃 うらがえす', () => { Q.pr.flip = !Q.pr.flip; }], ['📍 もとの 位置', () => prPlace()]);
       tools.push([Q.hint ? '💡 ヒント 表示中' : '💡 ヒント', () => { Q.hint = true; renderCtrl(); }, Q.hint ? 'is-sun' : '']);
       c.appendChild(btnRow(tools));
