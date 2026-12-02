@@ -38,6 +38,17 @@
   .vbtns button:disabled { opacity: .4; }
   .vst { grid-column: 2; font-size: .8rem; font-weight: 700; color: #8a6a4a; }
   @keyframes blink { to { opacity: .6; } }
+  .btn.en { background: linear-gradient(135deg, #3aa0ff, #1f5ad8); color: #fff; box-shadow: 0 4px 0 #0f2a7a; }
+  .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cat { appearance: none; border: none; border-radius: 14px; padding: 10px 8px; text-align: left; cursor: pointer; background: #eef5ff; color: #1a2a4a; box-shadow: 0 3px 0 rgba(0,0,0,.12); font: 900 1rem 'Zen Maru Gothic', sans-serif; display: grid; gap: 2px; }
+  .cat small { font-weight: 700; font-size: .74rem; color: #4a6a8a; }
+  .cat .st { color: #f0a020; font-size: .85rem; letter-spacing: 1px; }
+  .cat.wide { grid-column: 1 / -1; }
+  .cat.mix { background: #fff3d6; } .cat.weak { background: #ffe4e4; }
+  .cat:disabled { opacity: .45; }
+  .mlist { display: grid; gap: 6px; max-height: 34vh; overflow: auto; }
+  .mlist div { background: #fff1ef; border-radius: 12px; padding: 7px 10px; font-weight: 700; font-size: .88rem; line-height: 1.5; }
+  .mlist b { color: #1f5ad8; } .mlist small { display: block; color: #8a4a3a; font-size: .78rem; }
 </style>
 </head>
 <body>
@@ -56,7 +67,15 @@
     </ul>
     <div class="best" id="mBest"></div>
     <button class="btn main" id="mStart">はじめ！</button>
+    <button class="btn en" id="mEn">🔤 English どうじょう（4たく）</button>
     <button class="btn" id="mVoice">🎤 じぶんの かけごえを ろくおん</button>
+  </div></div>
+  <div class="over" id="enOv" hidden><div class="card">
+    <div class="ttl" style="color:#1f5ad8">🔤 English どうじょう</div>
+    <p>文の <b>［？］</b> に 入る ことばを 4つの まとから えらんで うとう！ <b>まとを タップ</b> しても、メン・コテ・ドウの わざでも OK。1回 20問。</p>
+    <div class="cats" id="enCats"></div>
+    <div class="best" id="enTotal"></div>
+    <button class="btn" id="enBack">もどる</button>
   </div></div>
   <div class="over" id="voiceOv" hidden><div class="card">
     <div class="ttl">🎤 かけごえ ろくおん</div>
@@ -67,6 +86,149 @@
   <div class="over" id="resOv" hidden><div class="card" id="resCard"></div></div>
 </div>
 <script src="../../common/kit.js"></script>
+<script>
+/* ---------- English どうじょう：4たくの もんだいを つくる ---------- */
+window.KEN = (() => {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // どうし（ぷちぷちEnglish と おなじ ルール）
+  const RAW = {
+    plain: [['play', '遊ぶ', 'soccer'], ['watch', '見る', 'TV'], ['help', '手伝う', 'my mother'], ['cook', '料理する', 'curry'], ['clean', '掃除する', 'the room'], ['walk', '歩く', 'to school'], ['visit', '訪れる', 'Kyoto'], ['open', '開ける', 'the door'], ['wash', '洗う', 'the dishes'], ['listen', '聞く', 'to music'], ['want', 'ほしい', 'a new bike']],
+    e: [['like', '好きだ', 'cats'], ['live', '住む', 'in Osaka'], ['use', '使う', 'a computer'], ['dance', '踊る', 'at the party'], ['practice', '練習する', 'the piano'], ['make', '作る', 'a cake'], ['write', '書く', 'a letter'], ['ride', '乗る', 'a bike'], ['have', '持っている', 'a dog'], ['come', '来る', 'home']],
+    y: [['study', '勉強する', 'English'], ['try', 'やってみる', 'natto'], ['carry', '運ぶ', 'a big box'], ['cry', '泣く', 'a lot']],
+    dbl: [['stop', '止める', 'the car'], ['run', '走る', 'in the park'], ['swim', '泳ぐ', 'in the sea'], ['sit', '座る', 'on the bench'], ['get', '手に入れる', 'a present'], ['begin', '始める', 'the lesson']],
+    es: [['go', '行く', 'to the library'], ['watch', '見る', 'a movie'], ['teach', '教える', 'math'], ['wash', '洗う', 'the car'], ['do', 'する', 'my homework'], ['catch', '捕まえる', 'a ball']],
+    irr: [['eat', '食べる', 'sushi'], ['see', '見る', 'a rainbow'], ['buy', '買う', 'a comic'], ['take', '撮る', 'a picture'], ['read', '読む', 'a book'], ['drink', '飲む', 'milk'], ['sing', '歌う', 'a song'], ['speak', '話す', 'English'], ['meet', '会う', 'my friend'], ['find', '見つける', 'a coin'], ['give', 'あげる', 'her a flower'], ['know', '知っている', 'the answer'], ['say', '言う', '"Thank you"'], ['tell', '話す', 'a story'], ['sleep', '眠る', 'well'], ['draw', '描く', 'a picture'], ['fly', '飛ばす', 'a kite'], ['win', '勝つ', 'the game'], ['lose', 'なくす', 'my key'], ['think', '考える', 'about it']],
+  };
+  const PAST = { go: 'went', come: 'came', eat: 'ate', see: 'saw', have: 'had', make: 'made', take: 'took', get: 'got', give: 'gave', write: 'wrote', run: 'ran', swim: 'swam', sit: 'sat', buy: 'bought', think: 'thought', say: 'said', tell: 'told', know: 'knew', find: 'found', meet: 'met', speak: 'spoke', teach: 'taught', catch: 'caught', sing: 'sang', drink: 'drank', begin: 'began', do: 'did', read: 'read', sleep: 'slept', ride: 'rode', draw: 'drew', fly: 'flew', win: 'won', lose: 'lost' };
+  const DBL = new Set(['stop', 'plan', 'drop', 'run', 'swim', 'sit', 'get', 'put', 'begin', 'win']);
+  const VERBS = []; const seen = new Set();
+  Object.values(RAW).forEach(l => l.forEach(([b, ja, o]) => { if (seen.has(b + o)) return; seen.add(b + o); VERBS.push({ b, ja, o }); }));
+  const consY = b => b.endsWith('y') && !'aeiou'.includes(b[b.length - 2]);
+  function past(b) { if (PAST[b]) return [PAST[b], 'past_irr']; if (b.endsWith('e')) return [b + 'd', 'past_d']; if (consY(b)) return [b.slice(0, -1) + 'ied', 'past_ied']; if (DBL.has(b)) return [b + b.slice(-1) + 'ed', 'past_dbl']; return [b + 'ed', 'past_ed']; }
+  function ing(b) { if (b === 'see') return ['seeing', 'ing']; if (b.endsWith('e')) return [b.slice(0, -1) + 'ing', 'ing_e']; if (DBL.has(b)) return [b + b.slice(-1) + 'ing', 'ing_dbl']; return [b + 'ing', 'ing']; }
+  function s3(b) { if (b === 'have') return ['has', 's3_has']; if (consY(b)) return [b.slice(0, -1) + 'ies', 's3_ies']; if (/(s|x|ch|sh|o)$/.test(b)) return [b + 'es', 's3_es']; return [b + 's', 's3']; }
+  // よく ある まちがい（ありえない 形は のぞく）
+  const okDbl = b => /(^|[^aeiou])[aeiou][bdgklmnprt]$/.test(b) && b.length <= 5;
+  function badPast(b) { const nb = b.endsWith('e') ? b.slice(0, -1) : b, s = new Set([b + 'ed', nb + 'ed']); if (okDbl(b)) s.add(b + b.slice(-1) + 'ed'); if (b.endsWith('y')) { s.add(b.slice(0, -1) + 'ied'); s.add(b + 'ed'); } if (PAST[b]) { s.add(b + 'ed'); s.add(PAST[b] + 'ed'); } s.delete(past(b)[0]); return [...s].filter(w => !/(.)\1\1/.test(w)); }
+  function badIng(b) { const nb = b.endsWith('e') ? b.slice(0, -1) : b, s = new Set([b + 'ing', nb + 'ing']); if (okDbl(b)) s.add(b + b.slice(-1) + 'ing'); s.delete(ing(b)[0]); return [...s].filter(w => !/(.)\1\1/.test(w)); }
+  function badS3(b) { const s = new Set([b + 's']); if (!b.endsWith('e')) s.add(b + 'es'); if (b.endsWith('y')) { s.add(b.slice(0, -1) + 'ies'); s.add(b + 's'); } if (b === 'have') s.add('haves'); s.delete(s3(b)[0]); return [...s]; }
+  // しゅご
+  const S3 = [['He', 'he'], ['She', 'she'], ['Ken', 'Ken'], ['Yui', 'Yui'], ['My sister', 'your sister'], ['Tom', 'Tom'], ['My dog', 'your dog']];
+  const PL = [['We', 'you'], ['They', 'they'], ['Ken and Yui', 'Ken and Yui'], ['My parents', 'your parents'], ['You', 'I']];
+  const subj = () => { const r = Math.random(); if (r < .5) return { s: pick(S3), k: 's3' }; if (r < .72) return { s: ['I', 'you'], k: 'I' }; return { s: pick(PL), k: 'pl' }; };
+  const RULE = {
+    be_I: 'I のときは am', be_s3: 'He / She / 1人・1ぴき（3人称単数）は is', be_pl: 'You / We / They / 2人以上は are',
+    was: '過去の be動詞：I・3人称単数 → was', were: '過去の be動詞：You・2人以上 → were',
+    s3: '3人称単数・現在 → 動詞に s', s3_es: 's / x / ch / sh / o で終わる → es', s3_ies: '子音字＋y → y を i に変えて es', s3_has: 'have の 3単現は has',
+    base: 'I / You / 2人以上 の現在 → 動詞は そのまま（原形）',
+    do_q: 'I / You / 2人以上 の疑問文 → Do', does_q: '3人称単数の疑問文 → Does（動詞は原形にもどる）',
+    dont: 'I / You / 2人以上 の否定 → don\'t ＋ 原形', doesnt: '3人称単数の否定 → doesn\'t ＋ 原形',
+    past_ed: '過去形 → ed を付ける', past_d: 'e で終わる → d だけ付ける', past_ied: '子音字＋y → y を i に変えて ed', past_dbl: '短母音＋子音で終わる → 最後の文字を重ねて ed', past_irr: '不規則に変わる動詞！ 形ごと覚えよう',
+    did_base: 'Did の文では 動詞は原形', didnt: 'didn\'t のあとは 原形',
+    prog_I: '進行形：I am ＋ 〜ing', prog_s3: '進行形：3人称単数は is ＋ 〜ing', prog_pl: '進行形：You / 2人以上は are ＋ 〜ing',
+    ing: '進行形 → 動詞に ing', ing_e: 'e で終わる → e を取って ing', ing_dbl: '短母音＋子音で終わる → 最後の文字を重ねて ing',
+    can: 'can のあとは 原形（s も ed も 付けない）', will: 'will のあとは 原形', going: 'be going to のあとは 原形',
+    p_sub: '「〜は」 → 主格（I / he / she / we / they）', p_pos: '「〜の」 → 所有格（my / his / her / our / their）', p_obj: '「〜を・〜に」 → 目的格（me / him / her / us / them）', p_mine: '「〜のもの」 → 所有代名詞（mine / his / hers / ours / theirs）',
+    what: 'What ＝ 何', where: 'Where ＝ どこ', when: 'When ＝ いつ', who: 'Who ＝ だれ', how: 'How ＝ どう・どうやって', how_old: 'How old ＝ 何さい', how_many: 'How many ＝ いくつ', whose: 'Whose ＝ だれの', which: 'Which ＝ どちら', what_time: 'What time ＝ 何時',
+  };
+  const q4 = (right, wrongs) => { const w = shuffle([...new Set(wrongs)].filter(x => x !== right)).slice(0, 3); return shuffle([right, ...w]); };
+  const fill = (txt, w) => txt.replace('___', w);
+  const mk = (cat, txt, right, wrongs, tag, hint, extra) => ({ cat, txt, right, opts: q4(right, wrongs), tag, rule: RULE[tag] || '', hint: hint || '', ...extra });
+
+  const BE_C = ['happy', 'hungry', 'a student', 'from Japan', 'in the park', 'tired', 'busy', 'at home', 'kind', 'sleepy', 'good at soccer', 'in the classroom'];
+  function genBe() {
+    const S = subj(), c = pick(BE_C), was = Math.random() < .35;
+    const s = S.s[0];
+    if (!was) { const right = S.k === 'I' ? (s === 'I' ? 'am' : 'are') : S.k === 's3' ? 'is' : 'are', tag = s === 'I' ? 'be_I' : S.k === 's3' ? 'be_s3' : 'be_pl'; return mk('be', `${s} ___ ${c}.`, right, ['am', 'is', 'are', 'be'], tag, '現在の be動詞'); }
+    const right = (s === 'I' || S.k === 's3') ? 'was' : 'were';
+    return mk('be', `${s} ___ ${c} yesterday.`, right, ['was', 'were', 'is', 'are', 'am'], right, 'yesterday ＝ きのう');
+  }
+  function genS3() {
+    const v = pick(VERBS), r = Math.random();
+    if (r < .55) {
+      const S = subj(), s = S.s[0], is3 = S.k === 's3', [f, tag] = s3(v.b);
+      const right = is3 ? f : v.b;
+      return mk('s3', `${s} ___ ${v.o} every day.`, right, [is3 ? v.b : f, ...badS3(v.b), ing(v.b)[0], past(v.b)[0]], is3 ? tag : 'base', `${v.b} ＝ ${v.ja}`);
+    }
+    if (r < .8) {
+      const S = subj(), s2 = S.s[1], is3 = S.k === 's3';
+      return mk('s3', `___ ${s2} ${v.b} ${v.o}?`, is3 ? 'Does' : 'Do', ['Do', 'Does', 'Is', 'Are', 'Did'].filter(x => x !== 'Did' || Math.random() < .5), is3 ? 'does_q' : 'do_q', '疑問文');
+    }
+    const S = subj(), s = S.s[0], is3 = S.k === 's3';
+    return mk('s3', `${s} ___ ${v.b} ${v.o}.`, is3 ? "doesn't" : "don't", ["don't", "doesn't", "isn't", "aren't"], is3 ? 'doesnt' : 'dont', '否定文（〜しない）');
+  }
+  function genPast() {
+    const v = pick(VERBS.filter(x => x.b !== 'have' || Math.random() < .5)), S = subj(), s = S.s[0], [f, tag] = past(v.b);
+    const r = Math.random();
+    if (r < .72) return mk('past', `${s} ___ ${v.o} yesterday.`, f, [...badPast(v.b), v.b, s3(v.b)[0]], tag, `${v.b} ＝ ${v.ja}`);
+    if (r < .88) return mk('past', `Did ${S.s[1]} ___ ${v.o} yesterday?`, v.b, [f, s3(v.b)[0], ing(v.b)[0]], 'did_base', `${v.b} ＝ ${v.ja}`);
+    return mk('past', `${s} didn't ___ ${v.o} yesterday.`, v.b, [f, s3(v.b)[0], ing(v.b)[0]], 'didnt', `${v.b} ＝ ${v.ja}`);
+  }
+  function genIng() {
+    const v = pick(VERBS.filter(x => !['have', 'know', 'like', 'want'].includes(x.b))), S = subj(), s = S.s[0], [f, tag] = ing(v.b);
+    const be = s === 'I' ? 'am' : S.k === 's3' ? 'is' : 'are';
+    if (Math.random() < .45) return mk('ing', `${s} ___ ${f} ${v.o} now.`, be, ['am', 'is', 'are', 'be'], s === 'I' ? 'prog_I' : S.k === 's3' ? 'prog_s3' : 'prog_pl', 'now ＝ 今（〜している）');
+    return mk('ing', `${s} ${be} ___ ${v.o} now.`, f, [...badIng(v.b), v.b, past(v.b)[0], s3(v.b)[0]], tag, `${v.b} ＝ ${v.ja}`);
+  }
+  const PRON = [
+    { ja: 'わたし', f: ['I', 'my', 'me', 'mine'], be: 'am' }, { ja: 'かれ', f: ['He', 'his', 'him', 'his'], be: 'is' }, { ja: 'かのじょ', f: ['She', 'her', 'her', 'hers'], be: 'is' },
+    { ja: 'わたしたち', f: ['We', 'our', 'us', 'ours'], be: 'are' }, { ja: 'かれら', f: ['They', 'their', 'them', 'theirs'], be: 'are' },
+  ];
+  const NOUN = [['bag', 'かばん'], ['cat', 'ねこ'], ['house', '家'], ['bike', '自転車'], ['teacher', '先生'], ['ball', 'ボール']];
+  const VERB_O = [['know', '知っています'], ['like', '好きです'], ['help', '手伝います'], ['visit', 'たずねます'], ['meet', '会います']];
+  function genPron() {
+    const P = pick(PRON), slot = Math.floor(Math.random() * 4), others = PRON.filter(x => x !== P);
+    const wr = [0, 1, 2, 3].filter(i => i !== slot).map(i => P.f[i]).map(w => slot === 0 ? w[0].toUpperCase() + w.slice(1) : w === 'I' ? 'I' : w.toLowerCase()).concat(others.map(o => slot === 0 ? o.f[0] : o.f[slot]));
+    const fixCase = w => slot === 0 ? w[0].toUpperCase() + w.slice(1) : w === 'I' ? 'I' : w.toLowerCase();
+    if (slot === 0) return mk('pron', `___ ${P.be} ${pick(['tall', 'kind', 'hungry', 'busy'])}.`, P.f[0], wr.map(fixCase), 'p_sub', `（${P.ja}は）〜です`);
+    if (slot === 1) { const n = pick(NOUN); return mk('pron', `This is ___ ${n[0]}.`, P.f[1], wr.map(fixCase), 'p_pos', `これは（${P.ja}の）${n[1]}です`); }
+    if (slot === 2) { if (P.f[0] === 'I') { const n = pick([['Please help ___.', 'わたしを 手伝って'], ['Ken knows ___.', 'ケンは わたしを 知っている']]); return mk('pron', n[0], 'me', wr.map(fixCase), 'p_obj', n[1]); } const vo = pick(VERB_O); return mk('pron', `I ${vo[0]} ___.`, P.f[2], wr.map(fixCase), 'p_obj', `わたしは（${P.ja}を）${vo[1]}`); }
+    const n = pick(NOUN); return mk('pron', `This ${n[0]} is ___.`, P.f[3], wr.map(fixCase), 'p_mine', `この${n[1]}は（${P.ja}のもの）です`);
+  }
+  function genModal() {
+    const v = pick(VERBS), S = subj(), s = S.s[0], r = Math.random(), wr = [s3(v.b)[0], ing(v.b)[0], past(v.b)[0], 'to ' + v.b];
+    if (r < .45) return mk('modal', `${s} can ___ ${v.o}.`, v.b, wr, 'can', `${v.b} ＝ ${v.ja}`);
+    if (r < .8) return mk('modal', `${s} will ___ ${v.o} tomorrow.`, v.b, wr, 'will', `${v.b} ＝ ${v.ja}`);
+    const be = s === 'I' ? 'am' : S.k === 's3' ? 'is' : 'are';
+    return mk('modal', `${s} ${be} going to ___ ${v.o}.`, v.b, wr.slice(0, 3), 'going', `${v.b} ＝ ${v.ja}`);
+  }
+  const WH = [
+    ['___ is your name?', 'My name is Ken.', 'What', 'what'], ['___ do you live?', 'I live in Osaka.', 'Where', 'where'], ['___ is your birthday?', 'It is May 5.', 'When', 'when'],
+    ['___ is that boy?', 'He is my brother.', 'Who', 'who'], ['___ are you?', 'I\'m fine, thank you.', 'How', 'how'], ['___ old are you?', 'I\'m twelve.', 'How', 'how_old'],
+    ['___ bag is this?', 'It\'s Yui\'s.', 'Whose', 'whose'], ['___ do you like?', 'I like dogs.', 'What', 'what'], ['___ is the station?', 'It\'s near the park.', 'Where', 'where'],
+    ['___ many pens do you have?', 'I have three.', 'How', 'how_many'], ['___ is your teacher?', 'Ms. Sato is.', 'Who', 'who'], ['___ color do you like?', 'I like blue.', 'What', 'what'],
+    ['___ did you go yesterday?', 'I went to the zoo.', 'Where', 'where'], ['___ do you go to school?', 'By bus.', 'How', 'how'], ['___ do you like, dogs or cats?', 'Cats.', 'Which', 'which'],
+    ['___ do you play tennis?', 'On Sundays.', 'When', 'when'], ['___ time is it?', 'It\'s three o\'clock.', 'What', 'what_time'], ['___ is this?', 'It\'s my bike.', 'What', 'what'],
+    ['___ cap is that?', 'It\'s mine.', 'Whose', 'whose'], ['___ is your mother?', 'She\'s in the kitchen.', 'Where', 'where'],
+  ];
+  function genWh() { const [t, a, r, tag] = pick(WH); return mk('wh', t, r, ['What', 'Where', 'When', 'Who', 'How', 'Whose', 'Which'].filter(x => x !== r), tag, '— ' + a); }
+  const PREP = [
+    ['I get up ___ seven.', 'at', '時刻 → at'], ['We have no school ___ Sunday.', 'on', '曜日 → on'], ['My birthday is ___ July.', 'in', '月 → in'], ['The cat is ___ the box.', 'in', '〜の中 → in'],
+    ['The book is ___ the desk.', 'on', '〜の上（くっついて）→ on'], ['I study ___ night.', 'at', 'at night ＝ 夜に'], ['I play tennis ___ the morning.', 'in', 'in the morning ＝ 朝に'], ['I live ___ Japan.', 'in', '国・町 → in'],
+    ['See you ___ school.', 'at', 'せまい場所・地点 → at'], ['There is a picture ___ the wall.', 'on', 'かべに くっついている → on'], ['I was born ___ 2014.', 'in', '年 → in'], ['Let\'s meet ___ May 5.', 'on', '日付 → on'],
+    ['I go to school ___ bus.', 'by', '乗り物で → by'], ['This is a present ___ you.', 'for', '〜のために → for'], ['I go ___ the park with Ken.', 'to', '行き先 → to'], ['I talk ___ my friend.', 'with', '〜と（いっしょに）→ with'],
+    ['The dog is ___ the table.', 'under', '〜の下 → under'], ['I am good ___ math.', 'at', 'be good at ＝ 〜が得意'], ['Look ___ the sky!', 'at', 'look at ＝ 〜を見る'], ['I listen ___ music.', 'to', 'listen to ＝ 〜を聞く'],
+  ];
+  function genPrep() { const [t, r, rule] = pick(PREP); const q = mk('prep', t, r, ['at', 'on', 'in', 'for', 'to', 'by', 'with', 'under'].filter(x => x !== r), 'prep', ''); q.rule = rule; return q; }
+  const CATS = [
+    { id: 'be', name: 'be動詞', sub: 'am / is / are / was / were', gen: genBe },
+    { id: 's3', name: '3単現・do / does', sub: 'plays・Does〜?・doesn\'t', gen: genS3 },
+    { id: 'past', name: '過去形', sub: 'played・went・Did〜?', gen: genPast },
+    { id: 'ing', name: '進行形', sub: 'am / is / are ＋ 〜ing', gen: genIng },
+    { id: 'pron', name: '代名詞', sub: 'I・my・me・mine', gen: genPron },
+    { id: 'modal', name: 'can・will', sub: 'can / will ＋ 原形', gen: genModal },
+    { id: 'wh', name: '疑問詞', sub: 'What・Where・When・Who・How', gen: genWh },
+    { id: 'prep', name: '前置詞', sub: 'at・on・in・to・for', gen: genPrep },
+  ];
+  function make(cat) {
+    const C = CATS.find(c => c.id === cat) || pick(CATS);
+    for (let i = 0; i < 20; i++) { const q = C.gen(); if (q.opts.length === 4 && new Set(q.opts.map(x => x.toLowerCase())).size === 4) { q.full = fill(q.txt, q.right); q.key = q.cat + '|' + q.txt + '|' + q.right; return q; } }
+    return make(cat);
+  }
+  return { CATS, make, RULE, VERBS };
+})();
+</script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -199,13 +361,14 @@ function spawn() {
 }
 // コースの まと（じぶんの まえ）
 function laneTarget(lane, side) {
-  if (lane === 'men') return { x: W / 2, y: H * .24 };
-  if (lane === 'kote') return { x: W / 2 + side * W * .3, y: H * .5 };
-  return { x: W / 2, y: H * .5 };   // ドウは コテと コテの あいだ
+  const E = G && G.en;
+  if (lane === 'men') return { x: W / 2, y: H * (E ? .37 : .24) };
+  if (lane === 'kote') return { x: W / 2 + side * W * .3, y: H * (E ? .62 : .5) };
+  return { x: W / 2, y: H * (E ? .62 : .5) };   // ドウは コテと コテの あいだ
 }
 const ringR = () => Math.min(W, H) * .12;
 function objPos(o) {
-  const vp = { x: W / 2, y: H * .44 }, tg = laneTarget(o.lane, o.side), d = 1 - o.u, f = 1 / (1 + 5 * Math.max(-.15, d));
+  const vp = { x: W / 2, y: H * (G && G.en ? .5 : .44) }, tg = laneTarget(o.lane, o.side), d = 1 - o.u, f = 1 / (1 + 5 * Math.max(-.15, d));
   let x = vp.x + (tg.x - vp.x) * f, y = vp.y + (tg.y - vp.y) * f;
   if (o.zig) x += Math.sin(G.t * 7 + o.wob) * W * .22 * Math.max(0, 1 - o.u);
   return { x, y, f, s: ringR() * 1.25 * f * o.big };
@@ -235,11 +398,18 @@ function classify(dx, dy) {
 function endSwipe() {
   const s = sw; sw = null; if (!s) return;
   const a = s.pts[0], b = s.pts[s.pts.length - 1];
+  if (G && G.en && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40) {   // English：まとを タップ
+    if (G.en.fb) { enSkip(); return; }
+    let best = null, bd = ringR() * 1.6;
+    for (const [k2, sd] of [['men', 1], ['kote', -1], ['kote', 1], ['dou', 1]]) { const p = laneTarget(k2, sd), d = Math.hypot(p.x - a[0], p.y - a[1]); if (d < bd) { bd = d; best = [k2, sd]; } }
+    if (best) swing(best[0], best[1]); return;
+  }
   const k = classify(b[0] - a[0], b[1] - a[1]); if (!k) return;
-  swing(k);
+  swing(k, a[0] < W / 2 ? -1 : 1);
 }
-function swing(k) {
+function swing(k, side) {
   if (!G || G.over) return;
+  if (G.en) return enSwing(k, side || 1);
   voice(k);
   say(PN[k], LC[k], 0);
   const live = G.objs.filter(o => !o.cut && o.u >= WIN);
@@ -261,6 +431,7 @@ function swing(k) {
 }
 addEventListener('keydown', e => {   // キーボードでも あそべる
   if (!G || e.repeat) return;
+  if (G.en) { const m2 = { ArrowUp: ['men', 1], ArrowLeft: ['kote', -1], ArrowRight: ['kote', 1], ArrowDown: ['dou', 1], Digit1: ['men', 1], Digit2: ['kote', -1], Digit3: ['dou', 1], Digit4: ['kote', 1] }[e.code]; if (m2) { e.preventDefault(); if (G.en.fb) enSkip(); else swing(m2[0], m2[1]); } return; }
   const m = { ArrowUp: 'men', KeyJ: 'men', ArrowLeft: 'kote', KeyK: 'kote', ArrowRight: 'dou', KeyL: 'dou' }[e.code];
   if (!m) return; e.preventDefault(); swing(m);
 });
@@ -270,10 +441,10 @@ function cut(o, k) {
   G.score += pts; G.hits++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); G.gal.push(o.e);
   const p = objPos(o); for (let i = 0; i < 10; i++) G.fx.push({ x: p.x, y: p.y, vx: rnd(-1, 1) * 380, vy: rnd(-1, .6) * 380, t: 0, c: o.kind === 'star' ? '#ffd23a' : LC[k] });
   if (o.kind === 'star') say('+3 キラーン！', '#ffd23a', 0);
-  if (G.combo && G.combo % 10 === 0) { G.flags = 1; say(`${G.combo}れんぞく！`, '#ffd23a', 1); }
+  if (G.combo && G.combo % 10 === 0) { G.flags = 1; if (!G.en) say(`${G.combo}れんぞく！`, '#ffd23a', 1); }
   if (snd()) slashSfx(o.kind === 'star');
   Kit.vibrate && Kit.vibrate(25);
-  if (G.combo % 15 === 0 && G.life < 3) { G.life++; banner(`${G.combo}れんぞく！ ❤️ ふえた`); }
+  if (!G.en && G.combo % 15 === 0 && G.life < 3) { G.life++; banner(`${G.combo}れんぞく！ ❤️ ふえた`); }
   hud();
 }
 function ouch(o, msg) {
@@ -295,6 +466,7 @@ function step(dt) {
   for (const o of G.objs) if (o.cut > 0) o.cut += dt;
   G.objs = G.objs.filter(o => o.cut >= 0 && o.cut < .6);
   if (G.over) return;
+  if (G.en) { enStep(dt); return; }
   // じけん
   if (G.ev) { G.evT -= dt; if (G.evT <= 0) G.ev = null; }
   else if (G.hits >= 10 && G.t > G.nextEv) { G.ev = pick(EVENTS); G.evT = 9; G.nextEv = G.t + 9 + rnd(10, 16); banner(G.ev.t); if (snd()) Kit.tone(300, .3, { type: 'sawtooth', vol: .08, slide: -200 }); }
@@ -313,6 +485,197 @@ function step(dt) {
       else { ouch(o, `${PN[o.lane].replace('！', '')} で おとそう！`); if (G.over) return; }
     }
   }
+}
+
+/* ---------- English どうじょう（4たく） ---------- */
+const SLOTS = [['men', 1], ['kote', -1], ['dou', 1], ['kote', 1]];
+const ENTOTAL = 20;
+let enVoice = null;
+function pickEnVoice() { try { const v = speechSynthesis.getVoices(); enVoice = v.find(x => /en[-_]US/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null; } catch (e) { } }
+try { pickEnVoice(); speechSynthesis.addEventListener('voiceschanged', pickEnVoice); } catch (e) { }
+function sayEn(text) {
+  if (!snd()) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/"/g, '')); u.lang = 'en-US'; if (enVoice) u.voice = enVoice; u.rate = .9; speechSynthesis.speak(u); } catch (e) { }
+}
+const weakList = () => Kit.store.get('kendo:en:weak', []);
+function showEnMenu() {
+  $('menuOv').hidden = true; $('resOv').hidden = true; $('enOv').hidden = false;
+  const box = $('enCats'); box.innerHTML = '';
+  const star = id => Kit.store.get('kendo:en:star:' + id, 0), best = id => Kit.store.get('kendo:en:best:' + id, 0);
+  const btn = (id, name, sub, cls, dis) => {
+    const st = star(id), b = document.createElement('button'); b.className = 'cat ' + (cls || ''); b.disabled = !!dis;
+    b.innerHTML = `<span>${name}</span><small>${sub}</small><span class="st">${id === 'weak' ? '' : '★'.repeat(st) + '☆'.repeat(3 - st)}${best(id) ? `　<small style="display:inline">ベスト ${best(id)}</small>` : ''}</span>`;
+    b.onclick = () => { Kit.sfx('tap'); Kit.audio(); enStart(id); }; box.appendChild(b);
+  };
+  for (const c of KEN.CATS) btn(c.id, c.name, c.sub);
+  btn('mix', '🌈 ミックス', 'ぜんぶの もんだいが まざる', 'wide mix');
+  const wl = weakList(); btn('weak', '🔥 にがて', wl.length ? `まちがえた 問題（${wl.length}問）` : 'まちがえた 問題が ここに たまるよ', 'wide weak', !wl.length);
+  const tot = Kit.store.get('kendo:en:total', 0); $('enTotal').textContent = tot ? `これまで ${tot}問 ときました` : '';
+}
+function enStart(cat) {
+  G = { t: 0, score: 0, hits: 0, life: 3, combo: 0, maxCombo: 0, objs: [], ev: null, evT: 0, nextEv: 1e9, spawnT: 0, shake: 0, flash: 0, swing: null, gal: [], trail: [], fx: [],
+    en: { cat, n: 0, total: ENTOTAL, ok: 0, miss: [], again: [], recent: [], cur: null, fb: null, wait: .6 } };
+  $('menuOv').hidden = true; $('resOv').hidden = true; $('enOv').hidden = true; $('hud').hidden = false;
+  hud(); Kit.audio(); pickEnVoice();
+  say('はじめ！', '#fff', 1);
+}
+function enNextQ() {
+  const E = G.en;
+  E.again.forEach(a => a.wait--);
+  const due = E.again.find(a => a.wait <= 0);
+  if (due) { E.again = E.again.filter(a => a !== due); const q = Object.assign({}, due.q, { opts: Kit.shuffle(due.q.opts), re: 1 }); return q; }
+  if (E.cat === 'weak') { const wl = weakList(); if (wl.length) { const pool = wl.filter(w => !E.recent.includes(w.key)); const w = pick(pool.length ? pool : wl); return Object.assign({}, w, { opts: Kit.shuffle(w.opts) }); } }
+  for (let i = 0; i < 12; i++) { const q = KEN.make(E.cat === 'mix' || E.cat === 'weak' ? pick(KEN.CATS).id : E.cat); if (!E.recent.includes(q.key)) return q; }
+  return KEN.make(E.cat === 'mix' || E.cat === 'weak' ? pick(KEN.CATS).id : E.cat);
+}
+const enTravel = () => Math.max(3.4, 7.2 - G.combo * .18);
+function enSpawn() {
+  const E = G.en, q = enNextQ(); E.recent.push(q.key); if (E.recent.length > 8) E.recent.shift();
+  const T = enTravel(), objs = SLOTS.map(([lane, side], i) => ({ lane, side, u: 0, T, e: pick(THINGS), kind: 'thing', rot: rnd(-1, 1), wob: rnd(0, 6), big: 1, cut: 0, cutDir: 'v', wrong: 0, en: q.opts[i] }));
+  E.cur = { q, objs, t: 0 }; G.objs.push(...objs);
+}
+function enSwing(k, side) {
+  const E = G.en;
+  if (E.fb) { enSkip(); return; }
+  if (!E.cur) return;
+  const o = E.cur.objs.find(o => o.lane === k && (k !== 'kote' || o.side === side));
+  if (!o || o.u < .08) return;
+  G.swing = { t: 0, ...objPos(o), k }; if (snd()) whoosh();
+  enAnswer(o);
+}
+function enAnswer(o) {
+  const E = G.en, cur = E.cur, q = cur.q, ok = o && o.en === q.right;
+  E.cur = null;
+  const right = cur.objs.find(x => x.en === q.right);
+  Kit.store.set('kendo:en:total', Kit.store.get('kendo:en:total', 0) + 1);
+  let wl = weakList();
+  if (ok) {
+    cut(o, o.lane); G.score += 9; // cut() が +1
+    const quick = o.u < .5; if (quick) G.score += 5;
+    E.ok++;
+    for (const x of cur.objs) if (x !== o) x.cut = -1;
+    if (E.cat === 'weak' || q.re) { const w = wl.find(w => w.key === q.key); if (w) { w.s = (w.s || 0) + 1; if (w.s >= 2) wl = wl.filter(x => x !== w); } }
+    E.fb = { ok: true, q, t: 0, dur: 1.5, pick: o.en, quick };
+  } else {
+    G.combo = 0; G.shake = .3; if (snd()) Kit.sfx('bad'); Kit.vibrate && Kit.vibrate(80);
+    if (o) o.wrong = 1.5; G.flash = .25;
+    for (const x of cur.objs) if (x !== o && x !== right) x.cut = -1;
+    if (right) right.hold = 1;
+    if (o) o.hold = 1;
+    E.miss.push(Object.assign({}, q, { pick: o ? o.en : '' }));
+    if (!q.re) E.again.push({ q, wait: 3 });
+    const w = wl.find(w => w.key === q.key);
+    if (w) { w.w = (w.w || 0) + 1; w.s = 0; } else wl.push({ cat: q.cat, txt: q.txt, right: q.right, opts: q.opts, tag: q.tag, rule: q.rule, hint: q.hint, full: q.full, key: q.key, w: 1, s: 0 });
+    if (wl.length > 80) wl = wl.slice(-80);
+    E.fb = { ok: false, q, t: 0, dur: 3.2, pick: o ? o.en : '' };
+  }
+  Kit.store.set('kendo:en:weak', wl);
+  setTimeout(() => sayEn(q.full), ok ? 250 : 400);
+  hud();
+}
+function enSkip() { const E = G && G.en; if (E && E.fb && E.fb.t > .5) E.fb.t = E.fb.dur; }
+function enStep(dt) {
+  const E = G.en;
+  for (const o of G.objs) { o.wrong = Math.max(0, o.wrong - dt); }
+  if (E.fb) {
+    E.fb.t += dt;
+    if (E.fb.t >= E.fb.dur) {
+      for (const o of G.objs) if (o.hold) o.cut = -1;
+      E.fb = null; E.n++;
+      if (E.n >= E.total) { G.over = true; setTimeout(enResult, 500); say('それまで！', '#fff', 1); return; }
+      E.wait = .35;
+    }
+    hud(); return;
+  }
+  if (!E.cur) { E.wait -= dt; if (E.wait <= 0) enSpawn(); return; }
+  E.cur.t += dt;
+  for (const o of E.cur.objs) { o.u = Math.min(o.u + dt / o.T, HIT); o.rot += dt * 2; }
+  if (E.cur.objs[0].u >= HIT - .02) enAnswer(null);
+}
+// まとの 中の ことば
+function enRingWord(p, k, sd, R, t) {
+  const E = G.en; let o = null;
+  if (E.cur) o = E.cur.objs.find(x => x.lane === k && (k !== 'kote' || x.side === sd));
+  else if (E.fb) o = G.objs.find(x => x.lane === k && (k !== 'kote' || x.side === sd) && x.en);
+  let word = o ? o.en : (E.fb ? '' : '');
+  if (E.fb && !o) { const fbq = E.fb.q; const i = SLOTS.findIndex(([a, b]) => a === k && (k !== 'kote' || b === sd)); word = fbq.opts[i]; }
+  if (!word) return;
+  const fb = E.fb, isRight = fb && word === fb.q.right, isPick = fb && word === fb.pick;
+  cx.save();
+  let fs = Math.min(R * .5, 26); cx.font = `900 ${fs}px 'Zen Maru Gothic', sans-serif`;
+  let w = cx.measureText(word).width; if (w > W * .28) { fs *= W * .28 / w; cx.font = `900 ${fs}px 'Zen Maru Gothic', sans-serif`; w = cx.measureText(word).width; }
+  const bw = w + 18, bh = fs + 14;
+  cx.globalAlpha = fb && !isRight && !isPick ? .35 : 1;
+  cx.fillStyle = isRight ? '#3ad04a' : isPick ? '#ff4a3a' : '#fffaf0'; cx.strokeStyle = isRight || isPick ? '#fff' : '#2a1000'; cx.lineWidth = 3;
+  cx.beginPath(); cx.roundRect(p.x - bw / 2, p.y - bh / 2, bw, bh, bh / 2); cx.fill(); cx.stroke();
+  cx.fillStyle = isRight || isPick ? '#fff' : '#2a1000'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(word, p.x, p.y + 1);
+  if (fb && isRight) { cx.font = `${R * .5}px sans-serif`; cx.fillText('⭕', p.x + bw / 2 + 4, p.y - bh * .6); }
+  if (fb && isPick && !isRight) { cx.font = `${R * .5}px sans-serif`; cx.fillText('❌', p.x + bw / 2 + 4, p.y - bh * .6); }
+  cx.restore();
+}
+function wrapLines(text, maxW, font) {
+  cx.font = font; const words = text.split(' '), lines = []; let line = '';
+  for (const w of words) { const tt = line ? line + ' ' + w : w; if (cx.measureText(tt).width > maxW && line) { lines.push(line); line = w; } else line = tt; }
+  if (line) lines.push(line); return lines;
+}
+function enDraw(t, dt) {
+  const E = G.en, q = E.cur ? E.cur.q : E.fb ? E.fb.q : null;
+  if (!q) return;
+  // もんだいの パネル
+  const top = 64, bottom = laneTarget('men', 1).y - ringR() * 1.75, ph = Math.max(70, bottom - top), px = 10, pw = W - 20;
+  cx.save();
+  cx.fillStyle = 'rgba(255,250,240,.95)'; cx.strokeStyle = '#1f5ad8'; cx.lineWidth = 3; cx.beginPath(); cx.roundRect(px, top, pw, ph, 16); cx.fill(); cx.stroke();
+  const cat = KEN.CATS.find(c => c.id === q.cat);
+  cx.font = `900 12px 'Zen Maru Gothic', sans-serif`; const chip = (cat ? cat.name : '') + (q.re ? '　もう一度！' : ''); const cw = cx.measureText(chip).width + 14;
+  cx.fillStyle = q.re ? '#ff7a3a' : '#1f5ad8'; cx.beginPath(); cx.roundRect(px + 10, top - 9, cw, 20, 10); cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(chip, px + 17, top + 1);
+  // 文（___ を わくに）
+  const fbOn = E.fb, shown = fbOn ? q.txt.replace('___', '［' + q.right + '］') : q.txt.replace('___', '［　？　］');
+  let fs = Math.min(30, W * .07), lines;
+  for (; ; fs -= 2) { lines = wrapLines(shown, pw - 24, `400 ${fs}px 'Dela Gothic One', sans-serif`); if ((lines.length <= 2 && lines.length * fs * 1.25 + 26 < ph) || fs <= 14) break; }
+  cx.font = `400 ${fs}px 'Dela Gothic One', sans-serif`; cx.textAlign = 'center';
+  const lh = fs * 1.25, y0 = top + (ph - 18 - lines.length * lh) / 2 + lh / 2 + 4;
+  lines.forEach((ln, i) => {
+    // ［...］ の ところだけ いろを かえる
+    const y = y0 + i * lh, parts = ln.split(/(［[^］]*］)/), tw = cx.measureText(ln).width; let x = W / 2 - tw / 2; cx.textAlign = 'left';
+    for (const pt of parts) { if (!pt) continue; const isB = pt.startsWith('［'); cx.fillStyle = isB ? (fbOn ? (fbOn.ok ? '#1a9a3a' : '#e0281e') : '#1f5ad8') : '#2a1000'; cx.fillText(pt, x, y); x += cx.measureText(pt).width; }
+  });
+  if (q.hint) { cx.font = `900 ${Math.min(14, W * .036)}px 'Zen Maru Gothic', sans-serif`; cx.fillStyle = '#6a5a4a'; cx.textAlign = 'center'; cx.fillText(q.hint, W / 2, top + ph - 12); }
+  cx.restore();
+  // こたえの あとの せつめい
+  if (E.fb) {
+    const fb = E.fb, a = Math.min(1, fb.t * 6), y = laneTarget('dou', 1).y + ringR() * 1.35, hh = Math.min(H - y - 8, 104);
+    cx.save(); cx.globalAlpha = a;
+    cx.fillStyle = fb.ok ? 'rgba(230,255,235,.96)' : 'rgba(255,236,232,.97)'; cx.strokeStyle = fb.ok ? '#1a9a3a' : '#e0281e'; cx.lineWidth = 3;
+    cx.beginPath(); cx.roundRect(10, y, W - 20, hh, 16); cx.fill(); cx.stroke();
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.font = `400 ${Math.min(22, W * .055)}px 'Dela Gothic One', sans-serif`; cx.fillStyle = fb.ok ? '#1a9a3a' : '#e0281e';
+    cx.fillText(fb.ok ? (fb.quick ? '⭕ せいかい！ はやわざ +5' : '⭕ せいかい！') : `${fb.pick ? '❌' : '⏰ じかんぎれ'} こたえは「${fb.q.right}」`, W / 2, y + hh * .24);
+    cx.font = `900 ${Math.min(15, W * .038)}px 'Zen Maru Gothic', sans-serif`; cx.fillStyle = '#2a1000';
+    const rl = wrapLines(fb.q.rule, W - 44, cx.font); rl.slice(0, 2).forEach((ln, i) => cx.fillText(ln, W / 2, y + hh * .55 + i * 19));
+    if (!fb.ok && fb.t > .5) { cx.font = `700 11px 'Zen Maru Gothic', sans-serif`; cx.fillStyle = '#8a6a4a'; cx.fillText('タップで つぎへ', W / 2, y + hh - 9); }
+    cx.restore();
+  }
+}
+function enResult() {
+  $('hud').hidden = true;
+  const E = G.en, sc = G.score, cat = E.cat;
+  const firstOk = E.ok - E.miss.filter(m => m.re).length;   // にどめの 問題を のぞく めやす
+  const st = E.ok >= 19 ? 3 : E.ok >= 16 ? 2 : E.ok >= 12 ? 1 : 0;
+  if (cat !== 'weak') { if (st > Kit.store.get('kendo:en:star:' + cat, 0)) Kit.store.set('kendo:en:star:' + cat, st); }
+  const best = Kit.store.get('kendo:en:best:' + cat, 0), isBest = sc > best; if (isBest) Kit.store.set('kendo:en:best:' + cat, sc);
+  const rank = E.ok >= 20 ? '🥇 かんぺき！ English めいじん' : E.ok >= 17 ? 'English つかい' : E.ok >= 13 ? 'English けんし' : E.ok >= 8 ? 'English みならい' : 'まずは もう一回！';
+  const seen = new Set(), list = E.miss.filter(m => !seen.has(m.key) && seen.add(m.key)).slice(0, 10);
+  $('resCard').innerHTML = `<div class="ttl" style="color:#1f5ad8">${rank}</div>
+    <div class="big">${E.ok}<small> / ${E.total} 問 せいかい</small></div>
+    <div class="best">${cat === 'weak' ? '' : '★'.repeat(st) + '☆'.repeat(3 - st) + '　'}${sc} てん${isBest ? '（ベスト！）' : ''}　🔥 さいだい ${G.maxCombo}れんぞく</div>
+    ${list.length ? `<div style="font-weight:900">📝 まちがえた 問題（「にがて」で また でるよ）</div><div class="mlist">${list.map(m => `<div>${Kit.esc ? Kit.esc(m.txt).replace('___', `<b>${Kit.esc(m.right)}</b>`) : m.full}${m.pick ? `　<span style="color:#c0281e">（✗ ${Kit.esc ? Kit.esc(m.pick) : m.pick}）</span>` : ''}<small>${m.rule}</small></div>`).join('')}</div>` : '<div class="best">まちがい なし！ すごい！</div>'}
+    <div class="row"><button class="btn main" id="rAgain">もう一回</button><button class="btn" id="rCat">ほかの もんだい</button></div>
+    <button class="btn" id="rMenu">もどる</button>`;
+  if (st >= 2 || isBest) setTimeout(() => { Kit.sfx('win'); Kit.confetti(); }, 200);
+  $('resOv').hidden = false;
+  $('rAgain').onclick = () => { Kit.sfx('tap'); enStart(cat); };
+  $('rCat').onclick = () => { Kit.sfx('tap'); G = null; showEnMenu(); };
+  $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
 }
 
 function resize() {
@@ -354,7 +717,7 @@ function drawRings(t, demo) {
     let lv = demo ? .6 : 0;   // 0＝うすい、.6＝ちかづいてる、1＝いま！
     if (G) for (const o of G.objs) if (!o.cut && o.lane === k && (k !== 'kote' || o.side === sd)) lv = Math.max(lv, o.u >= WIN ? 1 : o.u > .3 ? .6 : 0);
     cx.save();
-    cx.globalAlpha = lv ? 1 : .35;
+    cx.globalAlpha = lv || (G && G.en && G.en.cur) ? 1 : .35;
     cx.lineWidth = lv === 1 ? 8 + Math.sin(t * 30) * 3 : 4;
     cx.strokeStyle = LC[k]; cx.fillStyle = lv === 1 ? LC[k] + '55' : 'rgba(255,255,255,.12)';
     cx.beginPath(); cx.arc(p.x, p.y, R, 0, TAU); cx.fill(); cx.stroke();
@@ -362,7 +725,8 @@ function drawRings(t, demo) {
     cx.lineWidth = 5; cx.strokeStyle = '#2a1000'; const lb = { men: 'メン', kote: 'コテ', dou: 'ドウ' }[k], ly = p.y - R * 1.3;
     cx.strokeText(lb, p.x, ly); cx.fillStyle = LC[k]; cx.fillText(lb, p.x, ly);
     cx.restore();
-    if (lv) arrow(p.x, p.y, k, R, lv === 1 ? 1 : .55);
+    if (lv && !(G && G.en)) arrow(p.x, p.y, k, R, lv === 1 ? 1 : .55);
+    if (G && G.en) enRingWord(p, k, sd, R, t);
   }
 }
 function drawObjs(t) {
@@ -456,6 +820,7 @@ function drawTip(dt) {
 }
 function hud() {
   if (!G) return;
+  if (G.en) { const E = G.en; $('hL').innerHTML = `${G.score}<small>てん${G.combo > 2 ? `　🔥${G.combo}れんぞく` : ''}</small>`; $('hR').innerHTML = `${Math.min(E.n + 1, E.total)} / ${E.total}<small>⭕ ${E.ok}</small>`; return; }
   $('hL').innerHTML = `${G.score}<small>てん${G.combo > 2 ? `　🔥${G.combo}れんぞく` : ''}</small>`;
   $('hR').innerHTML = `${'❤️'.repeat(Math.max(0, G.life))}${'🤍'.repeat(Math.max(0, 3 - G.life))}<small>${G.ev ? G.ev.t : ''}</small>`;
 }
@@ -474,6 +839,7 @@ function frame(now) {
   cx.restore();
   if (G && G.ev && G.ev.k === 'dark' && Math.sin(t * 9) + Math.sin(t * 23) > .9) { cx.fillStyle = 'rgba(0,0,0,.85)'; cx.fillRect(0, 0, W, H); }
   if (G && G.flash) { cx.fillStyle = `rgba(255,0,0,${G.flash})`; cx.fillRect(0, 0, W, H); }
+  if (G && G.en) enDraw(t, dt);
   drawSay(); drawBanner(dt); drawTip(dt);
   if (G) { hudT += dt; if (hudT > .2) { hudT = 0; hud(); } }
 }
@@ -495,10 +861,12 @@ function showResult() {
   $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
 }
 function showMenu() {
-  G = null; $('hud').hidden = true; $('resOv').hidden = true; $('menuOv').hidden = false;
+  G = null; $('hud').hidden = true; $('resOv').hidden = true; $('enOv').hidden = true; $('menuOv').hidden = false;
   const b = Kit.store.get('kendo:best2', 0); $('mBest').textContent = b ? `ベスト：${b} てん` : '';
 }
 $('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); newGame(); };
+$('mEn').onclick = () => { Kit.sfx('tap'); Kit.audio(); showEnMenu(); };
+$('enBack').onclick = () => { Kit.sfx('tap'); $('enOv').hidden = true; $('menuOv').hidden = false; };
 $('mVoice').onclick = async () => { Kit.sfx('tap'); Kit.audio(); await vInit(); $('menuOv').hidden = true; $('voiceOv').hidden = false; renderVoice(); };
 $('vClose').onclick = () => { stopRec(); Kit.sfx('tap'); $('voiceOv').hidden = true; $('menuOv').hidden = false; };
 
@@ -513,9 +881,10 @@ Kit.bar({ id: 'kendo', title: '🥋 メン！コテ！ドウ！', help: `
     <li>ときどき じけん：はやい、たくさん、くねくね、コースが かわる、チカチカ、でっかい</li>
     <li>🎤 メニューの「じぶんの かけごえを ろくおん」で、じぶんの こえ（または おんせい ファイル）を かけごえに できる。ろくおんは この きかいの 中だけに のこる</li>
     <li>キーボード：↑ か J＝メン、← か K＝コテ、→ か L＝ドウ</li>
+    <li>🔤 English どうじょう：英文の［？］に 入る ことばを 4つの まとから えらんで うつ（まとを タップでも OK）。be動詞・3単現・過去形・進行形・代名詞・can / will・疑問詞・前置詞。こたえの あとに 正しい文の 読みあげと ルールが でる。まちがえた 問題は その回の 中で もう一度 でて、「にがて」にも たまる。キーボード：↑＝メン ←→＝コテ ↓＝ドウ</li>
   </ul>` });
 resize(); showMenu(); requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__t = { get G() { return G; }, newGame, swing, step, spawn, classify, objPos };
+if (location.hash === '#debug') window.__t = { get G() { return G; }, newGame, swing, step, spawn, classify, objPos, enStart, enSkip, laneTarget, showEnMenu };
 })();
 </script>
 </body>
