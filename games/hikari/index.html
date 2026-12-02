@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>光のじっけん室</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
+<style>
+  .lab { max-width: 920px; margin: 0 auto; padding: 10px max(12px, env(safe-area-inset-left)) 28px; display: grid; gap: 10px; box-sizing: border-box; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tabs .k-btn { min-height: 48px; padding: 6px 2px; font-size: .92rem; line-height: 1.15; }
+  @media (max-width: 430px) { .tabs .k-btn { font-size: .78rem; } }
+  .tabs .k-btn[aria-pressed="true"] { background: var(--sun); color: var(--on-color); }
+  .stage { position: relative; height: clamp(320px, 56dvh, 640px); border: 3px solid var(--line); border-radius: 18px; overflow: hidden; background: #0e1322; touch-action: none; box-shadow: 0 6px 0 var(--line); }
+  .stage canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  .stage canvas.drag { cursor: grabbing; }
+  .read { background: var(--card); border: 3px solid var(--line); border-radius: 14px; padding: 8px 12px; font-weight: 900; line-height: 1.5; min-height: 52px; display: grid; align-content: center; }
+  .read .big { font-size: 1.15rem; }
+  .read .sub { font-size: .85rem; color: var(--muted); font-weight: 700; }
+  .read .ci { color: #d98a00; } .read .cr { color: #0a8ac8; } .read .cw { color: #d6305f; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .read .ci { color: #ffd36b; } :root:not([data-theme="light"]) .read .cr { color: #6fd0ff; } }
+  :root[data-theme="dark"] .read .ci { color: #ffd36b; } :root[data-theme="dark"] .read .cr { color: #6fd0ff; }
+  .ctrl { display: grid; gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .row > .k-label { min-width: 3.2em; }
+  .mis { display: grid; gap: 6px; }
+  .mis h3 { margin: 0; font-size: 1rem; }
+  .mis li { list-style: none; display: flex; gap: 8px; align-items: flex-start; font-weight: 700; line-height: 1.45; }
+  .mis ul { margin: 0; padding: 0; display: grid; gap: 4px; }
+  .mis li.done { color: var(--muted); }
+  .mis li b { flex: none; }
+  .exp { display: grid; gap: 10px; text-align: left; max-height: 64vh; overflow: auto; line-height: 1.7; }
+  .exp h3 { margin: 6px 0 0; font-size: 1.02rem; }
+  .exp p { margin: 0; }
+  .exp .key { background: var(--soft); border-radius: 12px; padding: 6px 10px; font-weight: 900; }
+  .exp table { border-collapse: collapse; font-size: .88rem; }
+  .exp td, .exp th { border: 2px solid var(--line); padding: 4px 6px; }
+  .lv { min-width: 46px; }
+  .lv.done { background: var(--grass); color: var(--on-color); }
+</style>
+</head>
+<body>
+<main class="lab">
+  <div class="tabs" id="tabs"></div>
+  <div class="stage"><canvas id="cv"></canvas></div>
+  <div class="read" id="read"></div>
+  <div class="ctrl" id="ctrl"></div>
+  <div class="k-card mis" id="mis"></div>
+  <button class="k-btn is-grape" id="expBtn">📖 くわしい解説</button>
+</main>
+
+<script src="../../common/kit.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('cv'), cx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const V = {
+  add: (a, b) => ({ x: a.x + b.x, y: a.y + b.y }), sub: (a, b) => ({ x: a.x - b.x, y: a.y - b.y }),
+  mul: (a, k) => ({ x: a.x * k, y: a.y * k }), dot: (a, b) => a.x * b.x + a.y * b.y,
+  len: a => Math.hypot(a.x, a.y), norm: a => { const l = Math.hypot(a.x, a.y) || 1; return { x: a.x / l, y: a.y / l }; },
+  ang: a => Math.atan2(a.y, a.x), dir: r => ({ x: Math.cos(r), y: Math.sin(r) }),
+};
+const C = { beam: '#ff4a4a', inc: '#ffd36b', ref: '#6fd0ff', faint: 'rgba(255,90,90,.28)', ink: '#e8ecff', dim: 'rgba(232,236,255,.45)' };
+
+/* ---------- 保存 ---------- */
+const S = Object.assign({ tab: 'refl', mis: {}, clear: {} }, Kit.store.get('hikari:s', {}));
+const save = () => Kit.store.set('hikari:s', { tab: S.tab, mis: S.mis, clear: S.clear });
+
+/* ---------- 描画ヘルパー ---------- */
+let T = 0; // アニメ用の時間
+function edgeHit(p, d, pad = 0) { // 画面のはしまで
+  let t = Infinity;
+  if (d.x > 1e-9) t = Math.min(t, (W - pad - p.x) / d.x); if (d.x < -1e-9) t = Math.min(t, (pad - p.x) / d.x);
+  if (d.y > 1e-9) t = Math.min(t, (H - pad - p.y) / d.y); if (d.y < -1e-9) t = Math.min(t, (pad - p.y) / d.y);
+  if (!isFinite(t) || t < 0) t = 0;
+  return V.add(p, V.mul(d, t));
+}
+// 光の線：光って見えるように 2回 ぬる。dots で すすむ むきが わかる
+function beam(pts, { col = C.beam, w = 3, alpha = 1, dots = true, dash = null } = {}) {
+  if (pts.length < 2) return;
+  cx.save(); cx.globalAlpha = alpha; cx.lineCap = 'round'; cx.lineJoin = 'round';
+  if (dash) cx.setLineDash(dash);
+  cx.strokeStyle = col; cx.lineWidth = w * 3.2; cx.globalAlpha = alpha * .22; path(pts); cx.stroke();
+  cx.globalAlpha = alpha; cx.lineWidth = w; path(pts); cx.stroke();
+  cx.setLineDash([]);
+  if (dots && !dash) {
+    cx.fillStyle = '#fff'; let off = (T * 90) % 34;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], L = V.len(V.sub(b, a)), d = V.norm(V.sub(b, a));
+      for (let s = off; s < L; s += 34) { const p = V.add(a, V.mul(d, s)); cx.globalAlpha = alpha * .85; cx.beginPath(); cx.arc(p.x, p.y, w * .55, 0, 7); cx.fill(); }
+      off = ((off - L) % 34 + 34) % 34;
+      // まんなかに やじるし
+      if (L > 60) arrowHead(V.add(a, V.mul(d, L * .5)), d, col, alpha);
+    }
+  }
+  cx.restore();
+}
+function path(pts) { cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y); }
+function arrowHead(p, d, col, alpha = 1) {
+  const n = { x: -d.y, y: d.x }, s = 9;
+  cx.save(); cx.globalAlpha = alpha; cx.fillStyle = col;
+  cx.beginPath(); cx.moveTo(p.x + d.x * s, p.y + d.y * s); cx.lineTo(p.x - d.x * s + n.x * s * .7, p.y - d.y * s + n.y * s * .7); cx.lineTo(p.x - d.x * s - n.x * s * .7, p.y - d.y * s - n.y * s * .7); cx.fill(); cx.restore();
+}
+function dashLine(a, b, col = C.dim, w = 1.5, dash = [6, 6]) { cx.save(); cx.strokeStyle = col; cx.lineWidth = w; cx.setLineDash(dash); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); cx.restore(); }
+// 角度の しるし（a0 から a1 へ、みじかい ほう）
+function arcMark(c, a0, a1, r, col, label) {
+  let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  cx.save(); cx.strokeStyle = col; cx.fillStyle = col; cx.globalAlpha = .9; cx.lineWidth = 3;
+  cx.beginPath(); cx.moveTo(c.x, c.y); cx.arc(c.x, c.y, r, a0, a0 + d, d < 0); cx.closePath(); cx.globalAlpha = .18; cx.fill();
+  cx.globalAlpha = 1; cx.beginPath(); cx.arc(c.x, c.y, r, a0, a0 + d, d < 0); cx.stroke();
+  if (label) {
+    const am = a0 + d / 2, lr = r + 22, p = { x: c.x + Math.cos(am) * lr, y: c.y + Math.sin(am) * lr };
+    // 法線を またがないように よこへ ずらす（ふたつの ラベルが かさならない）
+    if (Math.abs(Math.sin(a0)) > .5) {
+      cx.font = `900 13px 'Zen Maru Gothic', sans-serif`; const hw = cx.measureText(label).width / 2 + 12;
+      const lineX = y => c.x + (y - c.y) * Math.cos(a0) / Math.sin(a0), lx = lineX(p.y);
+      const q = { x: c.x + Math.cos(a0 + d) * lr, y: c.y + Math.sin(a0 + d) * lr }, side = Math.sign(q.x - lineX(q.y)) || 1;
+      if ((p.x - lx) * side < hw) p.x = lx + side * hw;
+    }
+    tag(label, p.x, p.y, col);
+  }
+  cx.restore();
+}
+function tag(text, x, y, col = '#fff', size = 13) {
+  cx.save(); cx.font = `900 ${size}px 'Zen Maru Gothic', sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  const w = cx.measureText(text).width + 12, h = size + 9;
+  x = clamp(x, w / 2 + 2, W - w / 2 - 2); y = clamp(y, h / 2 + 2, H - h / 2 - 2);
+  cx.fillStyle = 'rgba(10,14,30,.82)'; rr(x - w / 2, y - h / 2, w, h, 7); cx.fill();
+  cx.strokeStyle = col; cx.lineWidth = 1.5; cx.stroke(); cx.fillStyle = col; cx.fillText(text, x, y + 1); cx.restore();
+}
+function rr(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+function grid() {
+  cx.fillStyle = '#0e1322'; cx.fillRect(0, 0, W, H);
+  cx.strokeStyle = 'rgba(120,140,200,.08)'; cx.lineWidth = 1; cx.beginPath();
+  for (let x = 0; x < W; x += 24) { cx.moveTo(x + .5, 0); cx.lineTo(x + .5, H); }
+  for (let y = 0; y < H; y += 24) { cx.moveTo(0, y + .5); cx.lineTo(W, y + .5); }
+  cx.stroke();
+}
+// レーザー ポインター（p が 光の出る口、d が むき）
+function laser(p, d, alpha = 1, knob = true) {
+  const a = V.ang(d);
+  cx.save(); cx.globalAlpha = alpha; cx.translate(p.x, p.y); cx.rotate(a);
+  const g = cx.createLinearGradient(0, -8, 0, 8); g.addColorStop(0, '#9aa4c4'); g.addColorStop(.5, '#e9edf8'); g.addColorStop(1, '#5b6488');
+  cx.fillStyle = g; rr(-50, -8, 46, 16, 6); cx.fill();
+  cx.fillStyle = '#2a3150'; cx.fillRect(-30, -8, 5, 16);
+  cx.fillStyle = '#ff3a3a'; rr(-6, -5, 7, 10, 2); cx.fill();
+  cx.restore();
+  if (knob) handleRing(V.sub(p, V.mul(d, 27)), alpha);
+}
+function handleRing(p, alpha = 1, col = '#ffd36b') {
+  cx.save(); cx.globalAlpha = alpha * (.55 + .35 * Math.sin(T * 4)); cx.strokeStyle = col; cx.lineWidth = 2.5; cx.setLineDash([4, 4]);
+  cx.beginPath(); cx.arc(p.x, p.y, 22, 0, 7); cx.stroke(); cx.restore();
+}
+function knob(p, col = '#ff9a3d', icon = '') {
+  cx.save(); cx.fillStyle = col; cx.strokeStyle = '#fff'; cx.lineWidth = 2;
+  cx.beginPath(); cx.arc(p.x, p.y, 9, 0, 7); cx.fill(); cx.stroke();
+  if (icon) { cx.fillStyle = '#1d1b2a'; cx.font = `900 11px sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(icon, p.x, p.y + 1); }
+  cx.globalAlpha = .45 + .3 * Math.sin(T * 4); cx.strokeStyle = col; cx.beginPath(); cx.arc(p.x, p.y, 16, 0, 7); cx.stroke(); cx.restore();
+}
+function eye(p, flip = false) { cx.save(); cx.font = '30px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.translate(p.x, p.y); if (flip) cx.scale(-1, 1); cx.fillText('👁️', 0, 0); cx.restore(); }
+
+/* ---------- ミッション ---------- */
+function check(id, ok) {
+  if (!ok || S.mis[id]) return;
+  S.mis[id] = 1; save(); Kit.sfx('win'); Kit.toast('🎉 ミッション クリア！'); renderMis();
+}
+function renderMis() {
+  const tab = TABS[S.tab], m = $('mis');
+  if (!tab.missions) { m.hidden = true; return; }
+  m.hidden = false;
+  const n = tab.missions.filter(x => S.mis[x[0]]).length;
+  m.innerHTML = `<h3>🎯 ミッション（${n}／${tab.missions.length}）</h3><ul>${tab.missions.map(([id, t]) => `<li class="${S.mis[id] ? 'done' : ''}"><b>${S.mis[id] ? '✅' : '⬜'}</b><span>${t}</span></li>`).join('')}</ul>`;
+}
+
+/* ---------- コントロール ---------- */
+function chipRow(label, list, cur, set) {
+  const r = Kit.el(`<div class="row"><span class="k-label">${label}</span><div class="k-chips"></div></div>`);
+  for (const [v, l] of list) {
+    const b = Kit.el(`<button class="k-chip" aria-pressed="${cur === v}">${l}</button>`);
+    b.onclick = () => { set(v); Kit.sfx('select'); renderCtrl(); };
+    r.lastChild.appendChild(b);
+  }
+  return r;
+}
+function btnRow(btns) {
+  const r = Kit.el(`<div class="row"></div>`);
+  for (const [l, f, cls = ''] of btns) { const b = Kit.el(`<button class="k-btn is-small ${cls}">${l}</button>`); b.onclick = () => { f(); Kit.sfx('tap'); }; r.appendChild(b); }
+  return r;
+}
+function renderCtrl() { const c = $('ctrl'); c.innerHTML = ''; TABS[S.tab].ctrl(c); renderMis(); }
+
+/* =====================================================================
+   1. 反射
+   ===================================================================== */
+const R = { sx: .2, sy: .2, mx: .55, my: .78, ma: 0, img: false };
+const refl = {
+  name: '🪞 反射',
+  geo() {
+    const P = { x: R.mx * W, y: R.my * H }, a = R.ma * DEG, u = V.dir(a), n = { x: Math.sin(a), y: -Math.cos(a) };
+    const L = Math.min(W * .42, H * .5, 230), Sp = { x: R.sx * W, y: R.sy * H };
+    const d = V.norm(V.sub(P, Sp)), cosI = clamp(-V.dot(d, n), -1, 1), inc = Math.acos(cosI) / DEG;
+    const r = V.sub(d, V.mul(n, 2 * V.dot(d, n)));
+    return { P, u, n, L, Sp, d, r, inc };
+  },
+  keepFront(p) { // 鏡の おもて がわに おく
+    const g = this.geo(), k = V.dot(V.sub(p, g.P), g.n);
+    if (k < 30) p = V.add(p, V.mul(g.n, 30 - k));
+    if (V.len(V.sub(p, g.P)) < 60) p = V.add(g.P, V.mul(V.norm(V.sub(p, g.P)), 60));
+    R.sx = clamp(p.x, 20, W - 20) / W; R.sy = clamp(p.y, 20, H - 20) / H;
+  },
+  turn(step) { // 入射角を 1° ずつ
+    const g = this.geo(), side = V.dot(V.sub(g.Sp, g.P), g.u) > 0 ? 1 : -1, dist = V.len(V.sub(g.Sp, g.P));
+    const ni = clamp(Math.round(g.inc) + step, 0, 80) * DEG;
+    const v = V.add(V.mul(g.n, Math.cos(ni)), V.mul(g.u, Math.sin(ni) * (Math.round(g.inc) === 0 && step > 0 ? -1 : side)));
+    const p = V.add(g.P, V.mul(v, dist));
+    if (p.x < 20 || p.x > W - 20 || p.y < 20 || p.y > H - 20) { const p2 = V.add(g.P, V.mul(v, Math.min(dist, 130))); R.sx = p2.x / W; R.sy = p2.y / H; } else { R.sx = p.x / W; R.sy = p.y / H; }
+  },
+  draw() {
+    grid(); const g = this.geo(), { P, u, n, L, Sp, d, r } = g;
+    const inc = Math.round(g.inc);
+    // 鏡の線（のばした線）
+    dashLine(V.add(P, V.mul(u, -2000)), V.add(P, V.mul(u, 2000)), 'rgba(200,220,255,.12)', 1, [3, 6]);
+    // 像
+    if (R.img) {
+      const Si = V.sub(Sp, V.mul(n, 2 * V.dot(V.sub(Sp, P), n)));
+      const foot = V.sub(Sp, V.mul(n, V.dot(V.sub(Sp, P), n)));
+      dashLine(Sp, Si, 'rgba(255,211,107,.6)', 1.5, [3, 5]);
+      beam([Si, P], { col: C.ref, w: 2, alpha: .7, dash: [7, 6] });
+      laser(Si, V.norm(V.sub(P, Si)), .35, false);
+      for (const q of [V.mul(V.add(Sp, foot), .5), V.mul(V.add(Si, foot), .5)]) { cx.save(); cx.translate(q.x, q.y); cx.rotate(V.ang(n)); cx.strokeStyle = '#ffd36b'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-4, -6); cx.lineTo(-4, 6); cx.moveTo(4, -6); cx.lineTo(4, 6); cx.stroke(); cx.restore(); }
+      tag('鏡の中の像', Si.x, Si.y + 26, '#ffd36b');
+    }
+    // 法線
+    dashLine(P, V.add(P, V.mul(n, Math.min(H * .62, 330))), 'rgba(255,255,255,.7)', 2, [8, 6]);
+    const nt = V.add(P, V.mul(n, Math.min(H * .62, 330) + 10)); tag('法線', nt.x, nt.y, '#ffffff', 12);
+    // 光
+    const end = edgeHit(P, r);
+    beam([Sp, P]); beam([P, end]);
+    // 角度
+    const rad = Math.min(56, V.len(V.sub(Sp, P)) * .5);
+    if (inc > 0) {
+      arcMark(P, V.ang(n), V.ang(V.sub(Sp, P)), rad, C.inc, `入射角 ${inc}°`);
+      arcMark(P, V.ang(n), V.ang(r), rad + 4, C.ref, `反射角 ${inc}°`);
+    }
+    // 鏡
+    const a = V.add(P, V.mul(u, -L)), b = V.add(P, V.mul(u, L));
+    cx.save(); cx.lineCap = 'round';
+    cx.strokeStyle = '#5c6a8a'; cx.lineWidth = 1.5; // うらの しゃせん
+    for (let s = -L; s <= L; s += 12) { const q = V.add(P, V.mul(u, s)); const q2 = V.add(q, V.add(V.mul(n, -12), V.mul(u, -8))); cx.beginPath(); cx.moveTo(q.x, q.y); cx.lineTo(q2.x, q2.y); cx.stroke(); }
+    cx.strokeStyle = '#d6e8ff'; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke();
+    cx.strokeStyle = '#ffffff'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke();
+    cx.restore();
+    knob(a, '#ff9a3d', '↻'); knob(b, '#ff9a3d', '↻');
+    laser(Sp, d);
+  },
+  read() {
+    const g = this.geo(), i = Math.round(g.inc);
+    check('r30', i === 30); check('perp', i === 0); check('tilt', Math.abs(R.ma) >= 20 && i > 0); check('img', R.img);
+    return `<span class="big"><span class="ci">入射角 ${i}°</span> ＝ <span class="cr">反射角 ${i}°</span></span><span class="sub">${i === 0 ? '鏡に まっすぐ当たると、光は 来た道を そのまま もどる' : '反射の法則：入射角と反射角は いつも 同じ'}</span>`;
+  },
+  ctrl(c) {
+    c.appendChild(btnRow([['◀ 入射角 −1°', () => this.turn(-1)], ['入射角 ＋1° ▶', () => this.turn(1)], [R.img ? '🙈 像を かくす' : '👀 鏡の像を 見る', () => { R.img = !R.img; renderCtrl(); }, R.img ? 'is-sun' : ''], ['🔄 もとに もどす', () => { Object.assign(R, { sx: .2, sy: .2, mx: .55, my: .78, ma: 0 }); }]]));
+    c.appendChild(Kit.el(`<p class="k-muted" style="margin:0;font-size:.85rem">レーザーを ドラッグして うごかそう。鏡の はしの ↻ で 鏡を かたむけられるよ。</p>`));
+  },
+  missions: [['r30', '入射角を 30° に してみよう'], ['perp', '鏡に まっすぐ（入射角 0°）当てると どうなる？'], ['tilt', '鏡を 20° 以上 かたむけても 入射角＝反射角 か たしかめよう'], ['img', '「鏡の像」を 見て、像が どこに できるか たしかめよう']],
+  explain: `
+    <h3>光の反射</h3>
+    <p class="key">入射角 ＝ 反射角（反射の法則）</p>
+    <p>鏡に当たる点で、鏡の面に垂直な線を <b>法線</b> という。角度は 鏡の面からではなく、<b>法線から</b> はかる。</p>
+    <p>・<b>入射角</b>：入ってくる光と 法線の 間の角<br>・<b>反射角</b>：はね返った光と 法線の 間の角</p>
+    <h3>鏡にうつる像</h3>
+    <p>はね返った光を 鏡のおくへ まっすぐ のばすと、1つの点に 集まる。そこに ものが あるように 見える。これが 鏡の <b>像</b>。</p>
+    <p class="key">像は、鏡をはさんで ものと 線対称の 位置に できる</p>
+    <p>（ものから鏡までの きょり ＝ 鏡から像までの きょり）</p>
+    <h3>乱反射</h3>
+    <p>紙や かべのように 表面が でこぼこしていると、光は いろいろな方向へ はね返る（乱反射）。だから どこから見ても ものが 見える。でこぼこでも、1か所1か所では 反射の法則が 成り立っている。</p>`,
+};
+refl.handles = function () {
+  const g = this.geo();
+  return [
+    { p: V.sub(g.Sp, V.mul(g.d, 27)), off: V.mul(g.d, 27), drag: (q, h) => this.keepFront(V.add(q, h.off)) },
+    { p: V.add(g.P, V.mul(g.u, g.L)), drag: q => { R.ma = clamp(Math.round(V.ang(V.sub(q, this.geo().P)) / DEG), -40, 40); this.keepFront({ x: R.sx * W, y: R.sy * H }); } },
+    { p: V.sub(g.P, V.mul(g.u, g.L)), drag: q => { R.ma = clamp(Math.round(V.ang(V.sub(this.geo().P, q)) / DEG), -40, 40); this.keepFront({ x: R.sx * W, y: R.sy * H }); } },
+  ];
+};
+
+/* =====================================================================
+   2. 屈折
+   ===================================================================== */
+const MED = { air: { n: 1, name: '空気', fill: null }, water: { n: 1.33, name: '水', fill: 'rgba(60,150,255,.26)' }, glass: { n: 1.5, name: 'ガラス', fill: 'rgba(150,240,225,.22)' } };
+const F = { top: 'air', bot: 'water', mode: 'laser', sx: .18, sy: .14, px: .5, cx: .3, cy: .86, ex: .82, ey: .14 };
+function snell(d, nn, n1, n2) { // nn は 入ってくる がわを むく 法線
+  const cosI = clamp(-V.dot(d, nn), -1, 1), sinI = Math.sqrt(1 - cosI * cosI), eta = n1 / n2, sinT = eta * sinI;
+  const r = V.add(d, V.mul(nn, 2 * cosI));
+  if (sinT > 1) return { tir: true, r, inc: Math.acos(cosI) / DEG };
+  const cosT = Math.sqrt(1 - sinT * sinT);
+  return { tir: false, r, t: V.norm(V.add(V.mul(d, eta), V.mul(nn, eta * cosI - cosT))), inc: Math.acos(cosI) / DEG, out: Math.asin(sinT) / DEG };
+}
+const refr = {
+  name: '💧 屈折',
+  by() { return H * .5; },
+  geo() {
+    const by = this.by(), P = { x: F.px * W, y: by }, Sp = { x: F.sx * W, y: F.sy * H };
+    const up = Sp.y < by, m1 = MED[up ? F.top : F.bot], m2 = MED[up ? F.bot : F.top], nn = { x: 0, y: up ? -1 : 1 };
+    const d = V.norm(V.sub(P, Sp)), s = snell(d, nn, m1.n, m2.n);
+    return { by, P, Sp, up, m1, m2, nn, d, s };
+  },
+  turn(step) {
+    const g = this.geo(), dist = V.len(V.sub(g.Sp, g.P)), side = g.Sp.x < g.P.x ? -1 : 1;
+    const ni = clamp(Math.round(g.s.inc) + step, 0, 85) * DEG, sd = Math.round(g.s.inc) === 0 ? -1 : side;
+    const v = { x: Math.sin(ni) * sd, y: g.nn.y * Math.cos(ni) };
+    let k = dist; for (let i = 0; i < 30; i++) { const p = V.add(g.P, V.mul(v, k)); if (p.x > 16 && p.x < W - 16 && p.y > 16 && p.y < H - 16) break; k *= .9; }
+    const p = V.add(g.P, V.mul(v, k)); F.sx = p.x / W; F.sy = p.y / H;
+  },
+  coinGeo() {
+    const by = this.by(), Cp = { x: F.cx * W, y: F.cy * H }, E = { x: F.ex * W, y: F.ey * H }, n1 = MED[F.bot].n, n2 = MED[F.top].n;
+    let lo = Math.min(Cp.x, E.x), hi = Math.max(Cp.x, E.x);
+    const g = x => n1 * (x - Cp.x) / Math.hypot(x - Cp.x, by - Cp.y) - n2 * (E.x - x) / Math.hypot(E.x - x, E.y - by);
+    for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (g(m) > 0) hi = m; else lo = m; }
+    const P = { x: (lo + hi) / 2, y: by };
+    let A; const dx = P.x - E.x;
+    if (Math.abs(dx) < .5) A = { x: Cp.x, y: by + (Cp.y - by) * n2 / n1 };
+    else { const t = (Cp.x - E.x) / dx; A = { x: Cp.x, y: E.y + (P.y - E.y) * t }; }
+    if (Math.abs(Cp.x - P.x) < 2) A = { x: Cp.x, y: by + (Cp.y - by) * n2 / n1 };
+    return { by, Cp, E, P, A };
+  },
+  handles() {
+    if (F.mode === 'coin') return [
+      { p: this.coinGeo().Cp, drag: q => { F.cx = clamp(q.x, 20, W - 20) / W; F.cy = clamp(q.y, this.by() + 30, H - 16) / H; } },
+      { p: this.coinGeo().E, drag: q => { F.ex = clamp(q.x, 20, W - 20) / W; F.ey = clamp(q.y, 20, this.by() - 30) / H; } },
+    ];
+    const g = this.geo();
+    return [
+      { p: V.sub(g.Sp, V.mul(g.d, 27)), off: V.mul(g.d, 27), drag: (q, h) => { const p = V.add(q, h.off); let y = clamp(p.y, 16, H - 16); if (Math.abs(y - g.by) < 40) y = g.by + (y < g.by ? -40 : 40); F.sx = clamp(p.x, 16, W - 16) / W; F.sy = y / H; } },
+      { p: g.P, drag: q => { F.px = clamp(q.x, 30, W - 30) / W; } },
+    ];
+  },
+  media() {
+    const by = this.by();
+    for (const [k, y0, y1] of [[F.top, 0, by], [F.bot, by, H]]) {
+      const m = MED[k]; if (m.fill) { cx.fillStyle = m.fill; cx.fillRect(0, y0, W, y1 - y0); }
+      if (k === 'water') { cx.save(); cx.strokeStyle = 'rgba(150,200,255,.18)'; cx.lineWidth = 1.5; for (let y = y0 + 18; y < y1; y += 26) { cx.beginPath(); for (let x = 0; x <= W; x += 8) cx.lineTo(x, y + Math.sin(x / 22 + T * 1.5 + y) * 2); cx.stroke(); } cx.restore(); }
+      if (k === 'glass') { cx.save(); cx.strokeStyle = 'rgba(220,255,250,.12)'; cx.lineWidth = 6; for (let x = -H; x < W; x += 70) { cx.beginPath(); cx.moveTo(x, y1); cx.lineTo(x + (y1 - y0) * .5, y0); cx.stroke(); } cx.restore(); }
+    }
+    cx.save(); cx.strokeStyle = 'rgba(220,235,255,.75)'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, by); cx.lineTo(W, by); cx.stroke(); cx.restore();
+    cx.save(); cx.font = `900 15px 'Zen Maru Gothic', sans-serif`; cx.fillStyle = 'rgba(232,236,255,.8)'; cx.textBaseline = 'top'; cx.fillText(MED[F.top].name, 10, 10); cx.textBaseline = 'bottom'; cx.fillText(MED[F.bot].name, 10, H - 8); cx.restore();
+    tag('境界面', W - 40, by - 14, '#cfe0ff', 11);
+  },
+  draw() {
+    grid(); this.media();
+    if (F.mode === 'coin') return this.drawCoin();
+    const g = this.geo(), { P, Sp, nn, d, s, m1, m2 } = g;
+    dashLine({ x: P.x, y: 0 }, { x: P.x, y: H }, 'rgba(255,255,255,.65)', 2, [8, 6]);
+    tag('法線', P.x + 26, 16, '#ffffff', 12);
+    beam([Sp, P]);
+    const inc = Math.round(s.inc), rad = Math.min(54, V.len(V.sub(Sp, P)) * .5);
+    if (s.tir) {
+      beam([P, edgeHit(P, s.r)]);
+      if (inc > 0) { arcMark(P, V.ang(nn), V.ang(V.sub(Sp, P)), rad, C.inc, `入射角 ${inc}°`); arcMark(P, V.ang(nn), V.ang(s.r), rad + 4, C.ref, `反射角 ${inc}°`); }
+      tag('全反射！', P.x, P.y + (g.up ? 34 : -34) * -1, '#ff9a9a', 15);
+    } else {
+      beam([P, edgeHit(P, s.r)], { w: 2, alpha: m1.n === m2.n ? 0 : .3, dots: false });
+      beam([P, edgeHit(P, s.t)]);
+      if (inc > 0) {
+        arcMark(P, V.ang(nn), V.ang(V.sub(Sp, P)), rad, C.inc, `入射角 ${inc}°`);
+        arcMark(P, V.ang(V.mul(nn, -1)), V.ang(s.t), rad + 4, C.ref, `屈折角 ${Math.round(s.out)}°`);
+      }
+      // 屈折しなかったら の 道（うすく）
+      if (m1.n !== m2.n && inc > 0) dashLine(P, V.add(P, V.mul(d, 140)), 'rgba(255,120,120,.35)', 1.5, [3, 5]);
+    }
+    cx.save(); cx.fillStyle = '#cfe0ff'; cx.beginPath(); cx.moveTo(P.x, P.y - 8); cx.lineTo(P.x + 8, P.y); cx.lineTo(P.x, P.y + 8); cx.lineTo(P.x - 8, P.y); cx.fill(); cx.restore();
+    knob({ x: P.x, y: P.y + 0 }, '#9ad0ff', '↔');
+    laser(Sp, d);
+  },
+  drawCoin() {
+    const { by, Cp, E, P, A } = this.coinGeo();
+    dashLine({ x: P.x, y: by - 70 }, { x: P.x, y: by + 70 }, 'rgba(255,255,255,.5)', 1.5, [6, 5]);
+    dashLine(P, A, 'rgba(255,211,107,.8)', 2, [6, 5]);
+    // うき上がって見える コイン
+    cx.save(); cx.globalAlpha = .45; coin(A); cx.restore();
+    tag('ここに あるように 見える', A.x, A.y - 26, '#ffd36b', 12);
+    beam([Cp, P, E]);
+    coin(Cp); handleRing(Cp);
+    eye(E, E.x < P.x); handleRing(E, 1, '#9ad0ff');
+    tag('本当の 位置', Cp.x, Cp.y + 26, '#ffffff', 12);
+  },
+  read() {
+    if (F.mode === 'coin') { check('coin', true); return `<span class="big">水の中の ものは <span class="ci">うき上がって（浅く）</span> 見える</span><span class="sub">目は、とどいた光を まっすぐ もどした 先に ものが あると 感じる</span>`; }
+    const g = this.geo(), { s, m1, m2 } = g, i = Math.round(s.inc);
+    if (m1.n === m2.n) return `<span class="big">同じ ${m1.name} の中なので、光は まっすぐ 進む</span><span class="sub">上と下の 物質を かえてみよう</span>`;
+    check('perp0', i === 0);
+    if (s.tir) { check('tir', true); return `<span class="big cw">全反射！ 光が ぜんぶ はね返った</span><span class="sub">${m1.name}→${m2.name} では、入射角が ${Math.round(Math.asin(m2.n / m1.n) / DEG)}° より 大きいと 外へ 出られない</span>`; }
+    const o = Math.round(s.out), names = `${m1.name}→${m2.name}`;
+    if (i === 0) return `<span class="big">入射角 0° → 屈折角 0°</span><span class="sub">境界面に 垂直に 入る光は、曲がらずに まっすぐ進む</span>`;
+    check('a2w', m1.n === 1 && m2.n === 1.33 && i >= 10); check('w2a', m1.n === 1.33 && m2.n === 1 && i >= 10);
+    const sign = o < i ? '＞' : o > i ? '＜' : '＝';
+    const sub = m1.n < m2.n ? `${names}：屈折角は 入射角より 小さい（光が 法線に 近づく）` : `${names}：屈折角は 入射角より 大きい（光が 境界面に 近づく）${m1.n > m2.n ? `。${Math.round(Math.asin(m2.n / m1.n) / DEG)}° をこえると 全反射` : ''}`;
+    return `<span class="big"><span class="ci">入射角 ${i}°</span> ${sign} <span class="cr">屈折角 ${o}°</span></span><span class="sub">${sub}</span>`;
+  },
+  ctrl(c) {
+    c.appendChild(chipRow('見る', [['laser', '🔦 レーザー'], ['coin', '🪙 水の中の コイン']], F.mode, v => { F.mode = v; if (v === 'coin') { F.top = 'air'; if (F.bot === 'air') F.bot = 'water'; } }));
+    if (F.mode === 'laser') {
+      const list = [['air', '空気'], ['water', '水'], ['glass', 'ガラス']];
+      c.appendChild(chipRow('上', list, F.top, v => { F.top = v; }));
+      c.appendChild(chipRow('下', list, F.bot, v => { F.bot = v; }));
+      c.appendChild(btnRow([['◀ 入射角 −1°', () => this.turn(-1)], ['入射角 ＋1° ▶', () => this.turn(1)], ['↕ レーザーを 反対がわへ', () => { F.sy = 1 - F.sy; }], ['🔄 もどす', () => Object.assign(F, { sx: .18, sy: .14, px: .5 })]]));
+      c.appendChild(Kit.el(`<p class="k-muted" style="margin:0;font-size:.85rem">レーザーは 上にも 下にも おけるよ。境界面の ↔ で 光の 当たる 場所を うごかせる。</p>`));
+    } else {
+      c.appendChild(chipRow('下', [['water', '水'], ['glass', 'ガラス']], F.bot, v => { F.bot = v; }));
+      c.appendChild(Kit.el(`<p class="k-muted" style="margin:0;font-size:.85rem">コインと 目（👁️）を ドラッグしてみよう。ななめから 見るほど うき上がって見えるよ。</p>`));
+    }
+  },
+  missions: [['perp0', '境界面に 垂直に（入射角 0°）光を 当てると どうなる？'], ['a2w', '空気→水 で、入射角と 屈折角を くらべよう'], ['w2a', '水→空気（レーザーを 水の中に）で くらべよう'], ['tir', '全反射を おこしてみよう'], ['coin', '「水の中のコイン」で うき上がって見えるのを たしかめよう']],
+  explain: `
+    <h3>光の屈折</h3>
+    <p>光が ちがう物質へ ななめに 進むとき、境界面で 曲がる。これを <b>屈折</b> という。角度は <b>法線</b> から はかる。</p>
+    <p class="key">空気 → 水・ガラス：入射角 ＞ 屈折角<br>水・ガラス → 空気：入射角 ＜ 屈折角</p>
+    <p>境界面に 垂直に 入る光は 曲がらずに まっすぐ 進む。境界面では 一部の光は 反射もする（うすい線）。</p>
+    <p>光の進む道すじは 逆にたどっても 同じ道になる。</p>
+    <h3>全反射</h3>
+    <p>水やガラスから 空気へ 出ようとする光は、入射角が ある角度（水で 約49°、ガラスで 約42°）より 大きくなると、外へ出られず <b>全部 反射</b> する。これが <b>全反射</b>。光ファイバーは これを利用して 光を遠くまで 送っている。</p>
+    <h3>うき上がって見える</h3>
+    <p>水の中の ものから出た光は、水面で 屈折して 目に とどく。目は 光が まっすぐ 来たと 感じるので、ものが 本当より <b>浅いところ</b> に あるように 見える。プールや 水を入れた コップの中の コインが その例。</p>`,
+};
+function coin(p) {
+  cx.save(); const g = cx.createRadialGradient(p.x - 4, p.y - 3, 2, p.x, p.y, 14); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#d49a1a');
+  cx.fillStyle = g; cx.strokeStyle = '#8a5a00'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(p.x, p.y, 14, 9, 0, 0, 7); cx.fill(); cx.stroke(); cx.restore();
+}
+
+/* =====================================================================
+   3. 凸レンズ
+   ===================================================================== */
+const L = { f: .15, a: .34, h: .15, screen: false, sx: .86, many: false };
+const lens = {
+  name: '🔍 凸レンズ',
+  geo() {
+    const lx = W * .5, ay = H * .56, f = L.f * W, a = L.a * W, h = L.h * H, LH = Math.min(H * .42, W * .4, 210);
+    const Tp = { x: lx - a, y: ay - h };
+    let kind, b = null, xi = null, hi = null;
+    if (Math.abs(a - f) < .5) kind = 'none';
+    else { b = a * f / (a - f); xi = lx + b; hi = -h * b / a; kind = a > f ? 'real' : 'virt'; }
+    return { lx, ay, f, a, h, LH, Tp, kind, b, xi, hi };
+  },
+  ray(g, s) { // 物体の先から かたむき s の光
+    const yh = g.Tp.y + s * (g.lx - g.Tp.x), H0 = { x: g.lx, y: yh }, s2 = s - (yh - g.ay) / g.f;
+    return { H0, s2, end: edgeHit(H0, V.norm({ x: 1, y: s2 })) };
+  },
+  handles() {
+    const g = this.geo(), hs = [
+      { p: g.Tp, drag: q => {
+        const g2 = this.geo(); let a = clamp(g2.lx - q.x, 18, g2.lx - 18);
+        if (Math.abs(a - 2 * g2.f) < 8) a = 2 * g2.f; else if (Math.abs(a - g2.f) < 8) a = g2.f;
+        L.a = a / W; L.h = clamp(g2.ay - q.y, 24, Math.min(H * .34, g2.ay - 16)) / H;
+      } },
+      { p: { x: g.lx + g.f, y: g.ay }, drag: q => { const g2 = this.geo(); L.f = clamp(q.x - g2.lx, W * .06, W * .22) / W; } },
+      { p: { x: g.lx - g.f, y: g.ay }, drag: q => { const g2 = this.geo(); L.f = clamp(g2.lx - q.x, W * .06, W * .22) / W; } },
+    ];
+    if (L.screen) hs.push({ p: { x: L.sx * W, y: g.ay - Math.min(H * .3, 150) }, drag: q => { const g2 = this.geo(); let x = clamp(q.x, g2.lx + 20, W - 12); if (g2.kind === 'real' && Math.abs(x - g2.xi) < 8) x = g2.xi; L.sx = x / W; } });
+    return hs;
+  },
+  draw() {
+    grid(); const g = this.geo(), { lx, ay, f, LH, Tp, kind } = g;
+    // 光軸
+    cx.save(); cx.strokeStyle = 'rgba(232,236,255,.5)'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(0, ay); cx.lineTo(W, ay); cx.stroke(); cx.restore();
+    tag('光軸', 26, ay - 14, '#cfe0ff', 11);
+    // レンズ
+    const tw = clamp(LH * LH / f * .18, 10, 46);
+    cx.save(); cx.fillStyle = 'rgba(150,220,255,.22)'; cx.strokeStyle = 'rgba(190,235,255,.9)'; cx.lineWidth = 2;
+    cx.beginPath(); cx.moveTo(lx, ay - LH); cx.quadraticCurveTo(lx + tw, ay, lx, ay + LH); cx.quadraticCurveTo(lx - tw, ay, lx, ay - LH); cx.fill(); cx.stroke(); cx.restore();
+    dashLine({ x: lx, y: 0 }, { x: lx, y: H }, 'rgba(190,235,255,.25)', 1, [4, 6]);
+    // 焦点
+    for (const s of [-1, 1]) {
+      for (const [k, lab] of [[1, '焦点'], [2, '2倍']]) {
+        const x = lx + s * f * k; if (x < 4 || x > W - 4) continue;
+        cx.save(); cx.fillStyle = k === 1 ? '#ff9a3d' : 'rgba(232,236,255,.6)'; cx.beginPath(); cx.arc(x, ay, k === 1 ? 5 : 3.5, 0, 7); cx.fill(); cx.restore();
+        cx.save(); cx.font = `900 ${k === 1 ? 13 : 11}px 'Zen Maru Gothic', sans-serif`; cx.textAlign = 'center'; cx.fillStyle = k === 1 ? '#ffb36b' : 'rgba(232,236,255,.6)'; cx.fillText(k === 1 ? '焦点' : '2倍', x, ay + 22); cx.restore();
+      }
+    }
+    // 物体
+    candle(Tp.x, ay, g.h, 1);
+    // たくさんの光
+    const rays = [];
+    if (L.many) for (let i = -4; i <= 4; i++) { const yt = ay + LH * .9 * i / 4, s = (yt - Tp.y) / (lx - Tp.x); rays.push([s, 'rgba(255,170,90,.9)', 1.6]); }
+    // 3本の光
+    rays.push([0, '#ff5a5a', 2.6]); rays.push([(ay - Tp.y) / (lx - Tp.x), '#ffd84a', 2.6]);
+    if (Math.abs(g.a - f) > 2) rays.push([(ay - Tp.y) / (lx - f - Tp.x), '#5ad1ff', 2.6]);
+    const scrX = L.screen ? L.sx * W : null;
+    for (const [s, col, w] of rays) {
+      const r = this.ray(g, s);
+      let end = r.end;
+      if (scrX && kind === 'real' && end.x > scrX) end = { x: scrX, y: r.H0.y + r.s2 * (scrX - lx) };
+      beam([Tp, r.H0, end], { col, w, alpha: w < 2 ? .6 : 1, dots: w > 2 });
+      if (kind === 'virt' && w > 2) dashLine(r.H0, { x: g.xi - 10, y: r.H0.y + r.s2 * (g.xi - 10 - lx) }, col, 1.5, [5, 5]);
+    }
+    // 番号
+    if (!L.many) {
+      const lab = [['①', 0, '#ff5a5a'], ['②', (ay - Tp.y) / (lx - Tp.x), '#ffd84a']];
+      if (Math.abs(g.a - f) > 2) lab.push(['③', (ay - Tp.y) / (lx - f - Tp.x), '#5ad1ff']);
+      for (const [t, s, col] of lab) { const x = Tp.x + Math.min(g.a * .45, 70); tag(t, x, Tp.y + s * (x - Tp.x) - 12, col, 12); }
+    }
+    // 像
+    if (kind === 'real' && g.xi < W + 400) {
+      candle(g.xi, ay, g.hi, .85, '#ff7a7a');
+      tag('実像', g.xi, ay - g.hi + (g.hi < 0 ? 22 : -22), '#ff9a9a', 13);
+    } else if (kind === 'virt') {
+      candle(g.xi, ay, g.hi, .4, '#9ad0ff', true);
+      tag('虚像', g.xi, ay - g.hi - 20, '#9ad0ff', 13);
+      eye({ x: Math.min(W - 26, lx + f * 1.3 + 30), y: ay - 30 }, true);
+    }
+    // スクリーン
+    if (L.screen) {
+      const sh = Math.min(H * .3, 150), X = L.sx * W;
+      cx.save(); cx.fillStyle = 'rgba(245,245,250,.9)'; cx.fillRect(X - 3, ay - sh, 6, sh * 2); cx.restore();
+      if (kind === 'real') {
+        const blur = Math.abs(LH * .9 * (X - g.xi) / g.b), yy = ay + (Tp.y - ay) * (-(X - lx) / g.a);
+        cx.save(); cx.globalAlpha = clamp(1 - blur / 60, .25, 1); cx.strokeStyle = '#ffe08a'; cx.lineWidth = Math.max(4, blur * 2); cx.lineCap = 'round'; cx.shadowColor = '#ffd36b'; cx.shadowBlur = 10 + blur;
+        cx.beginPath(); cx.moveTo(X, ay); cx.lineTo(X, yy); cx.stroke(); cx.restore();
+        if (blur < 1.2) tag('ピント ぴったり！', X - 10, ay - sh - 14, '#7dffa0', 13);
+        else tag('ぼやけている', X - 10, ay - sh - 14, '#ffd36b', 12);
+      } else tag('うつらない', X - 10, ay - sh - 14, '#ff9a9a', 12);
+      knob({ x: X, y: ay - sh }, '#e8ecff', '↔');
+    }
+    handleRing(Tp); knob({ x: lx + f, y: ay }, '#ff9a3d', '↔'); knob({ x: lx - f, y: ay }, '#ff9a3d', '↔');
+  },
+  read() {
+    const g = this.geo(), k = g.a / g.f, ks = Math.abs(k - 2) < .005 ? '2' : Math.abs(k - 1) < .005 ? '1' : k.toFixed(1);
+    const pos = `物体は 焦点距離の <b>${ks}倍</b> の位置`;
+    let res, sub;
+    if (g.kind === 'none') { res = '像は できない'; sub = '焦点の上に 物体を おくと、レンズを通った光は 平行に なって 集まらない'; check('none', true); }
+    else if (g.kind === 'virt') { res = '<span class="cr">虚像</span>：物体と 同じ向き・物体より 大きい'; sub = 'レンズを のぞくと 見える（虫めがね）。スクリーンには うつらない'; check('virt', true); }
+    else {
+      const m = Math.abs(g.b / g.a);
+      const sz = Math.abs(k - 2) < .005 ? '物体と 同じ大きさ' : k > 2 ? '物体より 小さい' : '物体より 大きい';
+      res = `<span class="cw">実像</span>：上下左右が 逆・${sz}`; sub = `レンズから 像まで：焦点距離の ${(g.b / g.f).toFixed(1)}倍（大きさ ${m.toFixed(1)}倍）`;
+      check('same', Math.abs(k - 2) < .005); check('big', k > 1.005 && k < 1.995);
+      if (L.screen) check('screen', Math.abs(L.sx * W - g.xi) < 1);
+    }
+    return `<span class="big">${res}</span><span class="sub">${pos}。${sub}</span>`;
+  },
+  ctrl(c) {
+    c.appendChild(btnRow([
+      [L.many ? '✨ たくさんの光：オン' : '✨ たくさんの光', () => { L.many = !L.many; renderCtrl(); }, L.many ? 'is-sun' : ''],
+      [L.screen ? '🟦 スクリーン：オン' : '🟦 スクリーン', () => { L.screen = !L.screen; renderCtrl(); }, L.screen ? 'is-sun' : ''],
+      ['🔄 もどす', () => Object.assign(L, { f: .15, a: .34, h: .15, sx: .86 })],
+    ]));
+    c.appendChild(btnRow([['物体を 2倍より遠く', () => { L.a = L.f * 2.6; }], ['ちょうど 2倍', () => { L.a = L.f * 2; }], ['2倍と 焦点の間', () => { L.a = L.f * 1.4; }], ['焦点の上', () => { L.a = L.f; }], ['焦点より内側', () => { L.a = L.f * .6; }]]));
+    c.appendChild(Kit.el(`<p class="k-muted" style="margin:0;font-size:.85rem">ろうそくの 先を ドラッグして うごかそう（2倍・焦点の 位置で ぴたっと 止まる）。焦点の ↔ で レンズの ふくらみ（焦点距離）が かわるよ。</p>`));
+  },
+  missions: [['same', '物体と 同じ大きさの 実像を つくろう'], ['big', '物体より 大きい 実像を つくろう'], ['none', '像が できない 位置を さがそう'], ['virt', '虚像を つくろう（虫めがねの しくみ）'], ['screen', 'スクリーンに はっきり うつそう']],
+  explain: `
+    <h3>凸レンズと 焦点</h3>
+    <p>光軸に 平行な光は、凸レンズで 屈折して 1点に 集まる。この点が <b>焦点</b>。レンズの中心から 焦点までの きょりが <b>焦点距離</b>。焦点は レンズの 両がわに ある。ふくらみが 大きいレンズほど 焦点距離は 短い。</p>
+    <h3>作図に使う 3本の光</h3>
+    <p><b style="color:#e0453f">①</b> 光軸に平行な光 → 反対がわの 焦点を 通る<br><b style="color:#c99a00">②</b> レンズの中心を通る光 → まっすぐ 進む<br><b style="color:#1d9ad6">③</b> 手前の焦点を通る光 → 光軸に 平行に 進む</p>
+    <p>（作図では、レンズの中心の線で 1回だけ 曲がるように かく）</p>
+    <h3>物体の位置と 像</h3>
+    <table><tr><th>物体の位置</th><th>像</th></tr>
+    <tr><td>焦点距離の2倍より 遠い</td><td>実像・逆向き・<b>小さい</b></td></tr>
+    <tr><td>ちょうど2倍</td><td>実像・逆向き・<b>同じ大きさ</b>（像も2倍の位置）</td></tr>
+    <tr><td>2倍と焦点の間</td><td>実像・逆向き・<b>大きい</b></td></tr>
+    <tr><td>焦点の上</td><td>像は できない</td></tr>
+    <tr><td>焦点より内側</td><td><b>虚像</b>・同じ向き・大きい</td></tr></table>
+    <p><b>実像</b>：光が 本当に 集まってできる像。スクリーンに うつる。<br><b>虚像</b>：光は集まらず、レンズを のぞくと 見える像。スクリーンには うつらない。</p>
+    <p>物体が レンズに 近づくほど、実像は レンズから 遠ざかり、大きくなる。</p>`,
+};
+// ろうそく：h が マイナスなら さかさま
+function candle(x, base, h, alpha = 1, tint = null, dashed = false) {
+  const top = base - h, w = Math.max(6, Math.abs(h) * .22), body = h * .78;
+  cx.save(); cx.globalAlpha = alpha;
+  if (dashed) cx.setLineDash([4, 3]);
+  cx.fillStyle = tint ? 'rgba(255,170,170,.55)' : '#f4efe0'; cx.strokeStyle = tint || '#c9b98a'; cx.lineWidth = 2;
+  cx.beginPath(); cx.rect(x - w / 2, Math.min(base, base - body), w, Math.abs(body)); if (!dashed) cx.fill(); cx.stroke();
+  // ほのお
+  const fy = base - body, dir = Math.sign(h) || 1, fh = Math.abs(h) * .22;
+  cx.fillStyle = dashed ? tint : '#ffb020';
+  cx.beginPath(); cx.moveTo(x, fy - dir * fh); cx.quadraticCurveTo(x + w * .55, fy - dir * fh * .25, x, fy); cx.quadraticCurveTo(x - w * .55, fy - dir * fh * .25, x, fy - dir * fh); cx.fill();
+  if (!tint) { cx.shadowColor = '#ffb020'; cx.shadowBlur = 16; cx.fill(); }
+  cx.restore();
+  void top;
+}
+
+/* =====================================================================
+   4. まとあて チャレンジ
+   ===================================================================== */
+const LEVELS = [
+  { name: '鏡で 曲げよう', hint: '鏡の はしの ↻ を ドラッグして 鏡を かたむけ、光を まとに 当てよう',
+    laser: { x: .08, y: .25, a: 0 }, target: { x: .55, y: .85, r: .045 }, mirrors: [{ x: .55, y: .25, a: -20, len: .2 }], walls: [], blocks: [] },
+  { name: '鏡を 2まい', hint: 'かべを こえるには 2まいの 鏡を つかおう',
+    laser: { x: .1, y: .92, a: -90 }, target: { x: .85, y: .82, r: .045 }, mirrors: [{ x: .1, y: .12, a: 10, len: .18 }, { x: .85, y: .12, a: -10, len: .18 }], walls: [[.48, .32, .48, 1]], blocks: [] },
+  { name: '鏡を はこぼう', hint: '鏡の まんなかを ドラッグすると うごかせるよ。光の 通り道に おこう',
+    laser: { x: .06, y: .88, a: 0 }, target: { x: .85, y: .18, r: .045 }, mirrors: [{ x: .3, y: .45, a: 0, len: .18, move: true }], walls: [[.62, 0, .62, .72]], blocks: [] },
+  { name: '水の中の まと', hint: 'レーザーの ↻ で むきを かえよう。水に 入ると 光が 曲がるよ',
+    laser: { x: .08, y: .12, a: 30, rot: true }, target: { x: .78, y: .9, r: .035 }, mirrors: [], walls: [], blocks: [{ n: 1.33, kind: 'water', poly: [[0, .5], [1, .5], [1, 1], [0, 1]] }] },
+  { name: '全反射で こえろ', hint: '水の中から 水面に 浅い角度で 当てると…？',
+    laser: { x: .06, y: .92, a: -60, rot: true }, target: { x: .94, y: .9, r: .035 }, mirrors: [], walls: [[.5, .72, .5, 1]], blocks: [{ n: 1.33, kind: 'water', poly: [[0, .62], [1, .62], [1, 1], [0, 1]] }] },
+  { name: 'プリズム', hint: 'ガラスを 通った光が どこへ 行くか 見て、鏡を はこぼう',
+    laser: { x: .05, y: .3, a: 0 }, target: { x: .18, y: .88, r: .04 }, mirrors: [{ x: .72, y: .85, a: 0, len: .16, move: true, minX: .64 }], walls: [], blocks: [{ n: 1.5, kind: 'glass', poly: [[.35, .15], [.6, .55], [.35, .55]] }] },
+];
+const CH = { lv: 0, st: null, won: false };
+function loadLevel(i) { CH.lv = i; CH.st = JSON.parse(JSON.stringify(LEVELS[i])); CH.won = false; }
+function board() { const s = Math.min(W - 12, H - 12); return { s, ox: (W - s) / 2, oy: (H - s) / 2 }; }
+const toS = (b, p) => ({ x: b.ox + p.x * b.s, y: b.oy + p.y * b.s });
+const toU = (b, p) => ({ x: (p.x - b.ox) / b.s, y: (p.y - b.oy) / b.s });
+function segHit(p, d, a, b) { // 光線 p+td と 線分 ab
+  const e = V.sub(b, a), den = d.x * e.y - d.y * e.x; if (Math.abs(den) < 1e-12) return null;
+  const w = V.sub(a, p), t = (w.x * e.y - w.y * e.x) / den, u = (w.x * d.y - w.y * d.x) / den;
+  return t > 1e-7 && u >= 0 && u <= 1 ? t : null;
+}
+function inPoly(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > p.y) !== (yj > p.y) && p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi) c = !c; } return c; }
+function trace(st) {
+  const segs = [];
+  for (const m of st.mirrors) { const u = V.dir(m.a * DEG), c = { x: m.x, y: m.y }; segs.push({ k: 'm', a: V.sub(c, V.mul(u, m.len / 2)), b: V.add(c, V.mul(u, m.len / 2)) }); }
+  for (const w of st.walls) segs.push({ k: 'w', a: { x: w[0], y: w[1] }, b: { x: w[2], y: w[3] } });
+  for (const bl of st.blocks) for (let i = 0; i < bl.poly.length; i++) { const p = bl.poly[i], q = bl.poly[(i + 1) % bl.poly.length]; segs.push({ k: 'b', bl, a: { x: p[0], y: p[1] }, b: { x: q[0], y: q[1] } }); }
+  for (const [a, b] of [[[0, 0], [1, 0]], [[1, 0], [1, 1]], [[1, 1], [0, 1]], [[0, 1], [0, 0]]]) segs.push({ k: 'e', a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] } });
+  let p = { x: st.laser.x + Math.cos(st.laser.a * DEG) * .001, y: st.laser.y + Math.sin(st.laser.a * DEG) * .001 }, d = V.dir(st.laser.a * DEG);
+  let cur = st.blocks.find(bl => inPoly(p, bl.poly)) || null;
+  const pts = [{ x: st.laser.x, y: st.laser.y }], faint = []; let hit = false;
+  const tg = st.target;
+  for (let n = 0; n < 40; n++) {
+    let best = Infinity, bs = null;
+    for (const s of segs) { const t = segHit(p, d, s.a, s.b); if (t !== null && t < best) { best = t; bs = s; } }
+    // まと
+    const w = V.sub(p, tg), bq = V.dot(w, d), cq = V.dot(w, w) - tg.r * tg.r, disc = bq * bq - cq;
+    if (disc > 0) { const t0 = -bq - Math.sqrt(disc); if (t0 > 0 && t0 < best) { pts.push(V.add(p, V.mul(d, t0))); hit = true; break; } }
+    if (!bs) break;
+    const q = V.add(p, V.mul(d, best)); pts.push(q);
+    if (bs.k === 'w' || bs.k === 'e') break;
+    const e = V.norm(V.sub(bs.b, bs.a)); let nn = { x: -e.y, y: e.x };
+    if (V.dot(nn, d) > 0) nn = V.mul(nn, -1); // 入ってくる がわへ
+    if (bs.k === 'm') { d = V.sub(d, V.mul(nn, 2 * V.dot(d, nn))); p = q; continue; }
+    const entering = !cur || cur !== bs.bl, n1 = cur ? cur.n : 1, n2 = entering ? bs.bl.n : 1;
+    const s = snell(d, nn, n1, n2);
+    if (s.tir) { d = s.r; p = q; continue; }
+    faint.push([q, s.r]);
+    d = s.t; p = q; cur = entering ? bs.bl : null;
+  }
+  return { pts, hit, faint };
+}
+const chal = {
+  name: '🎯 まとあて',
+  handles() {
+    const b = board(), st = CH.st, hs = [];
+    for (const m of st.mirrors) {
+      const u = V.dir(m.a * DEG);
+      for (const sg of [1, -1]) hs.push({ p: toS(b, { x: m.x + u.x * m.len / 2 * sg, y: m.y + u.y * m.len / 2 * sg }), drag: q => { const v = V.sub(toU(b, q), m); m.a = Math.round(V.ang(sg > 0 ? v : V.mul(v, -1)) / DEG); } });
+      if (m.move) hs.push({ p: toS(b, m), drag: q => { const u2 = toU(b, q); m.x = clamp(u2.x, m.minX || .04, .96); m.y = clamp(u2.y, .04, .96); } });
+    }
+    if (st.laser.rot) { const k = { x: st.laser.x + Math.cos(st.laser.a * DEG) * .09, y: st.laser.y + Math.sin(st.laser.a * DEG) * .09 }; hs.push({ p: toS(b, k), drag: q => { st.laser.a = Math.round(V.ang(V.sub(toU(b, q), st.laser)) / DEG * 2) / 2; } }); }
+    return hs;
+  },
+  draw() {
+    grid(); const b = board(), st = CH.st;
+    cx.save(); cx.fillStyle = '#121a30'; rr(b.ox, b.oy, b.s, b.s, 10); cx.fill(); cx.strokeStyle = 'rgba(160,180,240,.35)'; cx.lineWidth = 2; cx.stroke(); cx.restore();
+    for (const bl of st.blocks) {
+      cx.save(); cx.fillStyle = bl.kind === 'water' ? 'rgba(60,150,255,.3)' : 'rgba(150,240,225,.28)'; cx.strokeStyle = bl.kind === 'water' ? 'rgba(140,200,255,.8)' : 'rgba(200,255,245,.85)'; cx.lineWidth = 2;
+      cx.beginPath(); bl.poly.forEach((p, i) => { const s = toS(b, { x: p[0], y: p[1] }); i ? cx.lineTo(s.x, s.y) : cx.moveTo(s.x, s.y); }); cx.closePath(); cx.fill(); cx.stroke(); cx.restore();
+      const c = bl.poly.reduce((a, p) => ({ x: a.x + p[0] / bl.poly.length, y: a.y + p[1] / bl.poly.length }), { x: 0, y: 0 });
+      const s = toS(b, bl.kind === 'water' ? { x: .22, y: c.y } : c); tag(bl.kind === 'water' ? '水' : 'ガラス', s.x, s.y + (bl.kind === 'water' ? b.s * .1 : 10), '#cfe8ff', 12);
+    }
+    for (const w of st.walls) { const a = toS(b, { x: w[0], y: w[1] }), c = toS(b, { x: w[2], y: w[3] }); cx.save(); cx.strokeStyle = '#8a4a3a'; cx.lineWidth = 10; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(c.x, c.y); cx.stroke(); cx.strokeStyle = '#c4705a'; cx.lineWidth = 4; cx.setLineDash([10, 6]); cx.stroke(); cx.restore(); }
+    // まと
+    const tc = toS(b, st.target), tr = st.target.r * b.s;
+    cx.save(); for (let i = 3; i >= 1; i--) { cx.fillStyle = i % 2 ? (CH.won ? '#7dffa0' : '#ff5d8f') : '#fff'; cx.beginPath(); cx.arc(tc.x, tc.y, tr * i / 3, 0, 7); cx.fill(); }
+    if (CH.won) { cx.globalAlpha = .4 + .3 * Math.sin(T * 6); cx.strokeStyle = '#7dffa0'; cx.lineWidth = 4; cx.beginPath(); cx.arc(tc.x, tc.y, tr + 8 + Math.sin(T * 6) * 3, 0, 7); cx.stroke(); }
+    cx.restore();
+    const res = trace(st);
+    for (const [q, r] of res.faint) { const a = toS(b, q); beam([a, V.add(a, V.mul(r, 40))], { w: 1.5, alpha: .25, dots: false }); }
+    beam(res.pts.map(p => toS(b, p)));
+    if (res.hit && !CH.won) { CH.won = true; S.clear[CH.lv] = 1; save(); Kit.sfx('win'); Kit.confetti(); renderCtrl(); $('read').innerHTML = this.read(); }
+    for (const m of st.mirrors) if (m.minX) { const a = toS(b, { x: m.minX, y: 0 }); dashLine(a, { x: a.x, y: a.y + b.s }, 'rgba(125,255,160,.35)', 1.5, [5, 6]); tag('鏡は ここより 右', a.x + 52, a.y + b.s - 14, '#7dffa0', 11); }
+    for (const m of st.mirrors) {
+      const u = V.dir(m.a * DEG), a = toS(b, { x: m.x - u.x * m.len / 2, y: m.y - u.y * m.len / 2 }), c = toS(b, { x: m.x + u.x * m.len / 2, y: m.y + u.y * m.len / 2 });
+      cx.save(); cx.lineCap = 'round'; cx.strokeStyle = '#d6e8ff'; cx.lineWidth = 7; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(c.x, c.y); cx.stroke(); cx.strokeStyle = '#fff'; cx.lineWidth = 2; cx.stroke(); cx.restore();
+      knob(a, '#ff9a3d', '↻'); knob(c, '#ff9a3d', '↻');
+      const mc = toS(b, m);
+      if (m.move) knob(mc, '#7dffa0', '✥'); else { cx.save(); cx.fillStyle = '#5c6a8a'; cx.beginPath(); cx.arc(mc.x, mc.y, 4, 0, 7); cx.fill(); cx.restore(); }
+    }
+    const lp = toS(b, st.laser), ld = V.dir(st.laser.a * DEG);
+    laser(lp, ld, 1, false);
+    if (st.laser.rot) knob(toS(b, { x: st.laser.x + ld.x * .09, y: st.laser.y + ld.y * .09 }), '#ffd36b', '↻');
+  },
+  read() {
+    const lv = LEVELS[CH.lv];
+    if (CH.won) return `<span class="big">🎉 ステージ ${CH.lv + 1} クリア！</span><span class="sub">${CH.lv + 1 < LEVELS.length ? '下の「つぎの ステージへ」で つづけよう' : 'ぜんぶ クリア！ すごい！'}</span>`;
+    return `<span class="big">ステージ ${CH.lv + 1}：${lv.name}</span><span class="sub">${lv.hint}</span>`;
+  },
+  ctrl(c) {
+    const r = Kit.el(`<div class="row"><span class="k-label">ステージ</span><div class="k-chips"></div></div>`);
+    LEVELS.forEach((lv, i) => { const b = Kit.el(`<button class="k-chip lv ${S.clear[i] ? 'done' : ''}" aria-pressed="${CH.lv === i}">${S.clear[i] ? '✓' : ''}${i + 1}</button>`); b.onclick = () => { loadLevel(i); Kit.sfx('select'); renderCtrl(); }; r.lastChild.appendChild(b); });
+    c.appendChild(r);
+    const btns = [['🔄 やりなおし', () => { loadLevel(CH.lv); renderCtrl(); }]];
+    if (CH.won && CH.lv + 1 < LEVELS.length) btns.unshift(['▶ つぎの ステージへ', () => { loadLevel(CH.lv + 1); renderCtrl(); }, 'is-sun']);
+    c.appendChild(btnRow(btns));
+    c.appendChild(Kit.el(`<p class="k-muted" style="margin:0;font-size:.85rem">↻ は 回す、✥ は うごかす。うすい線は 境界面で 反射した 一部の光だよ。</p>`));
+  },
+  explain: `
+    <h3>まとあての ヒント</h3>
+    <p>・鏡では <b>入射角＝反射角</b>。光を 90° 曲げたいときは、鏡を 光に対して 45° に かたむける。</p>
+    <p>・空気から 水・ガラスに 入ると、光は <b>法線に 近づく</b> ように 曲がる。出るときは 法線から はなれる。</p>
+    <p>・水やガラスの中から 外へ出る光は、入射角が 大きいと <b>全反射</b> して 外に 出られない。</p>
+    <p>・プリズムでは、光は 入るときと 出るときの 2回 曲がる。</p>`,
+};
+loadLevel(clamp(Object.keys(S.clear).length, 0, LEVELS.length - 1));
+
+/* ---------- タブ ---------- */
+const TABS = { refl, refr, lens, chal };
+function renderTabs() {
+  const t = $('tabs'); t.innerHTML = '';
+  for (const k of Object.keys(TABS)) {
+    const b = Kit.el(`<button class="k-btn" aria-pressed="${S.tab === k}">${TABS[k].name}</button>`);
+    b.onclick = () => { S.tab = k; save(); Kit.sfx('select'); renderTabs(); renderCtrl(); };
+    t.appendChild(b);
+  }
+}
+$('expBtn').onclick = () => Kit.modal({ title: TABS[S.tab].name.replace(/^\S+\s/, '') + ' の 解説', body: `<div class="exp">${TABS[S.tab].explain}</div>` });
+
+/* ---------- ドラッグ ---------- */
+let drag = null;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+cv.addEventListener('pointerdown', e => {
+  const p = pt(e), hs = TABS[S.tab].handles();
+  let best = null, bd = 34;
+  for (const h of hs) { const d = V.len(V.sub(h.p, p)); if (d < bd) { bd = d; best = h; } }
+  if (!best) return;
+  best.off0 = V.sub(best.p, p);
+  drag = best; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) { const p = pt(e); cv.style.cursor = TABS[S.tab].handles().some(h => V.len(V.sub(h.p, p)) < 34) ? 'grab' : 'default'; return; }
+  const p = pt(e);
+  drag.drag(V.add(p, drag.off0), drag);
+});
+const endDrag = () => { drag = null; cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+addEventListener('keydown', e => { if (S.tab === 'refl' || (S.tab === 'refr' && F.mode === 'laser')) { if (e.key === 'ArrowLeft') TABS[S.tab].turn(-1); if (e.key === 'ArrowRight') TABS[S.tab].turn(1); } });
+
+/* ---------- ループ ---------- */
+function resize() {
+  const r = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1);
+  W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize);
+let lastRead = '';
+function frame(ms) {
+  T = ms / 1000;
+  if (W > 0) {
+    TABS[S.tab].draw();
+    const html = TABS[S.tab].read();
+    if (html !== lastRead) { lastRead = html; $('read').innerHTML = html; }
+  }
+  requestAnimationFrame(frame);
+}
+Kit.bar({ id: 'hikari', title: '🔦 光のじっけん室', guard: { active: () => false }, help: `
+  <p><b>🪞 反射</b>：レーザーを うごかして、入射角と 反射角を くらべよう。</p>
+  <p><b>💧 屈折</b>：空気・水・ガラスの さかいめで 光が 曲がるのを 見よう。全反射や、水の中の コインも。</p>
+  <p><b>🔍 凸レンズ</b>：ろうそくを うごかして、実像・虚像が できる 位置を しらべよう。</p>
+  <p><b>🎯 まとあて</b>：鏡や 水を つかって 光を まとに とどけよう。</p>
+  <p>ミッションを クリアしながら すすめると、テストに 出る ポイントが 身につくよ。「📖 くわしい解説」で まとめが 読める。</p>` });
+renderTabs(); renderCtrl(); resize(); requestAnimationFrame(frame);
+if (location.hash === '#debug') window.__t = { S, R, F, L, CH, TABS, loadLevel, trace, LEVELS };
+</script>
+</body>
+</html>
