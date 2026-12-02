@@ -134,42 +134,43 @@ window.KEN = (() => {
   };
   const q4 = (right, wrongs) => { const w = shuffle([...new Set(wrongs)].filter(x => x !== right)).slice(0, 3); return shuffle([right, ...w]); };
   const fill = (txt, w) => txt.replace('___', w);
+  const M = w => `⟨${w}⟩`, strip = t => t.replace(/[⟨⟩]/g, '');   // ⟨ ⟩ ＝ こたえの てがかり
   const mk = (cat, txt, right, wrongs, tag, hint, extra) => ({ cat, txt, right, opts: q4(right, wrongs), tag, rule: RULE[tag] || '', hint: hint || '', ...extra });
 
   const BE_C = ['happy', 'hungry', 'a student', 'from Japan', 'in the park', 'tired', 'busy', 'at home', 'kind', 'sleepy', 'good at soccer', 'in the classroom'];
   function genBe() {
     const S = subj(), c = pick(BE_C), was = Math.random() < .35;
     const s = S.s[0];
-    if (!was) { const right = S.k === 'I' ? (s === 'I' ? 'am' : 'are') : S.k === 's3' ? 'is' : 'are', tag = s === 'I' ? 'be_I' : S.k === 's3' ? 'be_s3' : 'be_pl'; return mk('be', `${s} ___ ${c}.`, right, ['am', 'is', 'are', 'be'], tag, '現在の be動詞'); }
+    if (!was) { const right = S.k === 'I' ? (s === 'I' ? 'am' : 'are') : S.k === 's3' ? 'is' : 'are', tag = s === 'I' ? 'be_I' : S.k === 's3' ? 'be_s3' : 'be_pl'; return mk('be', `${M(s)} ___ ${c}.`, right, ['am', 'is', 'are', 'be'], tag, '現在の be動詞'); }
     const right = (s === 'I' || S.k === 's3') ? 'was' : 'were';
-    return mk('be', `${s} ___ ${c} yesterday.`, right, ['was', 'were', 'is', 'are', 'am'], right, 'yesterday ＝ きのう');
+    return mk('be', `${M(s)} ___ ${c} ${M('yesterday')}.`, right, ['was', 'were', 'is', 'are', 'am'], right, 'yesterday ＝ きのう');
   }
   function genS3() {
     const v = pick(VERBS), r = Math.random();
     if (r < .55) {
       const S = subj(), s = S.s[0], is3 = S.k === 's3', [f, tag] = s3(v.b);
       const right = is3 ? f : v.b;
-      return mk('s3', `${s} ___ ${v.o} every day.`, right, [is3 ? v.b : f, ...badS3(v.b), ing(v.b)[0], past(v.b)[0]], is3 ? tag : 'base', `${v.b} ＝ ${v.ja}`);
+      return mk('s3', `${M(s)} ___ ${v.o} ${M('every day')}.`, right, [is3 ? v.b : f, ...badS3(v.b), ing(v.b)[0], past(v.b)[0]], is3 ? tag : 'base', `${v.b} ＝ ${v.ja}`);
     }
     if (r < .8) {
       const S = subj(), s2 = S.s[1], is3 = S.k === 's3';
-      return mk('s3', `___ ${s2} ${v.b} ${v.o}?`, is3 ? 'Does' : 'Do', ['Do', 'Does', 'Is', 'Are', 'Did'].filter(x => x !== 'Did' || Math.random() < .5), is3 ? 'does_q' : 'do_q', '疑問文');
+      return mk('s3', `___ ${M(s2)} ${v.b} ${v.o}?`, is3 ? 'Does' : 'Do', ['Do', 'Does', 'Is', 'Are', 'Did'].filter(x => x !== 'Did' || Math.random() < .5), is3 ? 'does_q' : 'do_q', '疑問文');
     }
     const S = subj(), s = S.s[0], is3 = S.k === 's3';
-    return mk('s3', `${s} ___ ${v.b} ${v.o}.`, is3 ? "doesn't" : "don't", ["don't", "doesn't", "isn't", "aren't"], is3 ? 'doesnt' : 'dont', '否定文（〜しない）');
+    return mk('s3', `${M(s)} ___ ${v.b} ${v.o}.`, is3 ? "doesn't" : "don't", ["don't", "doesn't", "isn't", "aren't"], is3 ? 'doesnt' : 'dont', '否定文（〜しない）');
   }
   function genPast() {
     const v = pick(VERBS.filter(x => x.b !== 'have' || Math.random() < .5)), S = subj(), s = S.s[0], [f, tag] = past(v.b);
     const r = Math.random();
-    if (r < .72) return mk('past', `${s} ___ ${v.o} yesterday.`, f, [...badPast(v.b), v.b, s3(v.b)[0]], tag, `${v.b} ＝ ${v.ja}`);
-    if (r < .88) return mk('past', `Did ${S.s[1]} ___ ${v.o} yesterday?`, v.b, [f, s3(v.b)[0], ing(v.b)[0]], 'did_base', `${v.b} ＝ ${v.ja}`);
-    return mk('past', `${s} didn't ___ ${v.o} yesterday.`, v.b, [f, s3(v.b)[0], ing(v.b)[0]], 'didnt', `${v.b} ＝ ${v.ja}`);
+    if (r < .72) return mk('past', `${s} ___ ${v.o} ${M('yesterday')}.`, f, [...badPast(v.b), v.b, s3(v.b)[0]], tag, `${v.b} ＝ ${v.ja}`);
+    if (r < .88) return mk('past', `${M('Did')} ${S.s[1]} ___ ${v.o} yesterday?`, v.b, [f, s3(v.b)[0], ing(v.b)[0]], 'did_base', `${v.b} ＝ ${v.ja}`);
+    return mk('past', `${s} ${M("didn't")} ___ ${v.o} yesterday.`, v.b, [f, s3(v.b)[0], ing(v.b)[0]], 'didnt', `${v.b} ＝ ${v.ja}`);
   }
   function genIng() {
     const v = pick(VERBS.filter(x => !['have', 'know', 'like', 'want'].includes(x.b))), S = subj(), s = S.s[0], [f, tag] = ing(v.b);
     const be = s === 'I' ? 'am' : S.k === 's3' ? 'is' : 'are';
-    if (Math.random() < .45) return mk('ing', `${s} ___ ${f} ${v.o} now.`, be, ['am', 'is', 'are', 'be'], s === 'I' ? 'prog_I' : S.k === 's3' ? 'prog_s3' : 'prog_pl', 'now ＝ 今（〜している）');
-    return mk('ing', `${s} ${be} ___ ${v.o} now.`, f, [...badIng(v.b), v.b, past(v.b)[0], s3(v.b)[0]], tag, `${v.b} ＝ ${v.ja}`);
+    if (Math.random() < .45) return mk('ing', `${M(s)} ___ ${M(f)} ${v.o} ${M('now')}.`, be, ['am', 'is', 'are', 'be'], s === 'I' ? 'prog_I' : S.k === 's3' ? 'prog_s3' : 'prog_pl', 'now ＝ 今（〜している）');
+    return mk('ing', `${s} ${M(be)} ___ ${v.o} ${M('now')}.`, f, [...badIng(v.b), v.b, past(v.b)[0], s3(v.b)[0]], tag, `${v.b} ＝ ${v.ja}`);
   }
   const PRON = [
     { ja: 'わたし', f: ['I', 'my', 'me', 'mine'], be: 'am' }, { ja: 'かれ', f: ['He', 'his', 'him', 'his'], be: 'is' }, { ja: 'かのじょ', f: ['She', 'her', 'her', 'hers'], be: 'is' },
@@ -181,34 +182,34 @@ window.KEN = (() => {
     const P = pick(PRON), slot = Math.floor(Math.random() * 4), others = PRON.filter(x => x !== P);
     const wr = [0, 1, 2, 3].filter(i => i !== slot).map(i => P.f[i]).map(w => slot === 0 ? w[0].toUpperCase() + w.slice(1) : w === 'I' ? 'I' : w.toLowerCase()).concat(others.map(o => slot === 0 ? o.f[0] : o.f[slot]));
     const fixCase = w => slot === 0 ? w[0].toUpperCase() + w.slice(1) : w === 'I' ? 'I' : w.toLowerCase();
-    if (slot === 0) return mk('pron', `___ ${P.be} ${pick(['tall', 'kind', 'hungry', 'busy'])}.`, P.f[0], wr.map(fixCase), 'p_sub', `（${P.ja}は）〜です`);
-    if (slot === 1) { const n = pick(NOUN); return mk('pron', `This is ___ ${n[0]}.`, P.f[1], wr.map(fixCase), 'p_pos', `これは（${P.ja}の）${n[1]}です`); }
-    if (slot === 2) { if (P.f[0] === 'I') { const n = pick([['Please help ___.', 'わたしを 手伝って'], ['Ken knows ___.', 'ケンは わたしを 知っている']]); return mk('pron', n[0], 'me', wr.map(fixCase), 'p_obj', n[1]); } const vo = pick(VERB_O); return mk('pron', `I ${vo[0]} ___.`, P.f[2], wr.map(fixCase), 'p_obj', `わたしは（${P.ja}を）${vo[1]}`); }
-    const n = pick(NOUN); return mk('pron', `This ${n[0]} is ___.`, P.f[3], wr.map(fixCase), 'p_mine', `この${n[1]}は（${P.ja}のもの）です`);
+    if (slot === 0) return mk('pron', `___ ${P.be} ${pick(['tall', 'kind', 'hungry', 'busy'])}.`, P.f[0], wr.map(fixCase), 'p_sub', `${M(P.ja + 'は')}〜です`);
+    if (slot === 1) { const n = pick(NOUN); return mk('pron', `This is ___ ${n[0]}.`, P.f[1], wr.map(fixCase), 'p_pos', `これは${M(P.ja + 'の')}${n[1]}です`); }
+    if (slot === 2) { if (P.f[0] === 'I') { const n = pick([['Please help ___.', '⟨わたしを⟩ 手伝って'], ['Ken knows ___.', 'ケンは ⟨わたしを⟩ 知っている']]); return mk('pron', n[0], 'me', wr.map(fixCase), 'p_obj', n[1]); } const vo = pick(VERB_O); return mk('pron', `I ${vo[0]} ___.`, P.f[2], wr.map(fixCase), 'p_obj', `わたしは${M(P.ja + 'を')}${vo[1]}`); }
+    const n = pick(NOUN); return mk('pron', `This ${n[0]} is ___.`, P.f[3], wr.map(fixCase), 'p_mine', `この${n[1]}は${M(P.ja + 'のもの')}です`);
   }
   function genModal() {
     const v = pick(VERBS), S = subj(), s = S.s[0], r = Math.random(), wr = [s3(v.b)[0], ing(v.b)[0], past(v.b)[0], 'to ' + v.b];
-    if (r < .45) return mk('modal', `${s} can ___ ${v.o}.`, v.b, wr, 'can', `${v.b} ＝ ${v.ja}`);
-    if (r < .8) return mk('modal', `${s} will ___ ${v.o} tomorrow.`, v.b, wr, 'will', `${v.b} ＝ ${v.ja}`);
+    if (r < .45) return mk('modal', `${s} ${M('can')} ___ ${v.o}.`, v.b, wr, 'can', `${v.b} ＝ ${v.ja}`);
+    if (r < .8) return mk('modal', `${s} ${M('will')} ___ ${v.o} tomorrow.`, v.b, wr, 'will', `${v.b} ＝ ${v.ja}`);
     const be = s === 'I' ? 'am' : S.k === 's3' ? 'is' : 'are';
-    return mk('modal', `${s} ${be} going to ___ ${v.o}.`, v.b, wr.slice(0, 3), 'going', `${v.b} ＝ ${v.ja}`);
+    return mk('modal', `${s} ${M(be + ' going to')} ___ ${v.o}.`, v.b, wr.slice(0, 3), 'going', `${v.b} ＝ ${v.ja}`);
   }
   const WH = [
-    ['___ is your name?', 'My name is Ken.', 'What', 'what'], ['___ do you live?', 'I live in Osaka.', 'Where', 'where'], ['___ is your birthday?', 'It is May 5.', 'When', 'when'],
-    ['___ is that boy?', 'He is my brother.', 'Who', 'who'], ['___ are you?', 'I\'m fine, thank you.', 'How', 'how'], ['___ old are you?', 'I\'m twelve.', 'How', 'how_old'],
-    ['___ bag is this?', 'It\'s Yui\'s.', 'Whose', 'whose'], ['___ do you like?', 'I like dogs.', 'What', 'what'], ['___ is the station?', 'It\'s near the park.', 'Where', 'where'],
-    ['___ many pens do you have?', 'I have three.', 'How', 'how_many'], ['___ is your teacher?', 'Ms. Sato is.', 'Who', 'who'], ['___ color do you like?', 'I like blue.', 'What', 'what'],
-    ['___ did you go yesterday?', 'I went to the zoo.', 'Where', 'where'], ['___ do you go to school?', 'By bus.', 'How', 'how'], ['___ do you like, dogs or cats?', 'Cats.', 'Which', 'which'],
-    ['___ do you play tennis?', 'On Sundays.', 'When', 'when'], ['___ time is it?', 'It\'s three o\'clock.', 'What', 'what_time'], ['___ is this?', 'It\'s my bike.', 'What', 'what'],
-    ['___ cap is that?', 'It\'s mine.', 'Whose', 'whose'], ['___ is your mother?', 'She\'s in the kitchen.', 'Where', 'where'],
+    ['___ is your name?', 'My name is ⟨Ken⟩.', 'What', 'what'], ['___ do you live?', 'I live ⟨in Osaka⟩.', 'Where', 'where'], ['___ is your birthday?', 'It is ⟨May 5⟩.', 'When', 'when'],
+    ['___ is that boy?', 'He is ⟨my brother⟩.', 'Who', 'who'], ['___ are you?', 'I\'m ⟨fine⟩, thank you.', 'How', 'how'], ['___ ⟨old⟩ are you?', 'I\'m ⟨twelve⟩.', 'How', 'how_old'],
+    ['___ ⟨bag⟩ is this?', 'It\'s ⟨Yui\'s⟩.', 'Whose', 'whose'], ['___ do you like?', 'I like ⟨dogs⟩.', 'What', 'what'], ['___ is the station?', 'It\'s ⟨near the park⟩.', 'Where', 'where'],
+    ['___ ⟨many⟩ pens do you have?', 'I have ⟨three⟩.', 'How', 'how_many'], ['___ is your teacher?', '⟨Ms. Sato⟩ is.', 'Who', 'who'], ['___ ⟨color⟩ do you like?', 'I like ⟨blue⟩.', 'What', 'what'],
+    ['___ did you go yesterday?', 'I went ⟨to the zoo⟩.', 'Where', 'where'], ['___ do you go to school?', '⟨By bus⟩.', 'How', 'how'], ['___ do you like, ⟨dogs or cats⟩?', 'Cats.', 'Which', 'which'],
+    ['___ do you play tennis?', '⟨On Sundays⟩.', 'When', 'when'], ['___ ⟨time⟩ is it?', 'It\'s ⟨three o\'clock⟩.', 'What', 'what_time'], ['___ is this?', 'It\'s ⟨my bike⟩.', 'What', 'what'],
+    ['___ ⟨cap⟩ is that?', 'It\'s ⟨mine⟩.', 'Whose', 'whose'], ['___ is your mother?', 'She\'s ⟨in the kitchen⟩.', 'Where', 'where'],
   ];
   function genWh() { const [t, a, r, tag] = pick(WH); return mk('wh', t, r, ['What', 'Where', 'When', 'Who', 'How', 'Whose', 'Which'].filter(x => x !== r), tag, '— ' + a); }
   const PREP = [
-    ['I get up ___ seven.', 'at', '時刻 → at'], ['We have no school ___ Sunday.', 'on', '曜日 → on'], ['My birthday is ___ July.', 'in', '月 → in'], ['The cat is ___ the box.', 'in', '〜の中 → in'],
-    ['The book is ___ the desk.', 'on', '〜の上（くっついて）→ on'], ['I study ___ night.', 'at', 'at night ＝ 夜に'], ['I play tennis ___ the morning.', 'in', 'in the morning ＝ 朝に'], ['I live ___ Japan.', 'in', '国・町 → in'],
-    ['See you ___ school.', 'at', 'せまい場所・地点 → at'], ['There is a picture ___ the wall.', 'on', 'かべに くっついている → on'], ['I was born ___ 2014.', 'in', '年 → in'], ['Let\'s meet ___ May 5.', 'on', '日付 → on'],
-    ['I go to school ___ bus.', 'by', '乗り物で → by'], ['This is a present ___ you.', 'for', '〜のために → for'], ['I go ___ the park with Ken.', 'to', '行き先 → to'], ['I talk ___ my friend.', 'with', '〜と（いっしょに）→ with'],
-    ['The dog is ___ the table.', 'under', '〜の下 → under'], ['I am good ___ math.', 'at', 'be good at ＝ 〜が得意'], ['Look ___ the sky!', 'at', 'look at ＝ 〜を見る'], ['I listen ___ music.', 'to', 'listen to ＝ 〜を聞く'],
+    ['I get up ___ ⟨seven⟩.', 'at', '時刻 → at'], ['We have no school ___ ⟨Sunday⟩.', 'on', '曜日 → on'], ['My birthday is ___ ⟨July⟩.', 'in', '月 → in'], ['The cat is ___ ⟨the box⟩.', 'in', '〜の中 → in'],
+    ['The book is ___ ⟨the desk⟩.', 'on', '〜の上（くっついて）→ on'], ['I study ___ ⟨night⟩.', 'at', 'at night ＝ 夜に'], ['I play tennis ___ ⟨the morning⟩.', 'in', 'in the morning ＝ 朝に'], ['I live ___ ⟨Japan⟩.', 'in', '国・町 → in'],
+    ['See you ___ ⟨school⟩.', 'at', 'せまい場所・地点 → at'], ['There is a picture ___ ⟨the wall⟩.', 'on', 'かべに くっついている → on'], ['I was born ___ ⟨2014⟩.', 'in', '年 → in'], ['Let\'s meet ___ ⟨May 5⟩.', 'on', '日付 → on'],
+    ['I go to school ___ ⟨bus⟩.', 'by', '乗り物で → by'], ['This is a present ___ ⟨you⟩.', 'for', '〜のために → for'], ['I ⟨go⟩ ___ the park with Ken.', 'to', '行き先 → to'], ['I talk ___ ⟨my friend⟩.', 'with', '〜と（いっしょに）→ with'],
+    ['The dog is ___ ⟨the table⟩.', 'under', '〜の下 → under'], ['I am ⟨good⟩ ___ math.', 'at', 'be good at ＝ 〜が得意'], ['⟨Look⟩ ___ the sky!', 'at', 'look at ＝ 〜を見る'], ['I ⟨listen⟩ ___ music.', 'to', 'listen to ＝ 〜を聞く'],
   ];
   function genPrep() { const [t, r, rule] = pick(PREP); const q = mk('prep', t, r, ['at', 'on', 'in', 'for', 'to', 'by', 'with', 'under'].filter(x => x !== r), 'prep', ''); q.rule = rule; return q; }
   const CATS = [
@@ -223,10 +224,10 @@ window.KEN = (() => {
   ];
   function make(cat) {
     const C = CATS.find(c => c.id === cat) || pick(CATS);
-    for (let i = 0; i < 20; i++) { const q = C.gen(); if (q.opts.length === 4 && new Set(q.opts.map(x => x.toLowerCase())).size === 4) { q.full = fill(q.txt, q.right); q.key = q.cat + '|' + q.txt + '|' + q.right; return q; } }
+    for (let i = 0; i < 20; i++) { const q = C.gen(); if (q.opts.length === 4 && new Set(q.opts.map(x => x.toLowerCase())).size === 4) { q.full = fill(strip(q.txt), q.right); q.key = q.cat + '|' + strip(q.txt) + '|' + q.right; return q; } }
     return make(cat);
   }
-  return { CATS, make, RULE, VERBS };
+  return { CATS, make, RULE, VERBS, strip };
 })();
 </script>
 <script>
@@ -613,9 +614,22 @@ function enRingWord(p, k, sd, R, t) {
   if (fb && isPick && !isRight) { cx.font = `${R * .5}px sans-serif`; cx.fillText('❌', p.x + bw / 2 + 4, p.y - bh * .6); }
   cx.restore();
 }
+// ⟨てがかり⟩ は きいろの マーカー、［こたえ］ は いろ字
+function richText(ln, cxp, y, fs, bCol, nCol, small) {
+  const font = small ? `900 ${fs}px 'Zen Maru Gothic', sans-serif` : `400 ${fs}px 'Dela Gothic One', sans-serif`;
+  cx.save(); cx.font = font; cx.textAlign = 'left'; cx.textBaseline = 'middle';
+  const parts = ln.split(/(［[^］]*］|⟨[^⟩]*⟩)/).filter(Boolean).map(p => ({ t: p.replace(/[⟨⟩]/g, ''), k: p[0] === '［' ? 'b' : p[0] === '⟨' ? 'h' : 'n' }));
+  const tw = parts.reduce((a, p) => a + cx.measureText(p.t).width, 0); let x = cxp - tw / 2;
+  for (const p of parts) {
+    const w = cx.measureText(p.t).width;
+    if (p.k === 'h') { cx.fillStyle = 'rgba(255,214,0,.75)'; cx.beginPath(); cx.roundRect(x - 2, y - fs * .45, w + 4, fs * .95, 4); cx.fill(); cx.fillStyle = '#b83a00'; cx.beginPath(); cx.roundRect(x - 2, y + fs * .42, w + 4, Math.max(2, fs * .08), 2); cx.fill(); }
+    cx.fillStyle = p.k === 'b' ? bCol : p.k === 'h' ? '#a02800' : nCol; cx.fillText(p.t, x, y); x += w;
+  }
+  cx.restore();
+}
 function wrapLines(text, maxW, font) {
   cx.font = font; const words = text.split(' '), lines = []; let line = '';
-  for (const w of words) { const tt = line ? line + ' ' + w : w; if (cx.measureText(tt).width > maxW && line) { lines.push(line); line = w; } else line = tt; }
+  for (const w of words) { const tt = line ? line + ' ' + w : w; if (cx.measureText(tt.replace(/[⟨⟩]/g, '')).width > maxW && line) { lines.push(line); line = w; } else line = tt; }
   if (line) lines.push(line); return lines;
 }
 function enDraw(t, dt) {
@@ -629,17 +643,16 @@ function enDraw(t, dt) {
   cx.font = `900 12px 'Zen Maru Gothic', sans-serif`; const chip = (cat ? cat.name : '') + (q.re ? '　もう一度！' : ''); const cw = cx.measureText(chip).width + 14;
   cx.fillStyle = q.re ? '#ff7a3a' : '#1f5ad8'; cx.beginPath(); cx.roundRect(px + 10, top - 9, cw, 20, 10); cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(chip, px + 17, top + 1);
   // 文（___ を わくに）
-  const fbOn = E.fb, shown = fbOn ? q.txt.replace('___', '［' + q.right + '］') : q.txt.replace('___', '［　？　］');
+  const fbOn = E.fb, shown = (fbOn ? q.txt.replace('___', '［' + q.right + '］') : q.txt.replace('___', '［　？　］')).replace(/⟨[^⟩]*⟩/g, m => m.replace(/ /g, '\u00a0'));
   let fs = Math.min(30, W * .07), lines;
   for (; ; fs -= 2) { lines = wrapLines(shown, pw - 24, `400 ${fs}px 'Dela Gothic One', sans-serif`); if ((lines.length <= 2 && lines.length * fs * 1.25 + 26 < ph) || fs <= 14) break; }
   cx.font = `400 ${fs}px 'Dela Gothic One', sans-serif`; cx.textAlign = 'center';
   const lh = fs * 1.25, y0 = top + (ph - 18 - lines.length * lh) / 2 + lh / 2 + 4;
   lines.forEach((ln, i) => {
     // ［...］ の ところだけ いろを かえる
-    const y = y0 + i * lh, parts = ln.split(/(［[^］]*］)/), tw = cx.measureText(ln).width; let x = W / 2 - tw / 2; cx.textAlign = 'left';
-    for (const pt of parts) { if (!pt) continue; const isB = pt.startsWith('［'); cx.fillStyle = isB ? (fbOn ? (fbOn.ok ? '#1a9a3a' : '#e0281e') : '#1f5ad8') : '#2a1000'; cx.fillText(pt, x, y); x += cx.measureText(pt).width; }
+    const y = y0 + i * lh; richText(ln, W / 2, y, fs, fbOn ? (fbOn.ok ? '#1a9a3a' : '#e0281e') : '#1f5ad8', '#2a1000');
   });
-  if (q.hint) { cx.font = `900 ${Math.min(14, W * .036)}px 'Zen Maru Gothic', sans-serif`; cx.fillStyle = '#6a5a4a'; cx.textAlign = 'center'; cx.fillText(q.hint, W / 2, top + ph - 12); }
+  if (q.hint) { cx.font = `900 ${Math.min(14, W * .036)}px 'Zen Maru Gothic', sans-serif`; richText(q.hint, W / 2, top + ph - 12, Math.min(14, W * .036), '#1f5ad8', '#6a5a4a', 1); }
   cx.restore();
   // こたえの あとの せつめい
   if (E.fb) {
@@ -668,7 +681,7 @@ function enResult() {
   $('resCard').innerHTML = `<div class="ttl" style="color:#1f5ad8">${rank}</div>
     <div class="big">${E.ok}<small> / ${E.total} 問 せいかい</small></div>
     <div class="best">${cat === 'weak' ? '' : '★'.repeat(st) + '☆'.repeat(3 - st) + '　'}${sc} てん${isBest ? '（ベスト！）' : ''}　🔥 さいだい ${G.maxCombo}れんぞく</div>
-    ${list.length ? `<div style="font-weight:900">📝 まちがえた 問題（「にがて」で また でるよ）</div><div class="mlist">${list.map(m => `<div>${Kit.esc ? Kit.esc(m.txt).replace('___', `<b>${Kit.esc(m.right)}</b>`) : m.full}${m.pick ? `　<span style="color:#c0281e">（✗ ${Kit.esc ? Kit.esc(m.pick) : m.pick}）</span>` : ''}<small>${m.rule}</small></div>`).join('')}</div>` : '<div class="best">まちがい なし！ すごい！</div>'}
+    ${list.length ? `<div style="font-weight:900">📝 まちがえた 問題（「にがて」で また でるよ）</div><div class="mlist">${list.map(m => `<div>${Kit.esc(m.txt).replace('___', `<b>${Kit.esc(m.right)}</b>`).replace(/⟨([^⟩]*)⟩/g, '<u style="text-decoration-color:#f0b000;text-decoration-thickness:3px">$1</u>')}${m.pick ? `　<span style="color:#c0281e">（✗ ${Kit.esc ? Kit.esc(m.pick) : m.pick}）</span>` : ''}<small>${m.rule}</small></div>`).join('')}</div>` : '<div class="best">まちがい なし！ すごい！</div>'}
     <div class="row"><button class="btn main" id="rAgain">もう一回</button><button class="btn" id="rCat">ほかの もんだい</button></div>
     <button class="btn" id="rMenu">もどる</button>`;
   if (st >= 2 || isBest) setTimeout(() => { Kit.sfx('win'); Kit.confetti(); }, 200);
