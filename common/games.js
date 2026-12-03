@@ -20,6 +20,7 @@ self.ASOBI_GAMES = [
   { id: 'hosomichi', cat: 'play', name: '一本ばし リレー', icon: '🪵', color: 'sky', tag: '対戦', who: '2チーム（4人ずつ・ひとりずつ CPUにも できる）', desc: 'くねくねの 一本ばしを ジョイスティックで わたって、小島で たすきを つなぐ リレー。かぜや さかなの じゃまも' },
   { id: 'snowboard', cat: 'play', name: 'ゆきやま スノボ', icon: '🏂', color: 'grape', tag: '一人で', who: '1人', desc: 'スノーボードで ゆきやまを すべる タイム アタック。きゅうカーブは ブレーキで スピードを おとして、ジャンプだいの ふうせんで タイムを へらそう' },
   { id: 'dodge', cat: 'play', name: 'ドッジボール たいけつ', icon: '🏐', color: 'orange', tag: '対戦', who: '1人（CPUと たいせん）', desc: 'てまえの あかチームで CPUと ドッジボール。ジョイスティックで はしって、なげる・キャッチ・ジャンプ。ダッシュして なげると ひっさつ シュート！' },
+  { id: 'suisou', cat: 'play', name: '小さな 水そう', icon: '🐠', color: 'sky', tag: '一人で', who: '1人', desc: '水草や 石を かざって 自分だけの 水そうを つくろう。メダカや エビが すみつくよ' },
   { id: 'kendo', cat: 'play', name: 'メン！コテ！ドウ！', icon: '🥋', color: 'berry', tag: '一人で', who: '1人', desc: 'とんでくる ものを メン・コテ・ドウで うちおとせ！ English どうじょうで 英語の 4たくも' },
   { id: 'bath', cat: 'play', name: 'おふろピカピカ大作戦', icon: '🛁', color: 'sky', tag: '一人で', who: '1人', desc: '3Dの おふろばを あわで シュー、スポンジで ゴシゴシ、シャワーで ザー！ どうぐを つかいわけて おふろの よごれ「ヨゴレン」を やっつけよう' },
   { id: 'phone', cat: 'play', name: 'スマホを まもれ！', icon: '📱', color: 'orange', tag: '一人で', who: '1人', desc: '上から おちる スマホに、よこから クッションを なげて まもろう。はやすぎても おそすぎても スカッ！' },
