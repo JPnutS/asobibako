@@ -24,8 +24,8 @@
   .sb.go { flex: 1.6; background: #4fcf7a; color: #13261a; border-color: #4fcf7a; font-size: 1rem; }
   .sb:disabled { opacity: .4; cursor: default; }
   .sb:active:not(:disabled) { transform: translateY(2px); }
-  .pop { position: absolute; z-index: 5; display: flex; gap: 4px; padding: 5px; border-radius: 14px; background: rgba(250,248,255,.97); box-shadow: 0 4px 16px rgba(0,0,0,.45); }
-  .pop button { border: 2px solid #2a2238; border-radius: 10px; background: #fff; color: #2a2238; font: 900 .85rem var(--font); padding: 7px 9px; cursor: pointer; white-space: nowrap; }
+  .pop { position: absolute; z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; max-width: 96%; gap: 3px; padding: 5px; border-radius: 14px; background: rgba(250,248,255,.97); box-shadow: 0 4px 16px rgba(0,0,0,.45); }
+  .pop button { border: 2px solid #2a2238; border-radius: 10px; background: #fff; color: #2a2238; font: 900 .78rem var(--font); padding: 6px 6px; cursor: pointer; white-space: nowrap; }
   .pop button:active { background: #ffc93c; }
   .menu { position: absolute; inset: 0; z-index: 6; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; background: rgba(14,19,34,.82); }
   .menu[hidden], .pop[hidden] { display: none; }
@@ -423,7 +423,7 @@ function qSteps() {
   if (q.type === 'lensDraw') {
     const src = Q.segs.map((s, i) => [s, i]).filter(([s]) => s.par === -1);
     const par = src.find(([s]) => Math.abs(s.d.y) < .01), cen = src.find(([s]) => Math.abs(s.b.y - Q.g.ay) < 3);
-    return [['① ほのおの 先から 光軸に 平行な 線を レンズまで', !!par], ['① レンズから 焦点を 通る 線を のばす', !!par && childOf(par[1]) >= 0], ['② ほのおの 先から レンズの 中心まで', !!cen], ['② 中心から まっすぐ のばす', !!cen && childOf(cen[1]) >= 0], ['交わった 点（像の 先）を タップ', !!Q.img]];
+    return [['① ほのおの 先から 光軸に 平行な 線を レンズまで', !!par], ['① レンズから 焦点を 通る 線を のばす', !!par && childOf(par[1]) >= 0], ['② ほのおの 先から レンズの 中心まで', !!cen], ['② 線を タップ →「➡ まっすぐ のばす」', !!cen && childOf(cen[1]) >= 0], ['交わった 点（像の 先）を タップ', !!Q.img]];
   }
   return [['ろうそくの ほのおの 先から 鏡に 垂直な 線を イメージ', Q.pr.on || Q.hint], ['鏡の 向こうがわ、同じ きょりの 所を タップ', !!Q.img]];
 }
@@ -482,18 +482,22 @@ function renderUI() {
 let popKey = '';
 function renderPop(force) {
   const pop = $('pop'), s = Q.sel;
-  const key = Q.phase === 'ask' && s ? (s.k === 'seg' ? 'seg' + s.i : 'pr') : '';
+  const key = Q.phase === 'ask' && s ? (s.k === 'seg' ? 'seg' + s.i + (Q.segs[s.i] ? (Q.segs[s.i].ext ? 'e' : '') + childOf(s.i) : '') : 'pr') : '';
   if (key !== popKey || force) {
     popKey = key;
     if (!key) { pop.hidden = true; return; }
     pop.hidden = false;
     pop.innerHTML = s.k === 'seg'
-      ? `<button data-a="l">↺ 1°</button><button data-a="r">1° ↻</button><button data-a="d">🗑 けす</button>`
+      ? (() => { const sg = Q.segs[s.i]; if (!sg) return ''; const ex = `<button data-a="e">${sg.ext ? '✕延長線' : '⇢延長線'}</button>`;
+          if (sg.locked) return ex;
+          return `<button data-a="l">↺1°</button><button data-a="r">1°↻</button>${sg.hit >= 0 && childOf(s.i) < 0 ? '<button data-a="s">➡のばす</button>' : ''}${ex}<button data-a="d">🗑</button>`; })()
       : `<button data-a="f">🔃 うらがえす</button><button data-a="h">📍 もとの 位置</button><button data-a="x">✕ しまう</button>`;
     pop.querySelectorAll('button').forEach(b => b.onclick = e => {
       e.stopPropagation(); const a = b.dataset.a; Kit.sfx('tap');
       if (a === 'l' || a === 'r') { Q.last = Q.sel.i; tweak(a === 'l' ? -1 : 1); Q.tweaked = true; Q.sel = { k: 'seg', i: Q.last }; }
       else if (a === 'd') { removeTree(Q.sel.i); Q.sel = null; }
+      else if (a === 'e') { const sg = Q.segs[Q.sel.i]; sg.ext = !sg.ext; }
+      else if (a === 's') { const i = Q.sel.i, sg = Q.segs[i]; addSeg({ p: sg.b, par: i }, sg.d); Q.sel = { k: 'seg', i: Q.last }; }
       else if (a === 'f') Q.pr.flip = !Q.pr.flip;
       else if (a === 'h') prPlace();
       else if (a === 'x') { Q.pr.on = false; Q.prWant = false; Q.sel = null; }
@@ -505,8 +509,19 @@ function renderPop(force) {
   let p;
   if (s.k === 'seg') {
     const sg = Q.segs[s.i]; if (!sg) { Q.sel = null; return renderPop(true); }
-    const L = V.len(V.sub(sg.b, sg.a)), m = V.add(sg.a, V.mul(sg.d, Math.min(L * .55, 150))), nrm = { x: -sg.d.y, y: sg.d.x };
-    p = V.add(m, V.mul(nrm, nrm.y > 0 ? 36 : -36));
+    // 線の 近くで、ほかの 点や 線を かくさない 場所を えらぶ
+    const L = V.len(V.sub(sg.b, sg.a)), nrm = { x: -sg.d.y, y: sg.d.x }, w0 = pop.offsetWidth, h0 = pop.offsetHeight;
+    const pts = [...anchors().map(x => x.p), ...Q.g.keys, ...(Q.img ? [Q.img] : []), ...Q.segs.flatMap(x => [x.a, x.b, V.mul(V.add(x.a, x.b), .5)])];
+    let best = null, bs = Infinity;
+    for (const t of [.3, .5, .7, .15, .85]) for (const sd of [1, -1]) for (const off of [30, 60]) {
+      const m = V.add(sg.a, V.mul(sg.d, Math.min(L * t, 260))), c = V.add(m, V.mul(nrm, sd * (off + h0 / 2)));
+      const x0 = clamp(c.x - w0 / 2, 4, W - w0 - 4), y0 = clamp(c.y - h0 / 2, 4, H - h0 - 4);
+      let sc = off + Math.abs(t - .5) * 40;
+      for (const q of pts) if (q.x > x0 - 16 && q.x < x0 + w0 + 16 && q.y > y0 - 16 && q.y < y0 + h0 + 16) sc += 200;
+      for (const x of Q.segs) if (x !== sg) for (let k = 0; k <= 10; k++) { const q = V.add(x.a, V.mul(V.sub(x.b, x.a), k / 10)); if (q.x > x0 && q.x < x0 + w0 && q.y > y0 && q.y < y0 + h0) sc += 25; }
+      if (sc < bs) { bs = sc; best = { x: x0 + w0 / 2, y: y0 + h0 / 2 }; }
+    }
+    p = best;
   } else { const { c, v, R } = prGeo(); p = V.add(c, V.mul(v, R + 30)); if (p.y < 30 || p.y > H - 30) p = V.add(c, V.mul(v, -40)); }
   const w = pop.offsetWidth, h = pop.offsetHeight, top = cv.offsetTop;
   pop.style.left = clamp(p.x - w / 2, 4, W - w - 4) + 'px';
@@ -524,7 +539,7 @@ const quiz = {
     let best = null, bd = 26;
     for (const an of anchors()) { const d = V.len(V.sub(an.p, p)); if (d < bd) { bd = d; best = an; } }
     if (best) { Q.act = { k: 'draw', an: best, p }; return true; }
-    let si = -1, sd = 16, near = 0; Q.segs.forEach((s, i) => { const d = distSeg(p, s.a, s.b); if (d < 18) near++; if (s.locked) return; if (d < sd) { sd = d; si = i; } });
+    let si = -1, sd = 16, near = 0; Q.segs.forEach((s, i) => { const d = distSeg(p, s.a, s.b); if (d < 18) near++; if (d < sd) { sd = d; si = i; } });
     if (isTapQ() && near >= 2) { Q.act = { k: 'tap' }; Q.img = p; Q.sel = null; return true; } // 線が 交わる 所は 像の 場所
     if (si >= 0) { Q.act = { k: 'selseg', i: si }; return true; }
     if (Q.img && V.len(V.sub(p, Q.img)) < 24) { Q.act = { k: 'tap' }; return true; }
@@ -544,7 +559,7 @@ const quiz = {
     if (a.k === 'draw') {
       if (V.len(V.sub(a.p, a.an.p)) > 14) { addSeg(a.an, snapDir(a.an, a.p)); Q.sel = { k: 'seg', i: Q.last }; Kit.sfx('tap'); }
       else if (a.an.par >= 0 && !Q.segs[a.an.par].locked) Q.sel = { k: 'seg', i: a.an.par };
-    } else if (a.k === 'selseg') { Q.sel = { k: 'seg', i: a.i }; Q.last = a.i; Kit.sfx('select'); }
+    } else if (a.k === 'selseg') { Q.sel = { k: 'seg', i: a.i }; if (!Q.segs[a.i].locked) Q.last = a.i; Kit.sfx('select'); }
     else if (a.k === 'move') { if (!a.moved) Q.sel = { k: 'pr' }; }
     else if (a.k === 'rot') Q.sel = { k: 'pr' };
     else Q.sel = null;
@@ -613,6 +628,7 @@ const quiz = {
     }
     // --- 線
     if (Q.sel && Q.sel.k === 'seg' && Q.segs[Q.sel.i] && !show) { const s = Q.segs[Q.sel.i]; cx.save(); cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 12; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(s.a.x, s.a.y); cx.lineTo(s.b.x, s.b.y); cx.stroke(); cx.restore(); }
+    for (const s of Q.segs) if (s.ext) { const col = s.locked ? 'rgba(255,120,120,.65)' : 'rgba(255,154,208,.75)'; dashLine(s.a, edgeHit(s.a, V.mul(s.d, -1)), col, 1.8, [6, 5]); if (s.hit >= 0) dashLine(s.b, edgeHit(s.b, s.d), col, 1.8, [6, 5]); }
     Q.segs.forEach((s, i) => { if (s.locked) { beam([s.a, s.b]); if (q.type === 'refl' || q.type.startsWith('refr')) laser(s.a, s.d, 1, false); } else beam([s.a, s.b], { col: MINE, w: 2.6, alpha: show ? .75 : 1, dots: !show }); });
     if (Q.act && Q.act.k === 'draw') { const d = snapDir(Q.act.an, Q.act.p), par = Q.act.an.par, e = ext(g, Q.act.an.p, d, par >= 0 ? Q.segs[par].hit : -1); beam([Q.act.an.p, e.b], { col: MINE, w: 2, alpha: .65, dots: false, dash: [8, 6] }); }
     if (Q.img) { const p = Q.img; cx.save(); cx.strokeStyle = MINE; cx.lineWidth = 3; cx.beginPath(); cx.arc(p.x, p.y, 11, 0, 7); cx.moveTo(p.x - 17, p.y); cx.lineTo(p.x + 17, p.y); cx.moveTo(p.x, p.y - 17); cx.lineTo(p.x, p.y + 17); cx.stroke(); cx.restore(); if (show) tag('きみ', p.x - 30, p.y + 22, MINE, 11); }
@@ -632,7 +648,7 @@ const quiz = {
     <h3>作図クイズの やりかた</h3>
     <p>・<b>ピンクの ○</b> から 指を うごかすと、光の 線が つぎの 面（鏡・境界面・レンズ）まで のびる。そこから また つぎの 線を 引く。</p>
     <p>・<b>📐 分度器</b>：中を ドラッグで 動かし、むらさきの ↻ で 回す。中心を 光の 当たった 点に、0°の 線を 鏡や 境界面に 合わせて はかる。外がわ（白）と 内がわ（オレンジ）の 2つの 目もりが ある。</p>
-    <p>・引いた 線を <b>タップ</b>すると、近くに「↺ 1°／1° ↻／🗑 けす」が 出る。分度器を タップすると「うらがえす／もとの 位置／しまう」。</p>
+    <p>・引いた 線を <b>タップ</b>すると、近くに「↺ 1°／1° ↻／➡ まっすぐ のばす／⇢ 延長線／🗑 けす」が 出る。「まっすぐ のばす」は レンズの 中心を 通る 光などに、「延長線」は 点線で 前後に のばす（虚像や 鏡の 像を さがすときに）。分度器を タップすると「うらがえす／もとの 位置／しまう」。</p>
     <h3>反射</h3><p>入射角＝反射角。角度は 法線（鏡に 垂直な線）から はかる。</p>
     <h3>屈折</h3><p>屈折率（光の 進みにくさ）：空気 1.00 ＜ 水 1.33 ＜ ガラス 1.5。屈折率の 大きい 物質に 入ると 法線に 近づき、出ると はなれる。ガラスの 板を 通った 光は、入る前と <b>平行</b> に 出る。</p>
     <h3>凸レンズ</h3><p>① 光軸に 平行 → 反対がわの 焦点へ　② 中心 → まっすぐ　③ 焦点を 通る → 平行。2本の 交わる 点が 像。</p>
