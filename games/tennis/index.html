@@ -121,6 +121,8 @@
   <div class="rally" id="rally"></div>
   <div class="gauge" id="gauge" hidden><div><b>🔥</b><i id="g0" style="background:linear-gradient(90deg,#ffb13d,#ff4a3d)"></i></div><div><i id="g1" style="background:linear-gradient(90deg,#7ad3ff,#2f8cf0)"></i></div></div>
   <div id="btns"></div>
+  <div class="say" id="say"></div>
+  <div class="say laugh" id="laugh"></div>
   <div class="banner" id="banner"><b id="bnA"></b></div>
   <div class="tip off" id="tip"></div>
   <div class="nogl" id="noGL" hidden>3Dが うごかないよ。アプリを とじて ひらきなおしてね</div>
@@ -139,6 +141,7 @@
     <div class="lbl">なんてん とったら かち？</div><div class="chips" id="pChips" style="grid-template-columns:repeat(3,1fr)"></div>
     <div class="lbl">うつ タイミング</div><div class="chips c2" id="aChips"></div>
     <div class="lbl">ききて（ラケットを もつ 手）</div><div class="chips c2" id="hChips"></div>
+    <button class="btn" id="mTts" style="font-size:.95rem"></button>
     <div class="best" id="mBest"></div>
     <button class="btn main" id="mStart">しあい かいし！</button>
   </div></div>
@@ -152,7 +155,7 @@ const stage = $('stage'), cv = $('cv');
 const snd = () => Kit.settings.sound;
 /* ---------- きまり ---------- */
 const TAU = Math.PI * 2, STEP = 1 / 120;
-const HL = 9, HW = 3.3, SL = 5, NETH = .9, BR = .1, GRAV = 9.8;   // コート：たて ±9（x）、よこ ±3.3（z）、サービスライン 5
+const HL = 10, HW = 4.1, SL = 5.5, NETH = .9, BR = .1, GRAV = 9.8;   // コート：たて ±9（x）、よこ ±3.3（z）、サービスライン 5
 const RUN = 5.2, REACH = 1.5;
 const CPU_LV = [null,
   { n: 'よわい', who: 'のんびり ポコ', spd: .72, react: .45, q: [.35, .85], miss: .12, look: { top: '#5ec8ff', topD: '#2a8fd0', hair: '#6a3a1a', cap: '#2a8fd0' } },
@@ -191,7 +194,7 @@ function setupServe() {
   sv.face = faceTo(sv, 0, 0); rc.face = faceTo(rc, 0, 0);
   const b = g.ball; b.st = 'hold'; b.last = -1; b.bounces = 0; b.sp = false; b.spk = null; b.az = 0; b.vx = b.vy = b.vz = 0;
   g.wait = s ? rnd(1, 1.6) : 0;
-  if (!s) tip('🎾うつ で サーブ！', 1800);
+  if (!s) { tip('🎾うつ で サーブ！', 1800); if (!totalPts()) talk('いくよー！', 1); }
 }
 const faceTo = (p, x, z) => Math.atan2(x - p.x, z - p.z);
 
@@ -240,7 +243,7 @@ function movePlayer(p, mx, mz, spd, dt) {
   } else {
     p.mv = 0; const b = G.ball; if (p.swT > .35) p.face = lerpAng(p.face, faceTo(p, b.x, b.z), Math.min(1, dt * 6));
   }
-  const ax = Math.abs(p.x); p.x = p.sgn * clamp(ax * Math.sign(p.x * p.sgn || 1), .7, HL + 4.5); p.z = clamp(p.z, -HW - 3, HW + 3);
+  const ax = Math.abs(p.x); p.x = p.sgn * clamp(ax * Math.sign(p.x * p.sgn || 1), .7, HL + 5.5); p.z = clamp(p.z, -HW - 4, HW + 4);
 }
 function lerpAng(a, b, k) { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * k; }
 function stepMe(p, dt) {
@@ -364,6 +367,8 @@ function hitBall(p, o) {
   else g.gauge[p.k] = Math.min(1, g.gauge[p.k] + .17 + (o.q > .8 ? .1 : 0) + (o.kind === 'smash' ? .12 : 0));
   if (g.gauge[0] >= 1 && p.k === 0 && !sp) tip('🔥ゲージ いっぱい！ つぎは ひっさつ', 1600);
   pon(o.q, sp || o.kind === 'smash');
+  if (p.k === 1 && sp) setTimeout(() => talk(Kit.pick(['何これ！', 'どうなってんの！？']), 1), 200);
+  if (p.k === 0 && !sp && g.rally > 1 && (Math.hypot(b.x - p.x, b.z - p.z) > 1.2 || o.q < .45)) talk('あっぶねー', 1);
   if (sp) { banner(SPS[sp].n + '！', 1100); if (snd()) { Kit.tone(220, .3, { type: 'sawtooth', vol: .08, slide: 600 }); } }
   else if (o.kind === 'smash') banner('スマッシュ！', 800);
   if (p.k === 0) { if (o.q > .85 && !sp && o.kind !== 'smash') fxText('ナイス！'); if (Kit.vibrate) Kit.vibrate(sp ? [25, 30, 45] : 18); }
@@ -416,7 +421,8 @@ function point(k, why) {
   g.pts[k]++; g.phase = 'point'; g.wait = 1.7; (g.log = g.log || []).push(k + ':' + why + ' last=' + b.last + ' r=' + g.rally + ' q=' + (g.lastQ || 0).toFixed(2));
   const big = k === 0 ? (why === 'エース！' ? 'エース！' : why === 'アウト！' || why === 'ネット！' ? why + '\nじぶんの てん' : 'ポイント！') : why;
   banner(big, 1300);
-  if (k === 0) { Kit.sfx('good'); if (g.rally >= 1 && why === 'エース！') g.winners++; } else Kit.sfx('bad');
+  if (k === 0) { Kit.sfx('good'); if (g.rally >= 1 && why === 'エース！') g.winners++; talk(why === 'エース！' ? 'いいじゃん！' : 'よしっ', 2); if (why !== 'エース！') laugh(); }
+  else { Kit.sfx('bad'); talk(why === 'ネット！' || why === 'アウト！' ? 'なんでだよ！' : g.ball.spk ? '意味わかんない！' : Kit.pick(['ちょっと待って！', 'なんでだよ！']), 2); }
   hud();
 }
 function endGame() {
@@ -435,6 +441,37 @@ function endGame() {
 function pon(q, sp) { if (!snd()) return; Kit.tone(sp ? 300 : 420 + q * 200, .07, { type: 'square', vol: .12 }); Kit.noise && Kit.noise(.05, { vol: .08 }); }
 function whoosh() { if (!snd()) return; Kit.tone(300, .12, { type: 'sine', vol: .05, slide: -150 }); }
 function bounceFx(b) { if (snd() && Math.abs(b.vy) > 1) Kit.tone(180, .05, { type: 'sine', vol: .07 }); }
+
+
+/* ---------- こえ（とびいし ジャンプなどで ろくおんした こえを つかう） ---------- */
+const TTS = window.speechSynthesis;
+let jaVoices = [];
+function loadTtsVoices() { if (!TTS) return; jaVoices = TTS.getVoices().filter(v => /^ja/i.test(v.lang)); }
+if (TTS) { loadTtsVoices(); TTS.onvoiceschanged = loadTtsVoices; }
+function speak(text) { if (!TTS || !snd()) return; const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.pitch = 1.05; u.rate = 1.1; if (jaVoices.length) u.voice = jaVoices[0]; TTS.speak(u); }
+const LINES = [['yoshi', 'よしっ'], ['iijan', 'いいじゃん！'], ['abune', 'あっぶねー'], ['nande', 'なんでだよ！'], ['nani', '何これ！'], ['matte', 'ちょっと待って！'], ['dou', 'どうなってんの！？'], ['imi', '意味わかんない！'], ['iku', 'いくよー！']];
+const LINE_ID = Object.fromEntries(LINES.map(([id, t]) => [t, id]));
+let useTTS = Kit.store.get('tennis:tts', Kit.store.get('tobiishi:tts', false));
+const VDB = { dbs: {}, urls: {} };
+function vdb(name) { return new Promise(res => { if (VDB.dbs[name]) return res(VDB.dbs[name]); try { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => r.result.createObjectStore('v'); r.onsuccess = () => { VDB.dbs[name] = r.result; res(r.result); }; r.onerror = () => res(null); } catch (e) { res(null); } }); }
+async function vAll(name) { const db = await vdb(name); if (!db) return {}; return new Promise(res => { try { const st = db.transaction('v').objectStore('v'), ks = st.getAllKeys(), vs = st.getAll(); vs.onsuccess = () => { const o = {}; (ks.result || []).forEach((k, i) => { o[k] = vs.result[i]; }); res(o); }; vs.onerror = () => res({}); } catch (e) { res({}); } }); }
+async function loadVoicesRec() {
+  // とびいし を いちばんに、なければ ほかの ゲームの ろくおん
+  const all = await Promise.all(['tobiishi-voice', 'hosomichi-voice', 'nawatobi-voice', 'tarzan-voice'].map(vAll));
+  for (const id of [...LINES.map(l => l[0]), 'w1', 'w2', 'w3']) { const b = all.map(o => o[id]).find(Boolean) || null; if (VDB.urls[id]) URL.revokeObjectURL(VDB.urls[id]); VDB.urls[id] = b ? URL.createObjectURL(b) : null; }
+}
+loadVoicesRec();
+let curAudio = null, lastTalk = 0, laughT = 0;
+function playRec(id, vol = 1) { const u = VDB.urls[id]; if (!u || !snd()) return false; const w = id[0] === 'w'; if (curAudio && !w) curAudio.pause(); const a = new Audio(u); a.volume = vol; a.play().catch(() => {}); if (!w) curAudio = a; return true; }
+function bubble(id, text, ms) { const e = $(id); e.textContent = text; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
+function talk(text, pri = 0) {
+  const now = performance.now(); if (pri < 2 && now - lastTalk < (pri ? 700 : 1400)) return;
+  lastTalk = now; bubble('say', text, 1100);
+  if (playRec(LINE_ID[text])) return;
+  if (useTTS && TTS && snd()) { if (pri) TTS.cancel(); speak(text); }
+}
+function laugh() { const now = performance.now(); if (now - laughT < 2500) return; laughT = now; const ws = ['w1', 'w2', 'w3'].filter(k => VDB.urls[k]); setTimeout(() => { bubble('laugh', '📱 ' + Kit.pick(['あはははは！', 'ぎゃははは！', 'うひゃひゃひゃ！', 'わはははは！']), 1400); if (ws.length) playRec(Kit.pick(ws), .9); }, 300); }
+function ttsLabel() { $('mTts').textContent = useTTS ? '🔈 かけごえの よみあげ オン' : '🔇 かけごえの よみあげ オフ（ろくおん だけ）'; }
 
 /* ---------- がめんの もじ ---------- */
 function hud() {
@@ -706,11 +743,14 @@ function renderMenu() {
   $('pChips').querySelectorAll('button').forEach(b => b.onclick = () => { PTS = +b.dataset.n; Kit.store.set('tennis:pts', PTS); Kit.sfx('tap'); renderMenu(); });
   $('aChips').querySelectorAll('button').forEach(b => b.onclick = () => { AUTO = +b.dataset.a; Kit.store.set('tennis:auto', AUTO); Kit.sfx('tap'); renderMenu(); });
 }
+ttsLabel();
+$('mTts').onclick = () => { useTTS = !useTTS; Kit.store.set('tennis:tts', useTTS); ttsLabel(); Kit.sfx('tap'); if (useTTS) speak('よしっ'); };
 $('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); newGame(); };
 
 Kit.bar({ id: 'tennis', title: '🎾 テニス たいけつ', help: `
   <p>てまえの あか（じぶん）と おくの あお（CPU）の テニス。さきに きめた てんを とったら かち。</p>
   <ul>
+    <li>かけごえは「とびいし ジャンプ」などで ろくおんした こえを つかうよ（ろくおんが ない セリフは よみあげ オンの とき よみあげ）</li>
     <li>ジョイスティックで はしる。あいての ボールが おちる ばしょに ◎が 出る</li>
     <li>🎾うつ・🌈ロブ：ボールが くる まえに おして おくと、わ（うてる はんい）に きた とき じどうで ふる。はやく おすほど つよい。いっぱい ためると はやい ボール</li>
     <li>たかい ボール（ロブ）は 🎾うつ で ジャンプ スマッシュ</li>
