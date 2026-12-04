@@ -101,10 +101,16 @@
   .score small { font: 900 .78rem 'Zen Maru Gothic', sans-serif; color: #5b7a96; }
   .score .r { color: #ff4a3d; } .score .b { color: #2f8cf0; }
   .score[hidden] { display: none; }
-  .rally { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 3; pointer-events: none; font: 900 .85rem 'Zen Maru Gothic', sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); white-space: nowrap; }
+  .rally { position: absolute; left: 50%; top: 94px; transform: translateX(-50%); z-index: 3; pointer-events: none; font: 900 .85rem 'Zen Maru Gothic', sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); white-space: nowrap; }
   .szone { position: absolute; z-index: 3; touch-action: none; }
   .stick:not(.on) { transition: left .12s, top .12s; } .stick.on { opacity: .75; }
+  .banner { top: 20%; }
   .jb.lob { background: linear-gradient(160deg, #7ad3ff, #2f8cf0); }
+  .gauge { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); z-index: 3; pointer-events: none; display: flex; gap: 14px; }
+  .gauge div { width: 92px; height: 12px; border-radius: 99px; background: rgba(255,255,255,.75); border: 2px solid #fff; overflow: hidden; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .gauge i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; transition: width .2s; }
+  .gauge div.full { animation: spg .3s infinite alternate; }
+  .gauge b { position: absolute; left: -22px; top: -6px; font-size: .9rem; }
   .jb.ready { box-shadow: 0 0 0 5px #ffe14a, 0 4px 0 rgba(0,0,0,.25); }
 </style>
 </head>
@@ -113,6 +119,7 @@
   <canvas id="cv"></canvas>
   <div class="score" id="score" hidden></div>
   <div class="rally" id="rally"></div>
+  <div class="gauge" id="gauge" hidden><div><b>🔥</b><i id="g0" style="background:linear-gradient(90deg,#ffb13d,#ff4a3d)"></i></div><div><i id="g1" style="background:linear-gradient(90deg,#7ad3ff,#2f8cf0)"></i></div></div>
   <div id="btns"></div>
   <div class="banner" id="banner"><b id="bnA"></b></div>
   <div class="tip off" id="tip"></div>
@@ -122,13 +129,16 @@
     <p>てまえが じぶん（あか）、おくが CPU（あお）。ボールを うちかえして、さきに きめた てんを とったら かち！</p>
     <ul class="how">
       <li>ジョイスティックで はしって、ボールの ところへ いこう。おちる ばしょに ◎が 出るよ</li>
-      <li>ボールが くる まえに 🎾うつ か 🌈ロブ を おすと、ちかくに きた とき じどうで ふるよ。はやく おすほど つよい ボール</li>
+      <li>ボールが くる まえに 🎾うつ か 🌈ロブ を おすと、ちかくに きた とき じどうで ふるよ。はやく おすほど つよい ボール。あたった とき 右なら フォア、左なら バック</li>
       <li>うつ ときに ジョイスティックを 左右に たおすと、その ほうこうへ ねらえる</li>
+      <li>たかい ボールは 🎾うつ で スマッシュ！</li>
+      <li>うつと 🔥ゲージが たまる。いっぱいに なったら ひっさつ ショット（スティックの むきで かわる）</li>
       <li>サーブは 🎾うつ で。ボールは 1かい バウンドまでに うちかえそう</li>
     </ul>
     <div class="lbl">CPUの つよさ</div><div class="chips" id="cChips" style="grid-template-columns:repeat(3,1fr)"></div>
     <div class="lbl">なんてん とったら かち？</div><div class="chips" id="pChips" style="grid-template-columns:repeat(3,1fr)"></div>
     <div class="lbl">うつ タイミング</div><div class="chips c2" id="aChips"></div>
+    <div class="lbl">ききて（ラケットを もつ 手）</div><div class="chips c2" id="hChips"></div>
     <div class="best" id="mBest"></div>
     <button class="btn main" id="mStart">しあい かいし！</button>
   </div></div>
@@ -154,11 +164,19 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------- ゲームの じょうたい ---------- */
 let G = null;
-let CPU = Kit.store.get('tennis:cpu', 1), PTS = Kit.store.get('tennis:pts', 5), AUTO = Kit.store.get('tennis:auto', 0);
-function mkPlayer(k) { return { k, sgn: k ? 1 : -1, x: k ? HL : -HL, z: 0, face: k ? -Math.PI / 2 : Math.PI / 2, mv: 0, walkPh: 0, ready: null, swT: 9, swDir: 1, react: 0, tx: 0, tz: 0, cpuShot: null }; }
+let CPU = Kit.store.get('tennis:cpu', 1), PTS = Kit.store.get('tennis:pts', 5), AUTO = Kit.store.get('tennis:auto', 0), LEFTY = Kit.store.get('tennis:lefty', 0);
+// ひっさつ ショット
+const SPS = {
+  fire: { n: '🔥 ファイア ショット', col: '#ff7a1a' },
+  curve: { n: '🌀 カーブ ショット', col: '#b06cff' },
+  drop: { n: '🪶 ふわり ドロップ', col: '#7dffb0' },
+  rainbow: { n: '🌈 にじいろ ロブ', col: '#ffffff' },
+  thunder: { n: '⚡ いなずま スマッシュ', col: '#ffe14a' },
+};
+function mkPlayer(k) { return { k, sgn: k ? 1 : -1, x: k ? HL : -HL, z: 0, face: k ? -Math.PI / 2 : Math.PI / 2, mv: 0, walkPh: 0, ready: null, swT: 9, swDir: 1, swKind: 'fore', jumpY: 0, lefty: k ? CPU === 3 : !!LEFTY, react: 0, tx: 0, tz: 0, cpuShot: null }; }
 function newGame() {
   G = { ps: [mkPlayer(0), mkPlayer(1)], pts: [0, 0], ball: { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, st: 'dead', last: -1, bounces: 0, sp: false, spin: 0 },
-    phase: 'serve', server: 0, wait: .8, rally: 0, maxRally: 0, acc: 0, lv: CPU, aims: 0, winners: 0 };
+    phase: 'serve', server: 0, wait: .8, rally: 0, maxRally: 0, acc: 0, lv: CPU, aims: 0, winners: 0, gauge: [0, 0], sps: 0 };
   $('menuOv').hidden = true; $('resOv').hidden = true;
   buildPad(); build3D(); layout(); setupServe(); hud();
 }
@@ -171,7 +189,7 @@ function setupServe() {
   sv.x = sv.sgn * (HL + .4); sv.z = side * 1.2 * (s ? -1 : 1);
   rc.x = rc.sgn * (HL + .2); rc.z = -sv.z * .9;
   sv.face = faceTo(sv, 0, 0); rc.face = faceTo(rc, 0, 0);
-  const b = g.ball; b.st = 'hold'; b.last = -1; b.bounces = 0; b.sp = false; b.vx = b.vy = b.vz = 0;
+  const b = g.ball; b.st = 'hold'; b.last = -1; b.bounces = 0; b.sp = false; b.spk = null; b.az = 0; b.vx = b.vy = b.vz = 0;
   g.wait = s ? rnd(1, 1.6) : 0;
   if (!s) tip('🎾うつ で サーブ！', 1800);
 }
@@ -206,7 +224,7 @@ function press(kind) {
 function tick() {
   const g = G, dt = STEP;
   if (g.wait > 0) g.wait -= dt;
-  for (const p of g.ps) { if (p.ready) { if (incoming(p)) p.ready.t += dt; else p.ready.idle = (p.ready.idle || 0) + dt; } p.swT += dt; }
+  for (const p of g.ps) { p.jumpY = Math.max(0, p.jumpY - dt * 2.2); if (p.ready) { if (incoming(p)) p.ready.t += dt; else p.ready.idle = (p.ready.idle || 0) + dt; } p.swT += dt; }
   stepMe(g.ps[0], dt); stepCpu(g.ps[1], dt);
   stepBall(dt);
   if (g.phase === 'point' && g.wait <= 0) { if (Math.max(...g.pts) >= PTS) return endGame(); setupServe(); }
@@ -245,7 +263,7 @@ function canHit(p) {
   const b = G.ball; if (!incoming(p)) return false;
   if (b.x * p.sgn < -.2) return false;
   if (b.bounces === 0 && G.serveFly) return false;   // サーブは バウンド してから
-  const d = Math.hypot(b.x - p.x, b.z - p.z); if (d > REACH || b.y > 2.6) return false;
+  const d = Math.hypot(b.x - p.x, b.z - p.z); if (d > REACH || b.y > 3.4) return false;   // たかい ボールは ジャンプして スマッシュ
   const nx = b.x + b.vx * STEP, nz = b.z + b.vz * STEP, nd = Math.hypot(nx - p.x, nz - p.z);
   const passing = (b.x - p.x) * p.sgn > -.15;   // ボールが じぶんの よこまで きた
   return nd >= d - 1e-4 || d < .75 || passing;
@@ -253,12 +271,15 @@ function canHit(p) {
 function swingHit(p) {
   const g = G, b = g.ball, rd = p.ready || { kind: 'hit', t: 0 };
   const d = Math.hypot(b.x - p.x, b.z - p.z);
-  const q = clamp(1 - Math.max(0, d - .55) / 1.1, 0, 1) * (b.y > 2.2 ? .8 : 1);
+  let q = clamp(1 - Math.max(0, d - .55) / 1.1, 0, 1);
+  if (b.spk === 'fire') q *= .6;   // ファイアは おもい
   const charge = rd.auto ? .35 : clamp(rd.t / 1.05, 0, 1);
   const ip = inputOf();
   const aim = Math.abs(ip.z) > .25 ? ip.z : null;
-  const sp = !rd.auto && charge >= 1 && q > .75 && rd.kind === 'hit';
-  G.lastQ = q; hitBall(p, { kind: rd.kind, q, power: charge, aim, sp });
+  const smash = b.y > 1.9 && rd.kind === 'hit';
+  let sp = null;
+  if (g.gauge[0] >= 1) sp = smash ? 'thunder' : rd.kind === 'lob' ? 'rainbow' : ip.x < -.5 ? 'drop' : aim != null ? 'curve' : 'fire';
+  G.lastQ = q; hitBall(p, { kind: smash ? 'smash' : rd.kind, q, power: charge, aim, sp });
   p.ready = null;
 }
 // CPU
@@ -275,10 +296,13 @@ function stepCpu(p, dt) {
     if (canHit(p)) {
       if (p.cpuShot && p.cpuShot.out && g.lv >= 2 && b.bounces === 0) { /* アウトの ボールは みおくる */ }
       else {
-        const lob = g.ps[0].x > -4.5 && Math.random() < .6;
-        const q = Math.random() < L.miss ? rnd(0, .3) : rnd(L.q[0], L.q[1]);
+        const smash = b.y > 1.9 && g.lv >= 2;
+        const lob = !smash && g.ps[0].x > -4.5 && Math.random() < .6;
+        let q = Math.random() < L.miss ? rnd(0, .3) : rnd(L.q[0], L.q[1]); if (b.spk === 'fire') q *= .7; if (b.y > 1.9 && !smash) q *= .6;
         const me = g.ps[0], aim = clamp(-me.z / 3.3 + rnd(-.6, .6), -1, 1) * (Math.random() < .3 ? 0 : 1);
-        hitBall(p, { kind: lob ? 'lob' : 'hit', q, power: rnd(.2, .5 + g.lv * .17), aim: Math.abs(aim) > .2 ? -aim : null, sp: g.lv === 3 && Math.random() < .12 });
+        let sp = null;
+        if (g.gauge[1] >= 1 && Math.random() < [0, .5, .8, 1][g.lv]) sp = smash ? 'thunder' : lob ? 'rainbow' : ['fire', 'curve', 'drop', 'fire'][Math.floor(Math.random() * 4)];
+        hitBall(p, { kind: smash ? 'smash' : lob ? 'lob' : 'hit', q, power: rnd(.2, .5 + g.lv * .17), aim: Math.abs(aim) > .2 ? -aim : sp === 'curve' ? (Math.random() < .5 ? -1 : 1) : null, sp });
         p.cpuShot = null; return;
       }
     }
@@ -290,8 +314,8 @@ function stepCpu(p, dt) {
 function predict(p) {
   const b = G.ball; let x = b.x, y = b.y, z = b.z, vx = b.vx, vy = b.vy, vz = b.vz, bn = b.bounces, out = false, best = null;
   for (let i = 0; i < 400; i++) {
-    const dt = 1 / 60; vy -= GRAV * dt; x += vx * dt; y += vy * dt; z += vz * dt;
-    if (y < BR) { y = BR; if (bn === 0) out = !inCourt(x, z, p.sgn); vy = -vy * .72; vx *= .82; vz *= .82; bn++; if (bn >= 2) break; }
+    const dt = 1 / 60; vy -= GRAV * dt; if (b.az && bn === 0) vz += b.az * dt; x += vx * dt; y += vy * dt; z += vz * dt;
+    if (y < BR) { y = BR; if (bn === 0) out = !inCourt(x, z, p.sgn); const kv = b.spk === 'drop' ? .35 : b.spk === 'fire' || b.spk === 'thunder' ? .6 : .72, kh = b.spk === 'drop' ? .45 : b.spk === 'fire' || b.spk === 'thunder' ? .95 : .82; vy = -vy * kv; vx *= kh; vz *= kh; bn++; if (bn >= 2) break; }
     if (x * p.sgn > 0 && y < 1.6 && (bn >= 1 && vy < 0 || bn === 0 && Math.abs(x) > HL - 1.5)) { best = { x, z, out }; if (bn >= 1) break; }
     if (Math.abs(x) > HL + 4) { best = best || { x, z, out }; break; }
   }
@@ -310,36 +334,50 @@ function serveHit(p, kind, auto) {
   const sideZ = -Math.sign(p.z || 1), zc = sideZ * HW / 2 + clamp(ip.z, -1, 1) * HW * .35;
   const tz = clamp(zc, sideZ > 0 ? .4 : -HW + .4, sideZ > 0 ? HW - .4 : -.4), tx = o.sgn * rnd(SL - 1.4, SL - .5);
   launch(b, p, tx, tz, 11 + hq * 6 + (p.k ? g.lv : 0), 'hit');
-  b.last = p.k; b.bounces = 0; b.st = 'fly'; g.serveFly = true; g.phase = 'rally'; g.rally = 0;
-  p.swT = 0; p.swDir = 1; pon(hq);
+  b.last = p.k; b.bounces = 0; b.st = 'fly'; b.sp = false; b.spk = null; b.az = 0; g.serveFly = true; p.swKind = 'serve'; g.phase = 'rally'; g.rally = 0;
+  p.swT = 0; p.swDir = 1; p.face = p.k ? -Math.PI / 2 : Math.PI / 2; pon(hq);
 }
 function hitBall(p, o) {
-  const g = G, b = g.ball, opp = g.ps[1 - p.k];
-  const err = (1 - o.q);
+  const g = G, b = g.ball, opp = g.ps[1 - p.k], sp = o.sp;
+  const err = sp ? Math.min(.2, 1 - o.q) : (1 - o.q);
   let tz = o.aim != null ? o.aim * (HW - .5) * (p.k ? -1 : 1) : clamp(-opp.z * .6 + rnd(-1.6, 1.6), -HW + .6, HW - .6);
   if (o.aim == null && p.k === 0) tz = clamp(rnd(-1.8, 1.8), -HW + .6, HW - .6);
-  let depth = o.kind === 'lob' ? rnd(HL - 2.4, HL - .9) : rnd(HL - 3.4, HL - 1);
+  let depth = o.kind === 'lob' ? rnd(HL - 2.4, HL - .9) : o.kind === 'smash' ? rnd(HL - 5, HL - 1.8) : rnd(HL - 3.4, HL - 1);
   tz += rnd(-1, 1) * err * 2.6; depth += rnd(-1, 1.2) * err * 2.4;
+  let hs = o.kind === 'lob' ? 0 : o.kind === 'smash' ? 21 + o.power * 5 : 11.5 + o.power * 7, T = 0, az = 0;
+  if (sp === 'fire') hs = 27;
+  if (sp === 'thunder') hs = 30;
+  if (sp === 'drop') { depth = rnd(1.4, 2.4); hs = 7; }
+  if (sp === 'rainbow') { depth = HL - .7; tz = (Math.random() < .5 ? -1 : 1) * (HW - .5); T = 2.5; }
+  if (sp === 'curve') { const sd = o.aim != null ? Math.sign(o.aim * (p.k ? -1 : 1)) : (Math.random() < .5 ? -1 : 1); tz = sd * (HW - .45); az = sd * 22; hs = 17; }
   const tx = opp.sgn * depth;
-  const hs = o.kind === 'lob' ? 0 : 11.5 + o.power * 7 + (o.sp ? 4 : 0);
-  launch(b, p, tx, tz, hs, o.kind, err);
-  b.last = p.k; b.bounces = 0; b.st = 'fly'; b.sp = o.sp; g.serveFly = false;
+  launch(b, p, tx, tz, hs, o.kind, err, T, az);
+  b.last = p.k; b.bounces = 0; b.st = 'fly'; b.sp = !!sp; b.spk = sp; b.t = 0; g.serveFly = false;
   g.rally++; g.maxRally = Math.max(g.maxRally, g.rally);
-  p.swT = 0; p.swDir = ((b.z - p.z) * (p.k ? -1 : 1)) >= 0 ? 1 : -1;
-  pon(o.q, o.sp);
-  if (o.sp) { banner('🔥 スーパー ショット！', 900); }
-  if (p.k === 0) { if (o.q > .85 && !o.sp) fxText('ナイス！'); if (Kit.vibrate) Kit.vibrate(o.sp ? [25, 30, 45] : 18); }
+  // フォア／バック／スマッシュ
+  const side = (b.z - p.z) * (p.k ? -1 : 1) * (p.lefty ? -1 : 1);
+  p.swT = 0; p.swKind = o.kind === 'smash' ? 'smash' : side >= 0 ? 'fore' : 'back'; p.swDir = side >= 0 ? 1 : -1;
+  p.face = p.k ? -Math.PI / 2 : Math.PI / 2;
+  if (p.swKind === 'smash') p.jumpY = clamp(b.y - 2.2, 0, 1) + .25;
+  // ゲージ
+  if (sp) { g.gauge[p.k] = 0; if (p.k === 0) g.sps++; }
+  else g.gauge[p.k] = Math.min(1, g.gauge[p.k] + .17 + (o.q > .8 ? .1 : 0) + (o.kind === 'smash' ? .12 : 0));
+  if (g.gauge[0] >= 1 && p.k === 0 && !sp) tip('🔥ゲージ いっぱい！ つぎは ひっさつ', 1600);
+  pon(o.q, sp || o.kind === 'smash');
+  if (sp) { banner(SPS[sp].n + '！', 1100); if (snd()) { Kit.tone(220, .3, { type: 'sawtooth', vol: .08, slide: 600 }); } }
+  else if (o.kind === 'smash') banner('スマッシュ！', 800);
+  if (p.k === 0) { if (o.q > .85 && !sp && o.kind !== 'smash') fxText('ナイス！'); if (Kit.vibrate) Kit.vibrate(sp ? [25, 30, 45] : 18); }
 }
-function launch(b, p, tx, tz, hs, kind, err = 0) {
+function launch(b, p, tx, tz, hs, kind, err = 0, T0 = 0, az = 0) {
   const dx = tx - b.x, dz = tz - b.z, D = Math.hypot(dx, dz);
-  let T = kind === 'lob' ? 1.75 : D / hs;
+  let T = T0 || (kind === 'lob' ? 1.75 : D / hs);
   const need = NETH + .25 - (err > .55 ? err * .7 : 0);   // わるい あたりは ネットに かかる ことも
   for (let i = 0; i < 40; i++) {
     const vy = (-b.y + .5 * GRAV * T * T) / T, tn = Math.abs(b.x) / (Math.abs(dx) / T);
     const yn = b.y + vy * tn - .5 * GRAV * tn * tn;
     if (yn > need || tn > T) break; T *= 1.04;
   }
-  b.vx = dx / T; b.vz = dz / T; b.vy = (-b.y + .5 * GRAV * T * T) / T; b.flyT = T;
+  b.vx = dx / T; b.vz = (dz - .5 * az * T * T) / T; b.az = az; b.vy = (-b.y + .5 * GRAV * T * T) / T; b.flyT = T;
   b.land = { x: tx, z: tz };
 }
 function stepBall(dt) {
@@ -347,7 +385,7 @@ function stepBall(dt) {
   if (b.st === 'hold') { const p = g.ps[g.server]; b.x = p.x + p.sgn * -.25; b.z = p.z + .3 * (p.k ? -1 : 1); b.y = 1.1; return; }
   if (b.st === 'dead' || b.st === 'toss' && false) return;
   const x0 = b.x;
-  b.vy -= GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+  b.vy -= GRAV * dt; if (b.az && b.bounces === 0) b.vz += b.az * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.t = (b.t || 0) + dt;
   if (b.st === 'toss') { if (b.y < 1) { b.st = 'hold'; g.wait = .2; } return; }
   // ネット
   if (b.st === 'fly' && Math.sign(x0) !== Math.sign(b.x) && x0 !== 0) {
@@ -363,7 +401,8 @@ function stepBall(dt) {
       } else if (b.bounces >= 1) { bounceFx(b); b.bounces++; return point(b.last, rk === 0 ? 'とれなかった…' : 'エース！'); }
       g.serveFly = false;
     }
-    bounceFx(b); b.vy = -b.vy * .72; b.vx *= .82; b.vz *= .82; b.bounces++;
+    const kv = b.spk === 'drop' ? .35 : b.spk === 'fire' || b.spk === 'thunder' ? .6 : .72, kh = b.spk === 'drop' ? .45 : b.spk === 'fire' || b.spk === 'thunder' ? .95 : .82;
+    bounceFx(b); b.vy = -b.vy * kv; b.vx *= kh; b.vz *= kh; b.bounces++; if (b.spk) fxBurst(b);
     if (Math.abs(b.vy) < .6) { b.vy = 0; b.vx *= .96; b.vz *= .96; }
   }
   if (b.st !== 'fly' && (Math.abs(b.x) > HL + 8)) { b.vx = 0; b.vz = 0; }
@@ -387,7 +426,7 @@ function endGame() {
   const best = Math.max(Kit.store.get('tennis:rally', 0), g.maxRally); Kit.store.set('tennis:rally', best);
   $('resCard').innerHTML = `<div class="ttl">${win ? '🏆 かち！' : 'まけ…'}</div>
     <div class="big">${g.pts[0]} <small>たい</small> ${g.pts[1]}</div>
-    <p style="text-align:center">あいて：${CPU_LV[g.lv].who}（${CPU_LV[g.lv].n}）<br>いちばん ながい ラリー：${g.maxRally}かい（じこベスト ${best}）</p>
+    <p style="text-align:center">あいて：${CPU_LV[g.lv].who}（${CPU_LV[g.lv].n}）<br>いちばん ながい ラリー：${g.maxRally}かい（じこベスト ${best}）<br>ひっさつ：${g.sps}かい</p>
     <div class="row"><button class="btn main" id="rAgain">もう一回</button><button class="btn" id="rMenu">もどる</button></div>`;
   setTimeout(() => { $('resOv').hidden = false; }, 900);
   $('rAgain').onclick = () => { Kit.sfx('tap'); newGame(); };
@@ -402,6 +441,8 @@ function hud() {
   if (!G) return; const g = G;
   $('score').hidden = false;
   $('score').innerHTML = `<small>あなた</small><span class="r">${g.pts[0]}</span>-<span class="b">${g.pts[1]}</span><small>${CPU_LV[g.lv].who}</small>`;
+  $('gauge').hidden = false; [0, 1].forEach(k => { $('g' + k).style.width = g.gauge[k] * 100 + '%'; $('g' + k).parentNode.classList.toggle('full', g.gauge[k] >= 1); });
+  if (PAD[0]) PAD[0].a.classList.toggle('sp', g.gauge[0] >= 1);
   $('rally').textContent = g.rally >= 2 ? `ラリー ${g.rally}` : `${PTS}てん とったら かち`;
   if (PAD[0]) { PAD[0].a.classList.toggle('ready', !!(G.ps[0].ready && G.ps[0].ready.kind === 'hit')); PAD[0].b.classList.toggle('ready', !!(G.ps[0].ready && G.ps[0].ready.kind === 'lob')); }
 }
@@ -570,7 +611,7 @@ function build3D() {
   const looks = [{ top: '#ff4a3d', topD: '#c0281e', pants: '#ffffff', shoe: '#ffffff', cap: '#c0281e', hair: '#4a2a14', band: 1 },
     Object.assign({ pants: '#ffffff', shoe: '#ffffff', band: 1 }, CPU_LV[G.lv].look)];
   for (const p of G.ps) {
-    const P = makePerson(looks[p.k]); const rk = makeRacket(); rk.position.set(0, -.3, 0); rk.scale.setScalar(1.6); P.arms[0].add(rk); P.racket = rk;
+    const P = makePerson(looks[p.k]); const rk = makeRacket(); rk.position.set(0, -.3, 0); rk.scale.setScalar(1.6); (p.lefty ? P.arms[1] : P.arms[0]).add(rk); P.racket = rk;
     P.root.scale.setScalar(1.35); scene.add(P.root); PEOPLE.push(P);
   }
 }
@@ -579,8 +620,9 @@ const BALL = mesh(SPH(BR * 1.6, 20, 14), new THREE.MeshStandardMaterial({ map: b
 const shadowTex = canvasTex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
 const BSH = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); BSH.rotation.x = -Math.PI / 2; scene.add(BSH);
 const glowTex = canvasTex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.4, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
-const trail = Array.from({ length: 40 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; scene.add(s); return { s, life: 0 }; });
+const trail = Array.from({ length: 60 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; scene.add(s); return { s, life: 0 }; });
 let trailI = 0;
+function fxBurst(b) { const c = b.spk === 'rainbow' ? '#ffffff' : SPS[b.spk].col; for (let i = 0; i < 10; i++) { const tr = trail[trailI++ % trail.length]; tr.life = .35; tr.s.visible = true; tr.s.material.color.set(c); const a = i / 10 * TAU; tr.s.position.set(b.x + Math.cos(a) * .5, .15, b.z + Math.sin(a) * .5); } }
 // おちる ばしょの ◎
 const LAND = new THREE.Group(); { const m1 = new THREE.Mesh(new THREE.RingGeometry(.32, .42, 28), new THREE.MeshBasicMaterial({ color: '#ffe14a', transparent: true, opacity: .9, depthWrite: false })); const m2 = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), new THREE.MeshBasicMaterial({ color: '#ffe14a', transparent: true, opacity: .9, depthWrite: false })); m1.rotation.x = m2.rotation.x = -Math.PI / 2; LAND.add(m1, m2); LAND.visible = false; scene.add(LAND); }
 // じぶんの わ（うてる はんい）
@@ -604,17 +646,25 @@ function fitCam(w, h) {
 }
 function posePerson(P, p, t) {
   P.root.visible = true;
-  P.root.position.set(p.x, 0, p.z); P.root.rotation.set(0, p.face, 0);
+  P.root.position.set(p.x, p.jumpY, p.z); P.root.rotation.set(0, p.face, 0);
   const sw = Math.sin(p.walkPh) * Math.min(1, p.mv / RUN) * .9;
-  P.legs.forEach((l, s) => { l.rotation.x = s ? sw : -sw; });
-  const k = p.swT < .32 ? p.swT / .32 : 1, ready = p.ready && !p.ready.auto;
-  // ラケットの うで（arms[0] ＝ 右手）
-  let rx = -.5, rz = -.35, twist = 0;
-  if (p.swT < .32) { const e = 1 - Math.pow(1 - k, 2); if (p.swDir > 0) { twist = -.9 + 1.9 * e; rz = -1.35; rx = .3 - 1.2 * e; } else { twist = .9 - 1.9 * e; rz = .9; rx = .2 - 1.1 * e; } }
-  else if (ready) { twist = -.7; rz = -1.2; rx = .5; }
-  P.body.rotation.y = twist; P.body.position.y = ready ? -.05 : 0;
-  P.arms[0].rotation.set(rx, 0, rz);
-  P.arms[1].rotation.set((-sw) * .8, 0, .25);
+  P.legs.forEach((l, s) => { l.rotation.x = p.jumpY > .05 ? (s ? .6 : -.4) : s ? sw : -sw; });
+  const k = p.swT < .34 ? p.swT / .34 : 1, e = 1 - Math.pow(1 - k, 2), ready = p.ready && !p.ready.auto;
+  // ききて：h=1 みぎ（arms[0]）／h=-1 ひだり（arms[1]）。ひだりは かがみうつし
+  const h = p.lefty ? -1 : 1, RA = p.lefty ? P.arms[1] : P.arms[0], LA = p.lefty ? P.arms[0] : P.arms[1];
+  let rx = -.5, rz = -.35, lx = -sw * .8, lz = .25, twist = 0, lean = 0;
+  const b = G.ball, hiBall = incoming(p) && b.y > 2 && Math.hypot(b.x - p.x, b.z - p.z) < 4;
+  if (p.swT < .34) {
+    if (p.swKind === 'fore') { twist = -1.1 + 2.1 * e; rz = -1.35; rx = .7 - 1.8 * e; lx = -1.2 + .8 * e; lz = .5; }
+    else if (p.swKind === 'back') { twist = 1.2 - 2 * e; rz = .95; rx = .5 - 1.7 * e; lx = rx + .1; lz = .55 - .3 * e; }   // りょう手 バック
+    else if (p.swKind === 'smash') { rx = -3.1 + 2.6 * e; rz = -.3; lx = -2.4 + 2 * e; lz = .3; lean = -.25 + .6 * e; twist = -.4 + .8 * e; }
+    else { rx = -3 + 2.5 * e; rz = -.25; lx = -.6; lean = -.15 + .4 * e; }   // サーブ
+  } else if (G.ball.st === 'toss' && G.server === p.k) { rx = -2.9; rz = -.3; lx = -2.8; lz = .1; lean = -.15; }
+  else if (hiBall) { rx = -3.2; rz = -.35; lx = -2.6; lz = .2; lean = -.15; twist = -.4; }   // スマッシュの かまえ
+  else if (ready) { const fb = incoming(p) ? (b.z - p.z) * (p.k ? -1 : 1) * h : 1; if (fb >= 0) { twist = -.9; rz = -1.25; rx = .6; lx = -1; } else { twist = 1; rz = .9; rx = .5; lx = .6; lz = .5; } }
+  P.body.rotation.set(lean, twist * h, 0); P.body.position.y = ready ? -.05 : 0;
+  RA.rotation.set(rx, 0, rz * h);
+  LA.rotation.set(lx, 0, lz * h);
   P.mouth.rotation.z = Math.PI;
 }
 function render3D(t, dt) {
@@ -624,20 +674,23 @@ function render3D(t, dt) {
   if (G) {
     G.ps.forEach((p, i) => posePerson(PEOPLE[i], p, t));
     const b = G.ball, me = G.ps[0];
-    BALL.position.set(b.x, b.y, b.z); BALL.rotation.x += dt * 14; BALL.rotation.z += dt * 6;
+    let oz = 0; if (b.st === 'fly' && b.spk === 'thunder' && b.bounces === 0) oz = Math.sin(b.t * 38) * .55 * Math.max(0, 1 - b.t / (b.flyT || 1));
+    BALL.position.set(b.x, b.y, b.z + oz); BALL.rotation.x += dt * 14; BALL.rotation.z += dt * 6;
     const sh = Math.max(.3, 1 - b.y * .15); BSH.position.set(b.x, .02, b.z); BSH.scale.setScalar(sh * .6);
     if (b.st === 'fly' && b.last === 1 && b.bounces === 0 && b.land) { LAND.visible = true; LAND.position.set(b.land.x, .03, b.land.z); LAND.scale.setScalar(1 + Math.sin(t * 10) * .08); }
     MRING.visible = G.phase !== 'over'; MRING.position.set(me.x, .03, me.z);
     const hot = me.ready && incoming(me) && Math.hypot(b.x - me.x, b.z - me.z) < REACH + .8;
     MRING.material.color.set(hot ? '#ffe14a' : '#ffffff'); MRING.material.opacity = hot ? .8 : .3;
-    if (b.st === 'fly' && b.sp) { for (let k = 0; k < 2; k++) { const tr = trail[trailI++ % trail.length]; tr.life = .3; tr.s.visible = true; tr.s.material.color.set('#ff7a1a'); tr.s.position.set(b.x + rnd(-.05, .05), b.y + rnd(-.05, .05), b.z + rnd(-.05, .05)); } }
+    if (b.st === 'fly' && b.spk) { for (let k = 0; k < 2; k++) { const tr = trail[trailI++ % trail.length]; tr.life = .35; tr.s.visible = true; tr.s.material.color.set(b.spk === 'rainbow' ? `hsl(${(t * 400 + k * 60) % 360},100%,60%)` : SPS[b.spk].col); tr.s.position.set(b.x + rnd(-.05, .05), b.y + rnd(-.05, .05), b.z + oz + rnd(-.05, .05)); } }
+    BALL.scale.setScalar(b.spk && b.st === 'fly' ? 1.3 + Math.sin(t * 40) * .1 : 1);
   }
-  for (const tr of trail) { if (tr.life <= 0) continue; tr.life -= dt; const k = tr.life / .3; tr.s.scale.setScalar(.6 * k + .1); tr.s.material.opacity = k; if (tr.life <= 0) tr.s.visible = false; }
+  for (const tr of trail) { if (tr.life <= 0) continue; tr.life -= dt; const k = tr.life / .35; tr.s.scale.setScalar(.6 * k + .1); tr.s.material.opacity = k; if (tr.life <= 0) tr.s.visible = false; }
   RD.render(scene, cam);
 }
 
 /* ---------- メニュー ---------- */
 function showMenu() {
+  $('gauge').hidden = true;
   G = null; $('btns').innerHTML = ''; PAD.length = 0; $('resOv').hidden = true; $('score').hidden = true; $('rally').textContent = ''; tip('');
   renderMenu(); $('menuOv').hidden = false; layout();
 }
@@ -645,6 +698,8 @@ function renderMenu() {
   $('cChips').innerHTML = [1, 2, 3].map(l => `<button data-l="${l}" class="${l === CPU ? 'on' : ''}">${CPU_LV[l].n}</button>`).join('');
   $('pChips').innerHTML = [3, 5, 7].map(n => `<button data-n="${n}" class="${n === PTS ? 'on' : ''}">${n}てん</button>`).join('');
   $('aChips').innerHTML = [[0, 'じぶんで おす'], [1, 'じどう（らくらく）']].map(([v, n]) => `<button data-a="${v}" class="${v === AUTO ? 'on' : ''}">${n}</button>`).join('');
+  $('hChips').innerHTML = [[0, '右きき'], [1, '左きき']].map(([v, n]) => `<button data-h="${v}" class="${v === LEFTY ? 'on' : ''}">${n}</button>`).join('');
+  $('hChips').querySelectorAll('button').forEach(b => b.onclick = () => { LEFTY = +b.dataset.h; Kit.store.set('tennis:lefty', LEFTY); Kit.sfx('tap'); renderMenu(); });
   const w = [1, 2, 3].map(l => Kit.store.get(`tennis:win:${l}`, 0)), rl = Kit.store.get('tennis:rally', 0);
   $('mBest').textContent = (w.some(x => x) ? `かった かず：${[1, 2, 3].map(l => `${CPU_LV[l].n} ${w[l - 1]}`).join('・')}` : '') + (rl ? `　ラリー さいこう ${rl}かい` : '');
   $('cChips').querySelectorAll('button').forEach(b => b.onclick = () => { CPU = +b.dataset.l; Kit.store.set('tennis:cpu', CPU); Kit.sfx('tap'); renderMenu(); });
@@ -657,7 +712,10 @@ Kit.bar({ id: 'tennis', title: '🎾 テニス たいけつ', help: `
   <p>てまえの あか（じぶん）と おくの あお（CPU）の テニス。さきに きめた てんを とったら かち。</p>
   <ul>
     <li>ジョイスティックで はしる。あいての ボールが おちる ばしょに ◎が 出る</li>
-    <li>🎾うつ・🌈ロブ：ボールが くる まえに おして おくと、わ（うてる はんい）に きた とき じどうで ふる。はやく おすほど つよい。いっぱい ためて いい あたりだと 🔥スーパー ショット</li>
+    <li>🎾うつ・🌈ロブ：ボールが くる まえに おして おくと、わ（うてる はんい）に きた とき じどうで ふる。はやく おすほど つよい。いっぱい ためると はやい ボール</li>
+    <li>たかい ボール（ロブ）は 🎾うつ で ジャンプ スマッシュ</li>
+    <li>うつたびに 🔥ゲージが たまる。いっぱいで 🎾が もえたら ひっさつ：スティック まっすぐ＝🔥ファイア（はやくて おもい）／左右＝🌀カーブ（まがる）／下＝🪶ふわり ドロップ（ネットの すぐ むこう）／🌈ロブ＝にじいろ ロブ／スマッシュ＝⚡いなずま</li>
+    <li>ボールが 右に きたら フォア、左に きたら りょう手で バック（左ききは はんたい）。メニューで ききてを えらべる</li>
     <li>うつ ときに ジョイスティックを 左右に たおすと ねらえる。ボールの まんなかに ちかい ほど いい あたり（はしっこだと アウトや ネットに なりやすい）</li>
     <li>サーブ：🎾うつ で トス → もう一回 おすと うつ（ボールが いちばん 上の ときが いい）。ななめ むこうの はこに はいるよ</li>
     <li>アウト（コートの そと）・ネット・2かい バウンドで あいての てん</li>
