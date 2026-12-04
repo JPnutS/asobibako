@@ -528,6 +528,7 @@ function stepBall(dt) {
 function caught(q, b) {
   holdBy(q); G.stats[q.k].catch++;
   if (b.sp) { q.vx = Math.sign(b.vx || 1) * 0; q.x += Math.sign(b.to.x - b.from.x) * .6; clampPos(q); }
+  if (q.tm.human) Kit.vibrate([15, 25, 30]);
   q.catchAge = 9; banner('キャッチ！', 700); fx('catch', q.x, 1.2, q.z);
   if (snd()) { Kit.tone(660, .07, { type: 'square', vol: .1 }); Kit.tone(990, .1, { type: 'square', vol: .1, delay: .06 }); }
 }
@@ -613,7 +614,7 @@ function buildPad() {
     const mv = e => { if (e.pointerId === s.id) move(e); };
     const up = e => { if (e.pointerId !== s.id) return; s.id = null; s.x = s.y = 0; s.knob.style.transform = ''; el.classList.remove('on'); setPos(s.hx, s.hy); };
     [el, zone].forEach(t => { t.addEventListener('pointerdown', down); t.addEventListener('pointermove', mv); t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up); });
-    const btn = (x, k) => { x.addEventListener('pointerdown', e => { e.preventDefault(); tm[k] = true; x.classList.add('down'); }); const u = () => x.classList.remove('down'); x.addEventListener('pointerup', u); x.addEventListener('pointercancel', u); x.addEventListener('pointerleave', u); };
+    const btn = (x, k) => { x.addEventListener('pointerdown', e => { e.preventDefault(); tm[k] = true; x.classList.add('down'); Kit.vibrate(x.classList.contains('sp') ? [25, 30, 45] : 18); }); const u = () => x.classList.remove('down'); x.addEventListener('pointerup', u); x.addEventListener('pointercancel', u); x.addEventListener('pointerleave', u); };
     btn(a, 'pa'); btn(bb, 'pb');
     box.append(zone, el, a, bb); PAD.push(s);
   });
