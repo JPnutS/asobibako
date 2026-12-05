@@ -782,9 +782,11 @@ function fitCam(w, h) {
     if (FITP.every(p => { _v.copy(p).project(cam); return Math.abs(_v.x) < .99 && _v.y < top && _v.y > bot; })) break;
   }
 }
+// おくの 人は 大きめ、てまえの 人は 小さめ（とおくても 見やすく）
+const DEPTH_SC = x => clamp(1.02 + x / HL * .26, .72, 1.4);
 function posePerson(P, p, t, dt) {
   P.root.visible = true;
-  if (P.model) { P.root.position.set(p.x, p.jumpY, p.z); const yaw = animModel(P, p, dt); P.root.rotation.set(0, p.face + yaw, 0); return; }
+  if (P.model) { P.root.position.set(p.x, p.jumpY, p.z); const yaw = animModel(P, p, dt); P.root.rotation.set(0, p.face + yaw, 0); P.root.scale.setScalar(DEPTH_SC(p.x)); return; }
   P.root.position.set(p.x, p.jumpY, p.z); P.root.rotation.set(0, p.face, 0);
   const sw = Math.sin(p.walkPh) * Math.min(1, p.mv / RUN) * .9;
   P.legs.forEach((l, s) => { l.rotation.x = p.jumpY > .05 ? (s ? .6 : -.4) : s ? sw : -sw; });
