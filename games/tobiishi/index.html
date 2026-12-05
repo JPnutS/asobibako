@@ -226,27 +226,73 @@ const logM = STD('#8a5e36', { roughness: .9 }), logEndM = STD('#d8b07a');
 const shellM = STD('#3f7a3a', { flatShading: true, roughness: .5 }), shellM2 = STD('#6aaa4a', { flatShading: true }), turtleSkin = STD('#7ab06a'), blackM = STD('#111111');
 const ballTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#1e2433'; for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { const x = i * 32 + (j % 2) * 16 + 16, y = j * 48 + 16; g.beginPath(); for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; g.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); } g.fill(); } });
 const ballM = STD('#ffffff', { map: ballTex, roughness: .4 });
+// いわの はだ（つぶつぶ＋すじ）
+const grainTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#d8d4cc'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5000; i++) { const v = Math.random(); g.fillStyle = v < .5 ? `rgba(70,64,58,${.08 + Math.random() * .18})` : `rgba(255,255,250,${.1 + Math.random() * .2})`; const r = Math.random() * 2.2 + .4; g.fillRect(Math.random() * w, Math.random() * h, r, r); }
+  g.strokeStyle = 'rgba(60,55,50,.18)'; g.lineWidth = 1.2; for (let i = 0; i < 14; i++) { g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - .5) * 40; y += (Math.random() - .5) * 40; g.lineTo(x, y); } g.stroke(); }
+}, [2, 2]);
+grainTex.colorSpace = THREE.SRGBColorSpace;
+const rockM = new THREE.MeshStandardMaterial({ vertexColors: true, map: grainTex, bumpMap: grainTex, bumpScale: 1.2, roughness: .88 });
+const ROCK_COLS = [['#a8a59d', '#8d897f'], ['#b4aa98', '#968a76'], ['#9ca3a6', '#7e878b'], ['#b8b2a6', '#9a9284']].map(a => a.map(c => new THREE.Color(c)));
+const _c = new THREE.Color(), wetC = new THREE.Color('#4a4f48'), mossC = new THREE.Color('#5f9440'), mossC2 = new THREE.Color('#86b84f');
+// なめらかで、上が すこし たいらな しぜんの いし
 function rockMesh(r) {
-  const geo = new THREE.DodecahedronGeometry(1, 1), p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const k = .85 + Math.random() * .3; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, Kit.pick(rockMats)); m.scale.set(r, .62, r * .9); m.position.y = TOP - .62 * .72; m.castShadow = true; m.receiveShadow = true;
+  const geo = new THREE.IcosahedronGeometry(1, 3), p = geo.attributes.position, n = p.count, col = new Float32Array(n * 3);
+  const f = [Math.random() * 6, Math.random() * 6, Math.random() * 6], pal = Kit.pick(ROCK_COLS), mossy = Math.random() < .6;
+  const noise = (x, y, z, k) => Math.sin(x * 2.1 * k + f[0]) * Math.sin(y * 1.7 * k + f[1]) * Math.sin(z * 2.3 * k + f[2]);
+  for (let i = 0; i < n; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const d = 1 + noise(x, y, z, 1) * .16 + noise(x, y, z, 2.7) * .06 + noise(z, x, y, 6) * .02;
+    x *= d; y *= d; z *= d;
+    if (y > .3) y = .3 + (y - .3) * .3;      // 上は たいら（のりやすい）
+    p.setXYZ(i, x, y, z);
+    // いろ：上は かわいて あかるい、下は ぬれて くらい、ところどころ こけ
+    const t = (y + 1) / 1.3; _c.copy(pal[1]).lerp(pal[0], Math.min(1, Math.max(0, t * 1.2)));
+    _c.multiplyScalar(.9 + noise(x, y, z, 5) * .1);
+    if (y < -.2) _c.lerp(wetC, Math.min(.7, (-.2 - y) * 1.6));
+    if (mossy && y > .05 && noise(x, z, y, 2.2) > .25) _c.lerp(noise(z, y, x, 7) > 0 ? mossC : mossC2, .75);
+    col.set([_c.r, _c.g, _c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, rockM); m.scale.set(r * 1.02, .62, r * .92); m.rotation.y = Math.random() * 6; m.position.y = TOP - .3 * .62 * 1.05; m.castShadow = true; m.receiveShadow = true;
   const g = new THREE.Group(); g.add(m);
-  if (Math.random() < .5) { const mo = new THREE.Mesh(new THREE.SphereGeometry(r * .35, 6, 4), mossM); mo.scale.y = .25; mo.position.set(r * .3, TOP - .02, r * .2); g.add(mo); }
+  // まわりの 小石
+  for (let i = 0, k = 1 + Math.floor(Math.random() * 3); i < k; i++) { const a = Math.random() * 6.28, q = new THREE.Mesh(new THREE.IcosahedronGeometry(.1 + Math.random() * .1, 1), rockM); q.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(q.geometry.attributes.position.count * 3).fill(.55), 3)); q.scale.y = .6; q.position.set(Math.cos(a) * r * 1.1, .02, Math.sin(a) * r * 1.0); q.castShadow = true; g.add(q); }
   return g;
 }
+// 水の あわの わ（いしの まわり）
+const foamTex = canvasTex(256, 256, (g, w) => {
+  const c = w / 2; g.translate(c, c);
+  for (let i = 0; i < 900; i++) { const a = Math.random() * 6.283, rr = c * (.62 + Math.pow(Math.random(), 2) * .34 * (Math.random() < .5 ? 1 : -.4)); g.fillStyle = `rgba(255,255,255,${.25 + Math.random() * .6})`; g.beginPath(); g.arc(Math.cos(a) * rr, Math.sin(a) * rr, 1 + Math.random() * 3.5, 0, 6.283); g.fill(); }
+  const rg = g.createRadialGradient(0, 0, c * .55, 0, 0, c); rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(.25, 'rgba(255,255,255,.45)'); rg.addColorStop(.5, 'rgba(255,255,255,.12)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(-c, -c, w, w);
+});
+// はすの は（すじ もよう）
+const padTex = canvasTex(256, 256, (g, w) => {
+  const c = w / 2; const rg = g.createRadialGradient(c, c, 0, c, c, c); rg.addColorStop(0, '#7ad46a'); rg.addColorStop(.7, '#45a84a'); rg.addColorStop(1, '#2f7f3a'); g.fillStyle = rg; g.fillRect(0, 0, w, w);
+  g.strokeStyle = 'rgba(210,255,170,.45)'; g.lineWidth = 2; for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; g.beginPath(); g.moveTo(c, c); g.quadraticCurveTo(c + Math.cos(a + .1) * c * .5, c + Math.sin(a + .1) * c * .5, c + Math.cos(a) * c, c + Math.sin(a) * c); g.stroke(); }
+  for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(Math.random() * w, Math.random() * w, 1 + Math.random() * 3, 0, 6.283); g.fill(); }
+});
+padTex.colorSpace = THREE.SRGBColorSpace;
+const padTopM = new THREE.MeshStandardMaterial({ map: padTex, roughness: .45, side: THREE.DoubleSide });
+// きの かわ
+const barkTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#7a5130'; g.fillRect(0, 0, w, h); for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(${Math.random() < .5 ? '40,24,12' : '160,110,70'},${.3 + Math.random() * .4})`; g.lineWidth = 1 + Math.random() * 3; g.beginPath(); const x = Math.random() * w; g.moveTo(x, 0); g.bezierCurveTo(x + 10, h * .3, x - 10, h * .7, x + (Math.random() - .5) * 20, h); g.stroke(); } }, [3, 1]);
+barkTex.colorSpace = THREE.SRGBColorSpace;
+const ringTex = canvasTex(128, 128, (g, w) => { const c = w / 2; g.fillStyle = '#e2bd86'; g.fillRect(0, 0, w, w); for (let r = 6; r < c; r += 5 + Math.random() * 4) { g.strokeStyle = `rgba(150,100,50,${.35 + Math.random() * .3})`; g.lineWidth = 1.5; g.beginPath(); g.arc(c, c, r, 0, 6.283); g.stroke(); } g.fillStyle = '#6a4424'; g.beginPath(); g.arc(c, c, c, 0, 6.283); g.arc(c, c, c - 6, 0, 6.283, true); g.fill(); });
+ringTex.colorSpace = THREE.SRGBColorSpace;
+const logBarkM = new THREE.MeshStandardMaterial({ map: barkTex, bumpMap: barkTex, bumpScale: 2, roughness: .95 }), logRingM = new THREE.MeshStandardMaterial({ map: ringTex, roughness: .9 });
 function makeStoneMesh(s) {
   let g;
   if (s.type === 'rock' || s.type === 'small') g = rockMesh(s.r);
   else if (s.type === 'pad') {
     g = new THREE.Group();
     const m = new THREE.Mesh(new THREE.CylinderGeometry(s.r, s.r, .08, 28, 1, false, .35, 5.9), padM); m.position.y = TOP - .06; m.receiveShadow = true; g.add(m);
-    const m2 = new THREE.Mesh(new THREE.CircleGeometry(s.r * .75, 24, .4, 5.8), padM2); m2.rotation.x = -Math.PI / 2; m2.position.y = TOP - .01; g.add(m2);
+    const m2 = new THREE.Mesh(new THREE.CircleGeometry(s.r * 1.0, 32, .35, 5.9), padTopM); m2.rotation.x = -Math.PI / 2; m2.position.y = TOP - .015; m2.receiveShadow = true; g.add(m2);
     if (Math.random() < .5) { const f = new THREE.Mesh(new THREE.ConeGeometry(.16, .3, 6), flowerM); f.position.set(s.r * .55, TOP + .14, -s.r * .3); g.add(f); }
   } else if (s.type === 'log') {
     g = new THREE.Group();
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, s.r * 2, 14), logM); m.rotation.z = Math.PI / 2; m.position.y = TOP - .36; m.castShadow = true; m.receiveShadow = true; g.add(m);
-    [-1, 1].forEach(k => { const e = new THREE.Mesh(new THREE.CircleGeometry(.4, 14), logEndM); e.position.set(k * (s.r + .01), TOP - .36, 0); e.rotation.y = k * Math.PI / 2; g.add(e); });
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, s.r * 2, 18), logBarkM); m.rotation.z = Math.PI / 2; m.position.y = TOP - .36; m.castShadow = true; m.receiveShadow = true; g.add(m);
+    [-1, 1].forEach(k => { const e = new THREE.Mesh(new THREE.CircleGeometry(.42, 18), logRingM); e.position.set(k * (s.r + .01), TOP - .36, 0); e.rotation.y = k * Math.PI / 2; g.add(e); });
     const br = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, .7, 6), logM); br.position.set(-s.r * .4, TOP + .1, -.2); br.rotation.z = .8; g.add(br);
   } else if (s.type === 'turtle') {
     g = new THREE.Group(); const t = new THREE.Group(); g.add(t); s.inner = t;
@@ -258,7 +304,7 @@ function makeStoneMesh(s) {
   }
   if (s.ball) { const b = new THREE.Mesh(new THREE.SphereGeometry(.28, 18, 12), ballM); b.castShadow = true; b.position.y = TOP + .5; g.add(b); s.ballMesh = b; }
   // 水めんの わ
-  const ring = new THREE.Mesh(new THREE.RingGeometry(s.r * 1.02, s.r * 1.22, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .35, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; g.add(ring); s.wring = ring;
+  const fw = s.type === 'log' ? s.r * 2.6 : s.r * 3.1, ring = new THREE.Mesh(new THREE.PlaneGeometry(fw, s.type === 'log' ? 1.9 : fw), new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: .8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.rotation.z = Math.random() * 6; ring.position.y = .03; g.add(ring); s.wring = ring;
   return g;
 }
 
@@ -298,7 +344,7 @@ const FX = makeFx(scene);
 // 3D キャラクター（よみこめたら いれかえる。からだの グループに 入れるので ちぢみ・宙がえり・ぐらぐらは そのまま）
 loadChars().then(ok => {
   if (!ok) return;
-  KIDS.forEach((k, i) => { const M = k.M = makeChar(MODEL_NAMES[i], { tint: KIDCOL[i].hoodie, height: 1.55 }); M.root.rotation.y = Math.PI; k.body.children.forEach(o => { o.visible = false; }); k.body.add(M.root); });
+  KIDS.forEach((k, i) => { const M = k.M = makeChar(MODEL_NAMES[i], { tint: KIDCOL[i].hoodie, height: 1.25 }); M.root.rotation.y = Math.PI; k.body.children.forEach(o => { o.visible = false; }); k.body.add(M.root); });
 });
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 function poseKidModel(p, k, dt, air, fallen, tt) {
@@ -643,7 +689,7 @@ function stepStones(P, dt) {
     s.mesh.position.set(s.x + wob, y, s.z);
     if (s.type === 'log') s.mesh.rotation.x = Math.sin(G.t * 1.3 + s.ph) * .05;
     if (s.ballMesh) { s.ballMesh.rotation.y += dt * 2; s.ballMesh.position.y = TOP + .5 + Math.sin(G.t * 3 + s.idx) * .08; }
-    if (s.wring) { s.wring.material.opacity = .25 + Math.sin(G.t * 2 + s.idx) * .1; s.wring.position.y = .03 - y; }
+    if (s.wring) { s.wring.material.opacity = .6 + Math.sin(G.t * 2 + s.idx) * .2; s.wring.position.y = .03 - y; if (s.type !== 'log') s.wring.rotation.z += dt * .15; }
   }
 }
 function stepPlayer(p, dt) {
@@ -828,13 +874,13 @@ const camPos = new THREE.Vector3(0, 4, 7), camLook = new THREE.Vector3();
 const camVel = new THREE.Vector3();
 function camFollow(dt) {
   const p = camTarget(), portrait = VW < VH, vs = G.vs;
-  const back = portrait ? 6.2 : 5.4, hgt = portrait ? 3.6 : 3.0;
+  const back = portrait ? 5.0 : 4.6, hgt = portrait ? 5.6 : 4.4;   // たかめから 見おろして、さきの いしが キャラに かくれないように
   const lx = vs ? p.lane.x : 0, cx = lx, rel = p.x - lx;   // じぶんの レーンの まうしろ（1人プレイと おなじ）
   const ty = Math.max(TOP, Math.min(p.y, TOP + 1.2));
   const want = new THREE.Vector3(cx + rel * .45, ty + hgt, p.z + back);
   // ばねで おいかける（うごきはじめも とまる ときも なめらかに）
   { const K = p.st === 'fall' ? 5 : 22, c = 2 * Math.sqrt(K); camVel.x += ((want.x - camPos.x) * K - camVel.x * c) * dt; camVel.y += ((want.y - camPos.y) * K - camVel.y * c) * dt; camVel.z += ((want.z - camPos.z) * K - camVel.z * c) * dt; camPos.addScaledVector(camVel, dt); }
-  const look = new THREE.Vector3(cx + rel * .6, ty + .6, p.z - (portrait ? 7 : 8));
+  const look = new THREE.Vector3(cx + rel * .6, ty, p.z - (portrait ? 8.5 : 9));
   camLook.lerp(look, Math.min(1, dt * 6));
   cam.position.copy(camPos);
   cam.lookAt(camLook);
