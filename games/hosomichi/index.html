@@ -127,6 +127,8 @@
 <script src="../../common/kit.js"></script>
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
+import { loadChars, makeChar, makeFx, makeSnd, makeShake, MODEL_NAMES, TEAM_MODELS } from '../../common/chars3d.js';
+const SN = makeSnd(), SHK = makeShake();
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv = $('cv');
 const snd = () => Kit.settings.sound;
@@ -190,7 +192,7 @@ function newGame(cfg) {
   buildCourse3D(); buildPeople();
   $('menuOv').hidden = true; $('resOv').hidden = true;
   buildSticks(); layout(); hud();
-  Kit.audio();
+  Kit.audio(); SN.amb('river'); camD = 0;
 }
 
 /* ---------- ジョイスティック ---------- */
@@ -301,7 +303,7 @@ function runnerStep(t) {
   else if (r.z <= -G.len - .6) legDone(t);
 }
 function fall(t) {
-  const r = t.r; r.st = 'fall'; r.fallT = 0; r.splashed = false; t.falls++;
+  const r = t.r; r.st = 'fall'; r.fallT = 0; r.splashed = false; t.falls++; SN.crowd('oh', hum(t) ? .7 : .35);
   if (hum(t)) { Kit.sfx('bad'); Kit.vibrate && Kit.vibrate(120); voiceEv('out'); } else if (G.teams.some(q => hum(q) && !q.done)) voiceEv('otherOut');
 }
 function legDone(t) {
@@ -310,10 +312,12 @@ function legDone(t) {
     t.done = true; t.endT = G.t;
     if (!G.winner) { G.winner = t; banner(G.teams.length > 1 ? `${t.T.icon} ゴール！` : 'ゴール！', 1300); }
     if (t.roster[G.nl - 1] === 'h') { Kit.sfx('good'); voiceEv('goal'); }
+    SN.fanfare(); SN.applause(1); SN.crowd('wa', .9); if (FX) for (let i = 0; i < 3; i++) setTimeout(() => FX.impact(t.base + (Math.random() - .5) * 3, 1.5 + Math.random(), -G.len - 1.5, t.T.c, 1.3), i * 180);
   } else {
     const r = t.r, k = t.leg * SPL; Object.assign(r, { x: cx(t, k), z: -k * SEG, vx: 0, vz: 0, st: 'baton', waitT: .5, cp: k, plan: null, face: Math.PI, kx: 0 });
     tip(`${t.T.icon} たすきを わたした！ ${t.leg + 1}ばんめは ${hum(t) ? 'プレイヤー' : 'CPU'}`, 1500); if (hum(t) || t.roster[t.leg - 1] === 'h') voiceEv('baton');
     if (snd()) Kit.sfx('select');
+    SN.applause(.45); if (FX) { FX.impact(r.x, 1, r.z, t.T.c, 1); FX.ring(r.x, 0, r.z, 1.4, t.T.c); }
   }
   hud();
 }
@@ -343,7 +347,7 @@ function fishStep() {
     f.x = -f.dir * 5.5 + f.dir * 11 * f.s; f.y = Math.sin(Math.PI * f.s) * 1.9 - .2;
     for (const t of G.teams) {
       const r = t.r; if (t.done || r.st !== 'run' || f.hit.has(t)) continue;
-      if (f.y > .2 && f.y < 1.35 && Math.hypot(r.x - f.x, r.z - f.z) < .5) { f.hit.add(t); r.kx = f.dir * 2.6; boing(); if (hum(t)) voiceEv('hit'); }
+      if (f.y > .2 && f.y < 1.35 && Math.hypot(r.x - f.x, r.z - f.z) < .5) { f.hit.add(t); r.kx = f.dir * 2.6; boing(); SN.smack(.6); FX && FX.impact(r.x, .9, r.z, '#ffe070', 1); hitAnim(t); if (hum(t)) { voiceEv('hit'); SHK.kick(.35); } }
     }
   }
   G.fish = G.fish.filter(f => f.s < 1);
@@ -571,7 +575,7 @@ function splash(x, z) {
   let k = 0;
   for (const d of drops) { if (k >= 24) break; if (d.life > 0) continue; k++; d.life = .6 + Math.random() * .5; d.m.visible = true; d.m.position.set(x + (Math.random() - .5) * .3, -.5, z + (Math.random() - .5) * .3); const a = Math.random() * TAU, r = Math.random() * 1.8; d.v.set(Math.cos(a) * r, 3 + Math.random() * 4, Math.sin(a) * r); d.m.scale.setScalar(.05 + Math.random() * .07); }
   const r = rings.find(q => q.t > 1) || rings[0]; r.t = 0; r.m.position.set(x, -.55, z); r.m.visible = true;
-  splashSound();
+  if (snd()) SN.splash(1);
 }
 function stepFx(dt) {
   for (const d of drops) { if (d.life <= 0) continue; d.life -= dt; d.v.y -= 12 * dt; d.m.position.addScaledVector(d.v, dt); if (d.life <= 0 || d.m.position.y < -.6) { d.life = 0; d.m.visible = false; } }
@@ -694,6 +698,30 @@ const COLS = [
 ];
 const PEOPLE = COLS.map(cs => cs.map(c => { const P = makePerson(c); P.body.scale.setScalar(.95); rig.add(P.root); P.root.visible = false; return P; }));
 function buildPeople() { PEOPLE.flat().forEach(P => { P.root.visible = false; }); }
+// 3D キャラクター（よみこめたら いれかえる）
+let FX = null;
+FX = makeFx(rig);
+const CHAR_READY = loadChars().then(ok => {
+  if (!ok) return;
+  PEOPLE.forEach((ps, k) => ps.forEach((P, i) => { P.M = makeChar(TEAM_MODELS[i % 4], { tint: COLS[k][i].top, height: 1.2 }); P.root.add(P.M.root); P.body.visible = false; }));
+});
+function hitAnim(t) { const P = PEOPLE[t.k][t.leg]; if (P && P.M) P.M.once('hitb', { ts: 1.3 }); }
+// ようすに あわせて うごきを えらぶ
+function poseModel(P, o, t) {
+  const M = P.M, dt = FDT;
+  if (o.swim) { M.set('jair', .25, .8); M.arms = { l: new THREE.Vector3(.8, .5, .3), r: new THREE.Vector3(-.8, .5, .3), w: .5 + Math.sin(t * 6) * .15 }; }
+  else if (o.falling) { M.set('jair', .1, 1.4); M.arms = { l: new THREE.Vector3(.6, 1, 0), r: new THREE.Vector3(-.6, 1, 0), w: .8 }; }
+  else if (o.cheer) { M.set('cheer', .25, 1 + (o.i || 0) * .07); M.arms = null; }
+  else {
+    M.loco(o.sp || 0, 1.15);
+    // ほそい はしの 上：りょううでを ひろげて バランス
+    const bw = o.balance ? .75 + Math.sin(t * 3 + (o.i || 0)) * .1 : 0, wob = Math.sin(t * 2.3) * .25;
+    if (o.balance || (M.arms && M.arms.w > .01)) { const A = M.arms && M.arms.l ? M.arms : { l: new THREE.Vector3(), r: new THREE.Vector3(), w: 0 }; A.l.set(1, -.15 + wob, .1); A.r.set(-1, -.15 - wob, .1); A.w += (bw - A.w) * Math.min(1, dt * 6); M.arms = A; }
+  }
+  M.update(dt);
+  // あしおと
+  if (!o.swim && !o.cheer && (o.sp || 0) > .1 && o.team) { const n = Math.floor((o.walk || 0) / Math.PI); if (n !== P.stepN) { P.stepN = n; if (o.loud) SN.step(o.z < BANK0 && o.z > -G.len ? 'wood' : 'grass', .7); } }
+}
 
 /* ---------- さかな・かぜ ---------- */
 const FISHM = STD('#ff9a3a', { roughness: .4 });
@@ -721,7 +749,7 @@ function windSound() {
 /* ---------- カメラ ---------- */
 const _p = new THREE.Vector3();
 const EL = 40 * D2R;
-let camZ = 1, camSpan = 6;
+let camZ = 1, camSpan = 6, camD = 0, camOff = null;
 function fitCam(w, h) {
   if (!RD) return;
   RD.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); RD.setSize(w, h, false);
@@ -741,14 +769,19 @@ function followCam(dt) {
   const regionH = Math.max(120, r.height - topPad - botPad), regN = 2 * regionH / r.height * .95;
   cam.clearViewOffset();
   let ymin = 0, ymax = 0;
-  for (let d = 5; d < 60; d += .25) {
+  const place = d => {
     cam.position.set(0, Math.sin(EL) * d, camZ + Math.cos(EL) * d); cam.lookAt(T); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
     let ok = true; ymin = 9; ymax = -9;
     for (const v of FIT) { _p.copy(v).project(cam); if (Math.abs(_p.x) > .96) ok = false; ymin = Math.min(ymin, _p.y); ymax = Math.max(ymax, _p.y); }
-    if (ok && ymax - ymin <= regN) break;
-  }
+    return ok && ymax - ymin <= regN;
+  };
+  // ぴったりの きょりを 二ぶんたんさくで さがし、なめらかに ちかづける（かくつかないように）
+  let lo = 5, hi = 60; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (place(m)) hi = m; else lo = m; }
+  camD = camD ? camD + (hi - camD) * Math.min(1, dt * 2.5) : hi; place(camD);
   const py = (1 - (ymin + ymax) / 2) / 2 * r.height, want = topPad + regionH / 2;
-  cam.setViewOffset(r.width, r.height, 0, py - want, r.width, r.height); cam.updateProjectionMatrix();
+  camOff = camOff === null ? py - want : camOff + (py - want - camOff) * Math.min(1, dt * 4);
+  const zm = SHK.apply(cam, dt);
+  cam.setViewOffset(r.width, r.height, 0, camOff, r.width, r.height); cam.zoom = 1 + zm; cam.updateProjectionMatrix();
   sun.target.position.set(0, 0, camZ); sun.position.set(-5, 10, camZ + 4);
 }
 
@@ -756,14 +789,16 @@ function followCam(dt) {
 function posePerson(P, o, t) {
   P.root.visible = true;
   P.root.position.set(o.x, o.y || 0, o.z); P.root.rotation.set(o.rx || 0, o.face, o.rz || 0);
+  if (P.M) return poseModel(P, o, t);
   const ph = o.walk || 0, sw = Math.sin(ph) * Math.min(1, o.sp || 0) * .8;
   P.legs.forEach((l, s) => { l.rotation.x = o.swim ? Math.sin(t * 7 + s * 3) * .5 : (s ? sw : -sw); });
   P.arms.forEach((a, s) => { const sg = s ? 1 : -1; a.rotation.set(o.cheer || o.swim ? 0 : (s ? -sw : sw) * .8, 0, o.swim ? sg * (2.4 + Math.sin(t * 8 + s * 3) * .4) : o.cheer ? sg * (2.6 + Math.sin(t * 9 + s * 2) * .35) : o.balance ? sg * 1.25 : sg * .3); });
   P.body.position.y = o.cheer ? Math.abs(Math.sin(t * 6 + (o.i || 0))) * .2 : 0;
   P.mouth.rotation.z = o.sad ? 0 : Math.PI;
 }
+let FDT = 1 / 60;
 function render3D(t, dt) {
-  if (!RD) return;
+  if (!RD) return; FDT = dt;
   clouds.forEach((c, i) => { c.position.x += dt * (.4 + i * .05); if (c.position.x > 70) c.position.x = -70; });
   PEOPLE.flat().forEach(P => { P.root.visible = false; });
   if (G) {
@@ -779,11 +814,11 @@ function render3D(t, dt) {
         if (i > T.leg) { const k = i * SPL; posePerson(P, { x: cx(T, k) + (i === T.leg + 1 ? 0 : .3), z: -k * SEG, face: 0, cheer: i === T.leg + 1 ? 1 : 0, i }, t); continue; }   // じぶんの 小島で まっている
         // はしっている 人
         const sp = Math.hypot(r.vx, r.vz) / VMAX; r.walk = (r.walk || 0) + dt * sp * 11;
-        const o = { x: r.x, z: r.z, face: r.face, walk: r.walk, sp, balance: r.z < BANK0 && r.z > -G.len, i };
+        const o = { x: r.x, z: r.z, face: r.face, walk: r.walk, sp, balance: r.z < BANK0 && r.z > -G.len, i, team: T, loud: hum(T) };
         if (r.st === 'fall') {
           const ft = r.fallT, side = Math.sign(r.x - pathX(T, r.z)) || 1;
-          if (ft < .45) { o.y = -ft * ft * 6; o.rz = -side * ft * 3; o.x += side * ft * .8; o.sad = 1; }
-          else { if (!r.splashed) { r.splashed = true; splash(r.x + side * .36, r.z); } o.x += side * .36; o.y = -1.25 + Math.sin(t * 3) * .04; o.swim = 1; o.face = 0; o.sad = 1; }
+          if (ft < .45) { o.y = -ft * ft * 6; o.rz = -side * ft * 3; o.x += side * ft * .8; o.sad = 1; o.falling = 1; }
+          else { if (!r.splashed) { r.splashed = true; splash(r.x + side * .36, r.z); if (hum(T)) SHK.kick(.5); } o.x += side * .36; o.y = -1.25 + Math.sin(t * 3) * .04; o.swim = 1; o.face = 0; o.sad = 1; }
         }
         if (r.st === 'baton') o.cheer = 1;
         posePerson(P, o, t);
@@ -806,14 +841,14 @@ function render3D(t, dt) {
       s.m.position.set(s.x, s.y, s.z); s.m.lookAt(cam.position.x, s.y, cam.position.z); s.m.rotation.z = 0;
     });
   }
-  stepFx(dt); riverTex.offset.x += dt * .05;
+  stepFx(dt); FX.update(dt); riverTex.offset.x += dt * .05;
   followCam(dt);
   RD.render(scene, cam);
 }
 
 /* ---------- メニュー ---------- */
 function showMenu() {
-  G = null; $('btns').innerHTML = ''; STK.length = 0; $('cnt').hidden = true; $('resOv').hidden = true; tip(''); showWind(false);
+  G = null; SN.amb(null); $('btns').innerHTML = ''; STK.length = 0; $('cnt').hidden = true; $('resOv').hidden = true; tip(''); showWind(false);
   renderMenu(); $('menuOv').hidden = false; layout();
 }
 function renderMenu() {
