@@ -111,6 +111,9 @@
 <script src="../../common/net.js"></script>
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
+import { loadChars, makeChar, makeFx, makeSnd, makeShake, MODEL_NAMES } from '../../common/chars3d.js';
+const SN = makeSnd(), SHK = makeShake();
+let FX = null;
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv = $('cv');
 const snd = () => Kit.settings.sound;
@@ -185,7 +188,7 @@ function newGame(cfg) {
   buildCourse3D(G.C, ps.length);
   $('menuOv').hidden = true; $('resOv').hidden = true;
   buildButtons(); layout(); hud();
-  Kit.audio();
+  Kit.audio(); SN.amb('jungle');
 }
 function mkP(i, kind, name, btn, lv) {
   return { i, kind, name, kid: KIDS[i], btn, lv: lv ? CPU_LV[lv] : null, st: 'swing', v: 0, th: -.9, w: 0, Ls: 3.4, x: 0, y: 0, vx: 0, vy: 0, fallT: 0, goalT: Infinity, falls: 0, plan: null, best: 0, splashed: false, pose: 0 };
@@ -247,7 +250,7 @@ function release(p) {
   handPos(p);
   p.st = 'fly'; p.vx = p.w * p.Ls * Math.cos(p.th); p.vy = p.w * p.Ls * Math.sin(p.th); p.plan = null; p.grabT = 0; p.grabCd = .12; p.gplan = null;
   if (p.kind === 'human' && (p.hints = (p.hints || 0) + 1) <= 2) tip('つるの ちかくで もう一回 おすと つかむ！', 1600);
-  if (snd() && p.kind !== 'net' && G.ff === 1) { Kit.noise(.18, { vol: .07, freq: 900, filter: 'bandpass' }); Kit.tone(520, .08, { type: 'triangle', vol: .06, slide: 300 }); }
+  if (snd() && p.kind !== 'net' && G.ff === 1) { SN.whoosh(p.kind === 'human' ? .9 : .4, 0, .35); Kit.tone(520, .08, { type: 'triangle', vol: .05, slide: 300 }); }
   sendState(p, true);
 }
 
@@ -311,7 +314,8 @@ function grab(p, r) {
   p.w = (p.vx * Math.cos(p.th) + p.vy * Math.sin(p.th)) / p.Ls; p.pose = 1;
   handPos(p);
   if (p.kind !== 'net') {
-    if (snd() && G.ff === 1) { Kit.tone(330, .07, { type: 'triangle', vol: .1 }); Kit.noise(.05, { vol: .08, freq: 1800, filter: 'highpass' }); }
+    if (snd() && G.ff === 1) { SN.catchSnd(p.kind === 'human' ? 1 : .5); Kit.noise(.08, { vol: .06, freq: 2600, filter: 'highpass' }); }
+    if (FX && G.ff === 1) FX.sparks(p.x, p.y, -p.lane * LANE, '#c8f080', 6, .6, 4);
     if (p.kind === 'human') { if (r.d > .3 || r.s > V.L - .05) voiceEv('close'); else if (r.j % 3 === 0) voiceEv('good'); }
     sendState(p, true);
   }
@@ -319,6 +323,7 @@ function grab(p, r) {
 }
 function fall(p) {
   p.st = 'fall'; p.fallT = 0; p.falls++; p.splashed = false; p.vy = Math.min(p.vy, 0);
+  SN.crowd('oh', p.kind === 'human' ? .6 : .3);
   if (p.kind === 'human') { Kit.sfx('bad'); Kit.vibrate && Kit.vibrate(120); voiceEv('out'); }
   else if (p.kind === 'cpu' && G.ps.some(q => q.kind === 'human' && q.st !== 'goal')) voiceEv('otherOut');
   if (p.kind !== 'net') sendState(p, true);
@@ -328,7 +333,9 @@ function goal(p, t) {
   p.st = 'goal'; p.goalT = t != null ? t : G.t; p.x = Math.max(p.x, G.C.goal + .4); p.y = DECK + HANG + .1; p.vx = p.vy = 0; p.fallT = 0;
   G.goals++; if (G.firstGoal < 0) G.firstGoal = G.t;
   p.rank = G.goals;
-  if (p.kind === 'human') { Kit.sfx('good'); voiceEv('goal'); }
+  if (p.kind === 'human') { Kit.sfx('good'); voiceEv('goal'); SHK.kick(.3); }
+  SN.land(1, 'wood'); SN.applause(p.rank === 1 ? 1 : .6); if (p.rank === 1) { SN.fanfare(); SN.crowd('wa', .9); }
+  if (FX) { const z = -p.lane * LANE; FX.puff(p.x, DECK, z, 1.4, '#e8dcc0'); FX.impact(p.x, DECK + 1.2, z, p.kid.c, 1.3); }
   if (p.kind === 'human' && G.mode === 'net') nsend({ k: 'g', t: p.goalT });
   if (G.goals === 1) banner(`${G.solo ? 'ゴール！' : p.kid.icon + ' 1ばん！'}`, 1200);
   hud();
@@ -609,7 +616,7 @@ function splash(x, z) {
   let k = 0;
   for (const d of drops) { if (k >= 24) break; if (d.life > 0) continue; k++; d.life = .6 + Math.random() * .5; d.m.visible = true; d.m.position.set(x + (Math.random() - .5) * .3, .1, z + (Math.random() - .5) * .3); const a = Math.random() * TAU, r = Math.random() * 1.8; d.v.set(Math.cos(a) * r, 3 + Math.random() * 4, Math.sin(a) * r); d.m.scale.setScalar(.05 + Math.random() * .07); }
   const r = rings.find(q => q.t > 1) || rings[0]; r.t = 0; r.m.position.set(x, .05, z); r.m.visible = true;
-  splashSound();
+  if (snd()) SN.splash(1);
 }
 function stepFx(dt) {
   for (const d of drops) { if (d.life <= 0) continue; d.life -= dt; d.v.y -= 12 * dt; d.m.position.addScaledVector(d.v, dt); if (d.life <= 0 || d.m.position.y < 0) { d.life = 0; d.m.visible = false; } }
@@ -762,6 +769,26 @@ function buildCourse3D(C, n) {
 
 /* ---------- キャラクター ---------- */
 const HOLD = ANIMALS.map(A => { const h = new THREE.Group(); rig.remove(A.root); h.add(A.root); A.root.position.y = -HANG; rig.add(h); A.ring.visible = false; A.root.visible = true; return h; });
+FX = makeFx(rig);
+loadChars().then(ok => { if (!ok) return; ANIMALS.forEach((A, i) => { A.M = makeChar(MODEL_NAMES[i], { tint: KIDS[i].c, height: 1.35 }); A.root.add(A.M.root); A.body.visible = false; }); });
+const _hl = new THREE.Vector3(), _hr = new THREE.Vector3(), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// 3D キャラの うごき（mode：hang つるに ぶらさがる・fly とぶ・grab つかもうと する・fall おちる・swim およぐ・cheer よろこぶ）
+function poseModel(A, mode, t, dt, i, p) {
+  const M = A.M;
+  if (mode === 'cheer') { M.set('cheer', .25, 1 + i * .06); M.arms = null; }
+  else if (mode === 'swim') { M.set('jair', .3, .8); M.arms = { l: V3(.9, .4, .3), r: V3(-.9, .4, .3), w: .55 + Math.sin(t * 7 + i) * .2 }; }
+  else if (mode === 'fall') { M.set('jair', .1, 1.5); M.arms = { l: V3(.7, 1, -.2), r: V3(-.7, 1, -.2), w: .9 }; }
+  else if (mode === 'fly') { M.set('jair', .12, 1.2); M.arms = M.flyA || (M.flyA = { l: V3(.8, .55, .25), r: V3(-.8, .55, .25), w: .9 }); }
+  else { M.set('jair', .15, .7); M.arms = M.up || (M.up = { l: V3(.12, 1, .05), r: V3(-.12, 1, .05), w: 1 }); M.up.l.z = M.up.r.z = mode === 'grab' ? .5 : .05; }
+  M.update(dt);
+  // ぶらさがる ときは 手を つるの ところに あわせる
+  const hang = mode === 'hang' || mode === 'grab' || mode === 'fly';
+  M.hk = (M.hk || 0) + ((hang ? 1 : 0) - (M.hk || 0)) * Math.min(1, dt * 10);
+  if (M.hk > .01) {
+    A.root.updateMatrixWorld(true); M.bones['hand.l'].getWorldPosition(_hl); M.bones['hand.r'].getWorldPosition(_hr); _hl.add(_hr).multiplyScalar(.5); A.root.worldToLocal(_hl);
+    M.root.position.x += (0 - _hl.x) * M.hk; M.root.position.y += (HANG + .08 - _hl.y) * M.hk; M.root.position.z += (0 - _hl.z) * M.hk;
+  } else M.root.position.multiplyScalar(1 - Math.min(1, dt * 8));
+}
 
 /* ---------- カメラ ---------- */
 const CAMOFF = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Vector3();
@@ -790,7 +817,7 @@ function fitCam(w, h) {
   CAM0.copy(cam.position);
 }
 const CAM0 = new THREE.Vector3();
-let camX = 0;
+let camX = 0, camV = 0;
 function followCam(dt) {
   let tx = 0;
   if (G) {
@@ -800,10 +827,12 @@ function followCam(dt) {
     const xs = fs.map(p => { const V = G.C.V, a = V[p.v].x, b = p.v + 1 < V.length ? V[p.v + 1].x : G.C.goal + 1; return p.st === 'goal' ? G.C.goal + 1 : p.v === 0 && G.t < .6 ? -1 : (a + b) / 2 - 1.5; }); tx = (Math.min(...xs) + Math.max(...xs)) / 2;   // スタートは いわの 上が 見えるように
     tx = Math.max(-1.5, Math.min(G.C.goal - 1, tx));
   }
-  camX += (tx - camX) * Math.min(1, dt * 3);
+  // ばねで なめらかに おいかける（きゅうに うごきださない）
+  const K = 7; camV += ((tx - camX) * K - camV * 2 * Math.sqrt(K)) * dt; camX += camV * dt;
   // rig の なかで x に うごかす ＝ カメラも おなじだけ うごかす
   _q.set(camX, 0, 0).applyAxisAngle(_up, RIG);
   cam.position.copy(CAM0).add(_q);
+  { const zm = SHK.apply(cam, dt); if (Math.abs(cam.zoom - 1 - zm) > 1e-4) { cam.zoom = 1 + zm; cam.updateProjectionMatrix(); } }
   sun.target.position.set(_q.x, 0, _q.z); sun.position.set(_q.x - 6, 10, _q.z + 5);
 }
 const _up = new THREE.Vector3(0, 1, 0);
@@ -844,6 +873,7 @@ function render3D(t, dt) {
     });
     A.body.position.y = cheer ? Math.abs(Math.sin(t * 6 + i)) * .25 : 0;
     A.mouth.rotation.z = p.st === 'fall' ? 0 : Math.PI;
+    if (A.M) poseModel(A, cheer ? 'cheer' : swim ? 'swim' : p.st === 'fall' ? 'fall' : p.st === 'fly' ? (p.grabT > 0 ? 'grab' : 'fly') : 'hang', t, dt, i, p);
     if (A.label.visible) {
       const humans = G.ps.filter(q => q.kind === 'human').length;
       const txt = p.st === 'fall' ? 'ドボン' : p.st === 'goal' ? ['', '1ばん', '2ばん', '3ばん', '4ばん'][p.rank] : p.kind === 'cpu' ? 'CPU' : p.kind === 'net' ? (p.name || 'あいて').slice(0, 6) : humans > 1 ? `${p.kid.icon}` : 'じぶん';
@@ -852,14 +882,14 @@ function render3D(t, dt) {
       A.label.position.set(hx, hy + top, z);
     }
   });
-  stepFx(dt); riverTex.offset.x += dt * .04;
+  stepFx(dt); FX.update(dt); riverTex.offset.x += dt * .04;
   followCam(dt);
   RD.render(scene, cam);
 }
 
 /* ---------- メニュー ---------- */
 function showMenu() {
-  leaveNet(); G = null; $('btns').innerHTML = ''; $('cnt').hidden = true; $('resOv').hidden = true; tip('');
+  leaveNet(); G = null; SN.amb(null); $('btns').innerHTML = ''; $('cnt').hidden = true; $('resOv').hidden = true; tip('');
   const b = Kit.store.get('tarzan:best', 0); $('mBest').textContent = b ? `ベスト：${fmt(b)} びょう` : '';
   renderMenu(); $('menuOv').hidden = false; layout();
 }

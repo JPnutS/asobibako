@@ -127,6 +127,10 @@
 <script src="../../common/kit.js"></script>
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
+import { loadChars, makeChar, makeFx, makeSnd, makeShake, TEAM_MODELS, CH } from '../../common/chars3d.js';
+const SN = makeSnd(), SHK = makeShake();
+let FX3 = null;
+loadChars();
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv = $('cv');
 const snd = () => Kit.settings.sound;
@@ -182,7 +186,7 @@ function newGame(cfg) {
   first.holdT = -2.6;
   build3D(); buildPad();
   $('menuOv').hidden = true; $('resOv').hidden = true;
-  layout(); hud(); Kit.audio();
+  layout(); hud(); Kit.audio(); SN.amb('crowd');
 }
 const faceTo = (p, x, z) => Math.atan2(x - p.x, z - p.z);
 const alive = tm => G.ps.filter(p => p.tm === tm && p.inf && p.st !== 'hit');
@@ -444,7 +448,8 @@ function releaseThrow(p, special, tg) {
   b.vx = (to.x - from.x) / b.dur; b.vz = (to.z - from.z) / b.dur; b.vy = (to.y - from.y) / b.dur;
   p.throwT = .28; p.holdT = 0; p.plan = null; p.dashing = false; p.dashT = 0; p.face = fwd;
   for (const q of G.ps) q.def = null;
-  if (sp) { banner(`${p.name}の\n${SP[sp].n}！`, 1100); if (snd()) { Kit.tone(180, .45, { type: 'sawtooth', vol: .08, slide: 1000 }); Kit.noise(.4, { vol: .08, freq: 900, filter: 'bandpass' }); } }
+  SN.whoosh(sp ? .9 : .6, 0, sp ? .35 : .2); SN.thump(.6);
+  if (sp) { SHK.kick(.15, .05); banner(`${p.name}の\n${SP[sp].n}！`, 1100); if (snd()) { Kit.tone(180, .45, { type: 'sawtooth', vol: .08, slide: 1000 }); Kit.noise(.4, { vol: .08, freq: 900, filter: 'bandpass' }); } }
   else if (snd()) Kit.noise(.16, { vol: .09, freq: 1300, filter: 'bandpass' });
 }
 function releasePass(p, r) {
@@ -531,6 +536,7 @@ function caught(q, b) {
   if (q.tm.human) Kit.vibrate([15, 25, 30]);
   q.catchAge = 9; banner('キャッチ！', 700); fx('catch', q.x, 1.2, q.z);
   if (snd()) { Kit.tone(660, .07, { type: 'square', vol: .1 }); Kit.tone(990, .1, { type: 'square', vol: .1, delay: .06 }); }
+  SN.catchSnd(1); SN.crowd('wa', .45); if (FX3) FX3.sparks(q.x, 1.3, q.z, '#ffffff', 8, .8);
 }
 function hitPlayer(q, b) {
   const th = b.thrower, k = b.t / b.dur <= 1 ? 1 : 1, dx = b.to.x - b.from.x, dz = b.to.z - b.from.z, L = Math.hypot(dx, dz) || 1;
@@ -539,6 +545,7 @@ function hitPlayer(q, b) {
   q.holdT = 0; q.def = null; G.stats[b.team].out++;
   b.st = 'loose'; b.live = false; b.vx = -dx / L * 2.5 + rnd(-1, 1); b.vz = -dz / L * 2.5 + rnd(-1, 1); b.vy = 5; b.noPick = .3;
   fx('hit', q.x, 1, q.z); boing(); Kit.vibrate && Kit.vibrate(80);
+  SN.smack(b.sp ? 1.2 : .9); SN.crowd(q.tm.human ? 'oh' : 'wa', .6); if (FX3) { FX3.impact(q.x, 1.2, q.z, b.sp ? SP[b.sp].col : '#ffffff', b.sp ? 1.6 : 1.1); FX3.puff(q.x, 0, q.z, 1.3); } SHK.kick(b.sp ? .6 : .3, b.sp ? .06 : 0);
   if (snd()) Kit.noise(.15, { vol: .14, freq: 400 });
   let msg = `${q.name} アウト！`;
   // 外野から あてたら 内野に もどれる（外野が もう ひとり いる とき）
@@ -549,7 +556,7 @@ function hitPlayer(q, b) {
 }
 function checkEnd() {
   if (G.over) return;
-  for (const tm of G.teams) if (!alive(tm).length) { G.over = true; G.win = opp(tm).k; const g = G; setTimeout(() => { if (G === g) showResult(); }, 1800); banner(`${opp(tm).T.icon} ${opp(tm).T.n}の かち！`, 1600); if (snd()) Kit.sfx('good'); return; }
+  for (const tm of G.teams) if (!alive(tm).length) { G.over = true; G.win = opp(tm).k; const g = G; setTimeout(() => { if (G === g) showResult(); }, 1800); banner(`${opp(tm).T.icon} ${opp(tm).T.n}の かち！`, 1600); if (snd()) Kit.sfx('good'); SN.applause(1.2); SN.crowd('wa', 1); return; }
 }
 
 /* ---------- おわり ---------- */
@@ -763,6 +770,7 @@ function build3D() {
   for (const p of G.ps) {
     const P = makePerson(teamLook(p.k, p.look, p.i % 4));
     P.root.scale.setScalar(1.55); scene.add(P.root); PEOPLE.push(P);
+    if (CH.ok) { P.M = makeChar(TEAM_MODELS[p.i % 4], { tint: TEAMS[p.k].c, height: 1.15 }); P.root.add(P.M.root); P.body.visible = false; P.lx = p.x; P.lz = p.z; }
   }
 }
 /* ---------- ボール ---------- */
@@ -809,12 +817,41 @@ function fitCam(w, h) {
     cam.position.set(camT.x - Math.cos(EL) * d, camT.y + Math.sin(EL) * d, camT.z); cam.lookAt(camT); cam.updateMatrixWorld();
     if (pts.every(p => { _v.copy(p).project(cam); return Math.abs(_v.x) < .99 && _v.y < top && _v.y > bot; })) break;
   }
+  CAMB.copy(cam.position);
 }
 
 /* ---------- まいフレーム えがく ---------- */
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// 3D キャラの うごき
+function poseModel(P, p, t, dt) {
+  const M = P.M, b = G.ball, hold = b.st === 'held' && b.owner === p;
+  // じっさいの うごきから はやさを だす
+  const ivx = dt > 0 ? (p.x - P.lx) / dt : 0, ivz = dt > 0 ? (p.z - P.lz) / dt : 0; P.lx = p.x; P.lz = p.z;
+  P.vx = (P.vx || 0) + (ivx - (P.vx || 0)) * Math.min(1, dt * 12); P.vz = (P.vz || 0) + (ivz - (P.vz || 0)) * Math.min(1, dt * 12);
+  // できごと → 1かいだけの うごき
+  if (p.st === 'hit' && P.st !== 'hit') M.once('down', { ts: 1.5, hold: true, fadeIn: .06 });
+  if (p.st !== 'hit' && P.st === 'hit') M.stopOnce();
+  P.st = p.st;
+  if (p.windup && !P.wu) M.once('throw', { ts: p.windup.kind === 'pass' ? 2.4 : 1.9, t0: p.windup.kind === 'pass' ? .4 : .3, fadeOut: .2 });
+  P.wu = !!p.windup;
+  if (p.catchAge < .05 && P.ca >= .05) M.once('block', { ts: 2, fadeOut: .15 });
+  P.ca = p.catchAge;
+  if (p.y > .05 && !P.air && p.st !== 'hit') M.once('jstart', { ts: 2.4, t0: .2, fadeOut: .1 });
+  if (p.y <= .05 && P.air && p.st !== 'hit') M.once('jland', { ts: 2, t0: .1 });
+  P.air = p.y > .05;
+  if (P.air && p.st !== 'hit') M.set('jair', .1, 1.2);
+  else M.loco8(P.vx, P.vz, p.face, p.dashing ? DASH : RUN);
+  M.arms = hold && !p.windup ? (M.hA || (M.hA = { l: V3(.35, .2, 1), r: V3(-.35, .2, 1), w: .85 })) : null;
+  M.update(dt);
+  // おくの 人は 大きめ・てまえの 人は 小さめ（てまえの 人で かくれないように）
+  M.root.scale.setScalar(clamp(1 + p.x / 11 * .3, .72, 1.3));
+  // ダッシュの まえかがみ
+  M.root.rotation.x += ((p.dashing ? .25 : 0) - M.root.rotation.x) * Math.min(1, dt * 8);
+}
 function posePerson(P, p, t) {
   P.root.visible = true;
   P.root.position.set(p.x, p.y, p.z); P.root.rotation.set(0, p.face, 0);
+  if (P.M) return poseModel(P, p, t, FDT);
   const b = G.ball, hold = b.st === 'held' && b.owner === p;
   const sw = Math.sin(p.walkPh) * Math.min(1, p.mv / RUN) * .9;
   P.legs.forEach((l, s) => { l.rotation.x = p.y > .05 ? (s ? .7 : -.5) : (s ? sw : -sw); });
@@ -832,13 +869,16 @@ function posePerson(P, p, t) {
   P.mouth.rotation.z = p.st === 'hit' ? 0 : Math.PI;
   if (p.st === 'hit') { const k = Math.min(1, (1.3 - p.stT) * 3); P.root.rotation.x = -1.4 * k; P.root.position.y = Math.max(p.y, .25 * k); }
 }
+let FDT = 1 / 60;
+const CAMB = new THREE.Vector3(), camO = new THREE.Vector3(), camOV = new THREE.Vector3();
 function render3D(t, dt) {
   if (!RD) return;
+  if (!FX3) FX3 = makeFx(scene);
   PEOPLE.forEach(P => P.root.visible = false);
   marks.forEach(m => { m.ring.visible = m.cone.visible = false; });
   BALL.visible = BSH.visible = !!G;
   if (G) {
-    G.ps.forEach((p, i) => posePerson(PEOPLE[i], p, t));
+    FDT = dt; G.ps.forEach((p, i) => posePerson(PEOPLE[i], p, t));
     for (const tm of G.teams) {
       const c = tm.human && tm.ctl; if (!c) continue;
       const m = marks[tm.k]; m.ring.visible = m.cone.visible = true;
@@ -860,12 +900,17 @@ function render3D(t, dt) {
   for (const d of dust) { if (d.life <= 0) continue; d.life -= dt; d.m.position.x += d.vx * dt; d.m.position.z += d.vz * dt; d.m.position.y += dt * .8; d.m.scale.setScalar(.12 + (.4 - d.life) * .5); if (d.life <= 0) d.m.visible = false; }
   for (const f of FX) { if (f.t > .5) continue; f.t += dt; const k = f.t / .5; f.s.scale.setScalar(1 + k * 1.5); f.s.material.opacity = 1 - k; f.s.material.rotation = k * 2; if (f.t > .5) f.s.visible = false; }
   for (const r of CRING) { if (r.t > .5) continue; r.t += dt; const k = r.t / .5; r.m.scale.setScalar(.6 + k * 1.8); r.m.material.opacity = .9 * (1 - k); r.m.lookAt(cam.position); if (r.t > .5) r.m.visible = false; }
+  FX3.update(dt);
+  // カメラ：ボールの ほうへ すこしだけ ばねで よる＋だいじな ときの ゆれ
+  { const b = G && G.ball, tx = b ? clamp(b.x, -9, 9) * .12 : 0, tz = b ? clamp(b.z, -5, 5) * .22 : 0, K = 6, c = 2 * Math.sqrt(K);
+    camOV.x += ((tx - camO.x) * K - camOV.x * c) * dt; camOV.z += ((tz - camO.z) * K - camOV.z * c) * dt; camO.addScaledVector(camOV, dt);
+    cam.position.copy(CAMB).add(camO); const zm = SHK.apply(cam, dt); if (Math.abs(cam.zoom - 1 - zm) > 1e-4) { cam.zoom = 1 + zm; cam.updateProjectionMatrix(); } }
   RD.render(scene, cam);
 }
 
 /* ---------- メニュー ---------- */
 function showMenu() {
-  G = null; $('btns').innerHTML = ''; PAD.length = 0; $('cnt').hidden = true; $('resOv').hidden = true; $('rot').hidden = true; tip('');
+  G = null; SN.amb(null); $('btns').innerHTML = ''; PAD.length = 0; $('cnt').hidden = true; $('resOv').hidden = true; $('rot').hidden = true; tip('');
   renderMenu(); $('menuOv').hidden = false; layout();
 }
 function renderMenu() {
@@ -876,7 +921,7 @@ function renderMenu() {
   $('cChips').querySelectorAll('button').forEach(b => b.onclick = () => { CPU = +b.dataset.l; Kit.store.set('dodge:cpu', CPU); Kit.sfx('tap'); renderMenu(); });
 }
 function startLocal() { newGame({ mode: MODE, cpu: CPU }); }
-$('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); startLocal(); };
+$('mStart').onclick = async () => { Kit.sfx('tap'); Kit.audio(); if (!CH.ok) { const e = $('mStart'), t0 = e.textContent; e.textContent = 'よみこみ中…'; e.disabled = true; await loadChars(); e.textContent = t0; e.disabled = false; } startLocal(); };
 
 Kit.bar({ id: 'dodge', title: '🏐 ドッジボール たいけつ', help: `
   <p>あかチームと あおチームの ドッジボール！ 1チーム 4人（内野 3人・外野 1人）。あいての 内野を ぜんいん 外野に したら かち。</p>

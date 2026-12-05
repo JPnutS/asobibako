@@ -124,6 +124,8 @@
 <script src="../../common/net.js"></script>
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
+import { loadChars, makeChar, makeFx, makeSnd, makeShake, MODEL_NAMES } from '../../common/chars3d.js';
+const SN = makeSnd(), SHK = makeShake();
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv = $('cv');
 
@@ -292,6 +294,25 @@ function makeKid(c) {
   return { root, body, legs, arms, head, blob };
 }
 const KIDS = KIDCOL.map(makeKid);
+const FX = makeFx(scene);
+// 3D キャラクター（よみこめたら いれかえる。からだの グループに 入れるので ちぢみ・宙がえり・ぐらぐらは そのまま）
+loadChars().then(ok => {
+  if (!ok) return;
+  KIDS.forEach((k, i) => { const M = k.M = makeChar(MODEL_NAMES[i], { tint: KIDCOL[i].hoodie, height: 1.55 }); M.root.rotation.y = Math.PI; k.body.children.forEach(o => { o.visible = false; }); k.body.add(M.root); });
+});
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function poseKidModel(p, k, dt, air, fallen, tt) {
+  const M = k.M;
+  if (air) { if (k.was !== 'air') M.once('jstart', { ts: 2.4, t0: .2, fadeOut: .12 }); M.set('jair', .1, 1.2); M.arms = null; }
+  else if (fallen) { M.set('jair', .1, 1.6); M.arms = M.flA || (M.flA = { l: V3(.6, 1, .2), r: V3(-.6, 1, .2), w: .9 }); const w = Math.sin(tt * 16) * .5; M.flA.l.set(.6 + w, 1, .2); M.flA.r.set(-.6 + w, 1, .2); }
+  else {
+    if (k.was === 'air') M.once('jland', { ts: 1.6, t0: .05 });
+    if (Math.abs(p.bal) > .04) { const w = Math.sin(tt * 16); M.set('idle', .1); M.arms = M.bA || (M.bA = { l: V3(), r: V3(), w: 1 }); M.bA.l.set(1, .3 + w * .9, .2); M.bA.r.set(-1, .3 - w * .9, .2); }
+    else { M.set('idle', .2); if (M.arms && M.arms.w > .02) M.arms.w *= Math.max(0, 1 - dt * 8); else M.arms = null; }
+  }
+  k.was = air ? 'air' : fallen ? 'fall' : 'stand';
+  M.update(dt);
+}
 // あいての なまえふだ
 function makeLabel() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -401,6 +422,7 @@ function clearGame() { if (G) for (const P of G.ps) P.lane.stones.forEach(s => s
 function newGame(cfg = {}) {
   clearGame(); lastCfg = cfg;
   const mode = cfg.mode || 'solo', vs = mode !== 'solo', seed = cfg.seed != null ? cfg.seed : (Math.random() * 2 ** 31) | 0;
+  SN.amb('river');
   G = { t: 0, mode, vs, ps: [], area: 0, shake: 0, cd: vs ? 3.4 : 0, ended: false, sendT: 0, lead: 0 };
   // たいせん：人数ぶん レーンを ならべる（2人なら ±1.5、4人なら -4.5〜4.5）
   const names = vs ? (cfg.players || ['じぶん', cfg.opName || 'CPU']) : ['じぶん'], n = names.length, my = cfg.myIdx || 0;
@@ -519,6 +541,7 @@ function jump(p) {
   const f = 1 - Math.min(1, Math.abs(p.bal)) * .62;
   p.vy = VY * (.72 + .28 * f); p.vz = D * f / (2 * p.vy / GR);
   p.on = null; p.dj = false; p.flip = 0; p.squash = -.25; p.st = 'air'; p.bal = 0;
+  if (p.me) { SN.hop(); SN.whoosh(.35, 0, .25); }
   if (p.ai) p.ai.airT = 0;
   if (!p.me) return;
   if (f < .9) { pop('よろっ…'); Kit.tone(220, .12, { type: 'triangle', vol: .12, slide: -60 }); }
@@ -579,7 +602,7 @@ function frame(now) {
   if (!R) return;
   resize();
   if (G) step(dt); else idle(dt);
-  envUpdate(dt);
+  envUpdate(dt); FX.update(dt);
   R.render(scene, cam);
 }
 let VW = 0, VH = 0;
@@ -696,7 +719,7 @@ function land(p, s) {
   } else p.bal = 0;
   if (p.me) balUI();
   p.z = s.z; ring(p.x, s.z, .7); splash(p.x, s.z, 6, .35);
-  if (p.me) Kit.sfx('tap');
+  if (p.me) { Kit.sfx('tap'); SN.land(.8, s.type === 'log' || s.type === 'pad' ? 'wood' : 'stone'); }
   if (p.ai) { p.ai.wait = Kit.rand(p.ai.lv.react[0], p.ai.lv.react[1]); p.ai.djAt = null; }
   let gotBall = false;
   if (s.idx > p.maxIdx) {
@@ -705,7 +728,7 @@ function land(p, s) {
     p.combo++; p.maxCombo = Math.max(p.maxCombo, p.combo);
     if (perfect) { p.perf++; pts += 2; }
     if (p.me) {
-      if (perfect) { pop('ピタッ！ +2', true); talk(Kit.pick(['いいじゃん！', 'よしっ'])); Kit.sfx('good'); if (Math.random() < .35) cmt('perf'); splash(p.x, s.z, 12, .5, true); }
+      if (perfect) { pop('ピタッ！ +2', true); talk(Kit.pick(['いいじゃん！', 'よしっ'])); Kit.sfx('good'); if (Math.random() < .35) cmt('perf'); splash(p.x, s.z, 12, .5, true); FX.impact(p.x, p.y + .3, s.z, '#ffe066', 1.2); FX.ring(p.x, p.y, s.z, 1.2, '#ffe066'); SHK.kick(0, .05); }
       else { Kit.tone(523 + Math.min(12, p.combo) * 30, .07, { type: 'triangle', vol: .14 }); if (p.combo % 10 === 0) { cmt('good'); talk('いいじゃん！'); } }
       if (gained >= 2 || (p.dj && Math.random() < .35)) cmt('big');
     }
@@ -732,10 +755,10 @@ function landRemote(p, m) {
 function fall(p, msg) {
   p.st = 'fall'; p.fallT = 2.4; p.bal = 0; p.alive = false; p.combo = 0;
   splash(p.x, p.z, 50, 1.1); ring(p.x, p.z, 2.2); ring(p.x, p.z, 1.3);
-  splashSound();
+  splashSound(); SN.splash(p.me ? 1 : .5); SN.crowd('oh', p.me ? .5 : .25);
   if (p.me) {
     balUI(); talk('なんでだよ！', 2); laugh(1.1, true);
-    Kit.vibrate([60, 40, 90]); G.shake = .45; pop(msg || 'ドボン！'); cmt('fall');
+    Kit.vibrate([60, 40, 90]); SHK.kick(.55); pop(msg || 'ドボン！'); cmt('fall');
     nsend({ k: 'f', x: p.x, z: p.z, msg: msg || '' });
   } else {
     laugh(1, true); cmt(`${p.name} ドボン〜！`, true);
@@ -795,23 +818,27 @@ function poseKid(p, dt) {
   k.body.rotation.x = flip; k.body.position.y = air ? bodyY : (fallen ? 0 : k.body.position.y);
   if (p.dj && air) { k.body.position.y += 1 - Math.cos(flip) * 1; k.body.position.z = -Math.sin(flip) * 1; } else k.body.position.z = 0;
   k.head.rotation.x = air ? .25 : 0;
+  if (k.M) poseKidModel(p, k, dt, air, fallen, tt);
   // かげ
   const on = p.st === 'stand' || p.st === 'ready';
   k.blob.visible = !fallen; k.blob.position.set(p.x, on ? p.y + .02 : .05, p.z); const hgt = Math.max(0, p.y - TOP); k.blob.scale.setScalar(Math.max(.4, 1 - hgt * .25)); k.blob.material.opacity = .28 - Math.min(.15, hgt * .05);
 }
 /* ---------- カメラ ---------- */
 const camPos = new THREE.Vector3(0, 4, 7), camLook = new THREE.Vector3();
+const camVel = new THREE.Vector3();
 function camFollow(dt) {
   const p = camTarget(), portrait = VW < VH, vs = G.vs;
   const back = portrait ? 6.2 : 5.4, hgt = portrait ? 3.6 : 3.0;
   const lx = vs ? p.lane.x : 0, cx = lx, rel = p.x - lx;   // じぶんの レーンの まうしろ（1人プレイと おなじ）
   const ty = Math.max(TOP, Math.min(p.y, TOP + 1.2));
   const want = new THREE.Vector3(cx + rel * .45, ty + hgt, p.z + back);
-  camPos.lerp(want, Math.min(1, dt * (p.st === 'fall' ? 2 : 5)));
+  // ばねで おいかける（うごきはじめも とまる ときも なめらかに）
+  { const K = p.st === 'fall' ? 5 : 22, c = 2 * Math.sqrt(K); camVel.x += ((want.x - camPos.x) * K - camVel.x * c) * dt; camVel.y += ((want.y - camPos.y) * K - camVel.y * c) * dt; camVel.z += ((want.z - camPos.z) * K - camVel.z * c) * dt; camPos.addScaledVector(camVel, dt); }
   const look = new THREE.Vector3(cx + rel * .6, ty + .6, p.z - (portrait ? 7 : 8));
   camLook.lerp(look, Math.min(1, dt * 6));
-  cam.position.copy(camPos); if (G.shake > 0) { cam.position.x += (Math.random() - .5) * .2; cam.position.y += (Math.random() - .5) * .2; }
+  cam.position.copy(camPos);
   cam.lookAt(camLook);
+  { const zm = SHK.apply(cam, dt); if (Math.abs(cam.zoom - 1 - zm) > 1e-4) { cam.zoom = 1 + zm; cam.updateProjectionMatrix(); } }
   followWorld(camPos.z - (portrait ? 6.2 : 5.4));
 }
 /* ---------- まわりの せかい ---------- */
@@ -897,7 +924,7 @@ function showVsResult() {
   $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
 }
 function showMenu() {
-  leaveNet(); clearGame();
+  leaveNet(); clearGame(); SN.amb(null);
   Kit.music.stop(); $('resOv').hidden = true; $('hud').hidden = true; tip(''); $('cmts').innerHTML = ''; $('bal').classList.add('off'); $('mash').hidden = true;
   const b = Kit.store.get('tobiishi:best', 0), bc = Kit.store.get('tobiishi:bestc', 0);
   $('mBest').textContent = b ? `ベスト ${b} てん（いし ${bc} こ）` : '';

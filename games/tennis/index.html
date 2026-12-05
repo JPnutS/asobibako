@@ -801,7 +801,7 @@ function recolor(mat, fn) {
 const greenToRed = (r, g, b) => { if (g > r * 1.15 && g > b * 1.05 && g > 60) { const v = g / 255; return [Math.min(255, 255 * v * 1.15), Math.round(r * .55), Math.round(b * .5)]; } return null; };
 async function loadModels() {
   const L = new GLTFLoader();
-  const gl = await Promise.all(MODEL_NAMES.map(n => L.loadAsync(`models/${n}.glb`)));
+  const gl = await Promise.all(MODEL_NAMES.map(n => L.loadAsync(`../../common/models/${n}.glb`)));
   gl.forEach((g, i) => { MODELS.scenes[MODEL_NAMES[i]] = g.scene; });
   for (const c of gl[0].animations) MODELS.clips[c.name] = c;
   gl[0].scene.traverse(o => { if (o.isMesh && o.material && !o.material._rc) { recolor(o.material, greenToRed); o.material._rc = 1; } });
