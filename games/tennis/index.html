@@ -137,7 +137,8 @@
       <li>うつと 🔥ゲージが たまる。いっぱいに なったら ひっさつ ショット（スティックの むきで かわる）</li>
       <li>サーブは 🎾うつ で。ボールは 1かい バウンドまでに うちかえそう</li>
     </ul>
-    <div class="lbl">CPUの つよさ</div><div class="chips" id="cChips" style="grid-template-columns:repeat(3,1fr)"></div>
+    <div class="lbl">あいて</div><div class="chips c2" id="modeChips"></div>
+    <div id="cpuOpts" style="display:grid;gap:10px"><div class="lbl">CPUの つよさ</div><div class="chips" id="cChips" style="grid-template-columns:repeat(3,1fr)"></div></div>
     <div class="lbl">なんてん とったら かち？</div><div class="chips" id="pChips" style="grid-template-columns:repeat(3,1fr)"></div>
     <div class="lbl">うつ タイミング</div><div class="chips c2" id="aChips"></div>
     <div class="lbl">じぶんの キャラ</div><div class="chips" id="meChips"></div>
@@ -149,6 +150,7 @@
   <div class="over" id="resOv" hidden><div class="card" id="resCard"></div></div>
 </div>
 <script src="../../common/kit.js"></script>
+<script src="../../common/net.js"></script>
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
 import { GLTFLoader } from '../../common/vendor/GLTFLoader.js';
@@ -171,6 +173,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let G = null;
 const CHARS = [{ m: 'rogue', n: 'リオ', i: '🏹' }, { m: 'barbarian', n: 'ポコ', i: '🐻' }, { m: 'mage', n: 'ミナト', i: '🧙' }, { m: 'knight', n: 'ハヤテ', i: '🛡️' }];
 let ME = Kit.store.get('tennis:me', 0);
+let MODE = Kit.store.get('tennis:mode', 'cpu'), NET = null;
 let CPU = Kit.store.get('tennis:cpu', 1), PTS = Kit.store.get('tennis:pts', 5), AUTO = Kit.store.get('tennis:auto', 0), LEFTY = Kit.store.get('tennis:lefty', 0);
 // ひっさつ ショット
 const SPS = {
@@ -181,11 +184,14 @@ const SPS = {
   thunder: { n: '⚡ いなずま スマッシュ', col: '#ffe14a' },
 };
 function mkPlayer(k) { return { k, sgn: k ? 1 : -1, x: k ? HL : -HL, z: 0, face: k ? -Math.PI / 2 : Math.PI / 2, mv: 0, walkPh: 0, ready: null, anim: {}, vx: 0, vz: 0, swT: 9, swDir: 1, swKind: 'fore', jumpY: 0, lefty: k ? Math.random() < .25 : !!LEFTY, react: 0, tx: 0, tz: 0, cpuShot: null }; }
-function newGame() {
+function newGame(o = {}) {
+  const net = o.net || null;
   G = { ps: [mkPlayer(0), mkPlayer(1)], pts: [0, 0], ball: { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, st: 'dead', last: -1, bounces: 0, sp: false, spin: 0 },
-    cpuC: Kit.pick(CHARS.filter((c, i) => i !== ME)), phase: 'serve', server: 0, wait: .8, rally: 0, maxRally: 0, acc: 0, lv: CPU, aims: 0, winners: 0, gauge: [0, 0], sps: 0 };
+    cpuC: net ? CHARS[(ME + 1) % CHARS.length] : Kit.pick(CHARS.filter((c, i) => i !== ME)), phase: 'serve', server: 0, wait: .8, rally: 0, maxRally: 0, acc: 0, lv: CPU, aims: 0, winners: 0, gauge: [0, 0], sps: 0,
+    net: !!net, host: !net || net.host, view: !!net && !net.host, ptsTo: o.pts || PTS, oppName: o.oppName || '', sv: net && !net.host ? -1 : 0, hc: 0, pc: 0, tc: 0, frz: 0, snT: 0, inT: 0, piT: 0 };
+  if (net) G.ps[1].lefty = false;
   $('menuOv').hidden = true; $('resOv').hidden = true;
-  buildPad(); build3D(); layout(); setupServe(); hud(); ambience(true);
+  buildPad(); build3D(); layout(); if (!G.view) setupServe(); hud(); ambience(true);
 }
 const totalPts = () => G.pts[0] + G.pts[1];
 function setupServe() {
@@ -197,9 +203,10 @@ function setupServe() {
   rc.x = rc.sgn * (HL + .2); rc.z = -sv.z * .9;
   sv.face = faceTo(sv, 0, 0); rc.face = faceTo(rc, 0, 0);
   const b = g.ball; b.st = 'hold'; b.last = -1; b.bounces = 0; b.sp = false; b.spk = null; b.az = 0; b.vx = b.vy = b.vz = 0;
-  g.wait = s ? rnd(1, 1.6) : 0;
-  if (!s) { tip('🎾うつ で サーブ！', 1800); if (!totalPts()) talk('いくよー！', 1); }
+  g.wait = s && !g.net ? rnd(1, 1.6) : 0;
+  g.sv++; g.force = true; serveTip();
 }
+function serveTip() { if (G.server === 0) { tip('🎾うつ で サーブ！', 1800); if (!totalPts()) talk('いくよー！', 1); } }
 const faceTo = (p, x, z) => Math.atan2(x - p.x, z - p.z);
 
 /* ---------- にゅうりょく ---------- */
@@ -220,9 +227,22 @@ function inputOf() {
 }
 function press(kind) {
   if (!G || G.over) return;
+  if (G.view) return guestPress(kind);
+  pressK(G.ps[0], kind);
+}
+function pressK(me, kind) {
+  const g = G, b = g.ball, k = me.k;
+  if (g.net && !g.peerOk) return;
+  if (g.phase === 'serve' && g.server === k && b.st === 'hold' && g.wait <= 0) { toss(me); return; }
+  if (b.st === 'toss' && g.server === k) { serveHit(me, kind); return; }
+  if (!me.ready) { me.ready = { kind, t: 0 }; if (k === 0 && snd()) Kit.tone(520, .05, { type: 'triangle', vol: .05 }); }
+  else me.ready.kind = kind;
+}
+// オンラインの 子機：ボタンは 親機へ。じぶんの がめんでは すぐ「かまえ」を 出す
+function guestPress(kind) {
   const g = G, me = g.ps[0], b = g.ball;
-  if (g.phase === 'serve' && g.server === 0 && b.st === 'hold' && g.wait <= 0) { toss(me); return; }
-  if (b.st === 'toss' && g.server === 0) { serveHit(me, kind); return; }
+  nsend({ k: 'p', kind });
+  if (g.phase === 'serve' && g.server === 0 && (b.st === 'hold' || b.st === 'toss')) return;
   if (!me.ready) { me.ready = { kind, t: 0 }; if (snd()) Kit.tone(520, .05, { type: 'triangle', vol: .05 }); }
   else me.ready.kind = kind;
 }
@@ -232,12 +252,13 @@ function tick() {
   const g = G, dt = STEP;
   if (g.wait > 0) g.wait -= dt;
   for (const p of g.ps) { p.jumpY = Math.max(0, p.jumpY - dt * 2.2); if (p.ready) { if (incoming(p)) p.ready.t += dt; else p.ready.idle = (p.ready.idle || 0) + dt; } p.swT += dt; }
-  stepMe(g.ps[0], dt); stepCpu(g.ps[1], dt);
+  if (g.view) return tickView(dt);
+  stepMe(g.ps[0], dt); if (g.net) stepRemote(g.ps[1], dt); else stepCpu(g.ps[1], dt);
   stepBall(dt);
-  if (g.phase === 'point' && g.wait <= 0) { if (Math.max(...g.pts) >= PTS) return endGame(); setupServe(); }
-  if (g.phase === 'serve' && g.server === 1 && g.ball.st === 'hold' && g.wait <= 0) toss(g.ps[1]);
-  if (g.ball.st === 'toss' && g.server === 1 && g.ball.vy < -.2 && g.ball.y < 2.6) serveHit(g.ps[1], 'hit');
-  if (g.ball.st === 'toss' && g.server === 0 && g.ball.vy < 0 && g.ball.y < 2) serveHit(g.ps[0], 'hit', .45);   // おさなくても かるく うつ
+  if (g.phase === 'point' && g.wait <= 0) { if (Math.max(...g.pts) >= g.ptsTo) return endGame(); setupServe(); }
+  if (!g.net && g.phase === 'serve' && g.server === 1 && g.ball.st === 'hold' && g.wait <= 0) toss(g.ps[1]);
+  if (!g.net && g.ball.st === 'toss' && g.server === 1 && g.ball.vy < -.2 && g.ball.y < 2.6) serveHit(g.ps[1], 'hit');
+  if (g.ball.st === 'toss' && (g.server === 0 || g.net) && g.ball.vy < 0 && g.ball.y < 2) serveHit(g.ps[g.server], 'hit', .45);   // おさなくても かるく うつ
 }
 function movePlayer(p, mx, mz, spd, dt) {
   const m = Math.hypot(mx, mz), x0 = p.x, z0 = p.z;
@@ -254,20 +275,34 @@ function movePlayer(p, mx, mz, spd, dt) {
   if (MODELS.ok && p.swT > .35) { const b = G.ball, net = p.k ? -Math.PI / 2 : Math.PI / 2, tb = faceTo(p, b.x, b.z); let d = tb - net; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; p.face = lerpAng(p.face, net + clamp(d, -.6, .6) * .5, Math.min(1, dt * 8)); }
 }
 function lerpAng(a, b, k) { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * k; }
-function stepMe(p, dt) {
+function stepMe(p, dt) { const ip = inputOf(); moveMe(p, ip, dt); humanSwing(p, ip, AUTO); }
+function moveMe(p, ip, dt) {
   const g = G, b = g.ball;
-  const locked = g.phase === 'serve' && (b.st === 'hold' || b.st === 'toss') && g.server === 0;
-  const ip = inputOf();
+  const locked = g.phase === 'serve' && (b.st === 'hold' || b.st === 'toss') && g.server === p.k;
   if (!locked && g.phase !== 'over') movePlayer(p, ip.x, ip.z, RUN, dt);
   else if (locked) { p.z = clamp(p.z + ip.z * 2.5 * dt, -HW + .3, HW - .3); p.mv = 0; }
-  if (AUTO && !p.ready && incoming(p)) p.ready = { kind: 'hit', t: 0, auto: 1 };
+}
+// ip は その人から みた むき（x＝まえ、z＝右）
+function humanSwing(p, ip, auto) {
+  if (auto && !p.ready && incoming(p)) p.ready = { kind: 'hit', t: 0, auto: 1 };
   if (p.ready) preSwing(p);
   if (p.ready) {
-    if (canHit(p)) return swingHit(p);
+    if (canHit(p)) return swingHit(p, ip);
     // ボールが かえって くる まで まつ。ラリーで ない ときや とおりすぎた ときは からぶり
     const b2 = G.ball, waiting = b2.st === 'fly' && b2.last === p.k;
-    if (!incoming(p) && !waiting && p.ready.idle > .5) { p.ready = null; p.swT = 0; p.swDir = 1; whoosh(); }
+    if (!incoming(p) && !waiting && p.ready.idle > .5) { p.ready = null; p.swT = 0; p.swDir = 1; p.wf = (p.wf || 0) + 1; G.force = true; if (p.k === 0) whoosh(); }
   }
+}
+// オンラインの あいて（親機で うごかす）：子機から とどいた いちを つかう
+function stepRemote(p, dt) {
+  const n = G.rin, x0 = p.x, z0 = p.z;
+  if (n && n.sv === G.sv) {
+    const L = clamp(n.l || 0, 0, .15), k = Math.min(1, dt * 20);
+    p.x += (n.x + n.vx * L - p.x) * k; p.z += (n.z + n.vz * L - p.z) * k;
+    if (p.swT > .35) p.face = lerpAng(p.face, n.f, Math.min(1, dt * 15));
+  }
+  const kk = Math.min(1, dt * 14); p.vx += ((p.x - x0) / dt - p.vx) * kk; p.vz += ((p.z - z0) / dt - p.vz) * kk; p.mv = Math.hypot(p.vx, p.vz);
+  humanSwing(p, n ? { x: n.ax, z: n.az } : { x: 0, z: 0 }, G.rauto);
 }
 function incoming(p) { const b = G.ball; return b.st === 'fly' && b.last !== p.k && b.last >= 0 && !(b.bounces >= 2); }
 // ボールが とどく すこし まえに ふりはじめる（アニメの ため）
@@ -291,17 +326,16 @@ function canHit(p) {
   const passing = (b.x - p.x) * p.sgn > -.15;   // ボールが じぶんの よこまで きた
   return nd >= d - 1e-4 || d < .75 || passing;
 }
-function swingHit(p) {
+function swingHit(p, ip) {
   const g = G, b = g.ball, rd = p.ready || { kind: 'hit', t: 0 };
   const d = Math.hypot(b.x - p.x, b.z - p.z);
   let q = clamp(1 - Math.max(0, d - .55) / 1.1, 0, 1);
   if (b.spk === 'fire') q *= .6;   // ファイアは おもい
   const charge = rd.auto ? .35 : clamp(rd.t / 1.05, 0, 1);
-  const ip = inputOf();
   const aim = Math.abs(ip.z) > .25 ? ip.z : null;
   const smash = b.y > 1.9 && rd.kind === 'hit';
   let sp = null;
-  if (g.gauge[0] >= 1) sp = smash ? 'thunder' : rd.kind === 'lob' ? 'rainbow' : ip.x < -.5 ? 'drop' : aim != null ? 'curve' : 'fire';
+  if (g.gauge[p.k] >= 1) sp = smash ? 'thunder' : rd.kind === 'lob' ? 'rainbow' : ip.x < -.5 ? 'drop' : aim != null ? 'curve' : 'fire';
   G.lastQ = q; hitBall(p, { kind: smash ? 'smash' : rd.kind, q, power: charge, aim, sp });
   p.ready = null;
 }
@@ -349,23 +383,28 @@ function predict(p) {
 function inCourt(x, z, sgn) { return x * sgn > 0 && Math.abs(x) <= HL + .05 && Math.abs(z) <= HW + .05; }
 
 /* ---------- ボール ---------- */
-function toss(p) { if (MODELS.ok) startSwing(p, 'toss', 0); const b = G.ball; b.st = 'toss'; b.x = p.x + p.sgn * -.2; b.z = p.z + .25 * (p.k ? -1 : 1); b.y = 1.5; b.vx = b.vz = 0; b.vy = 5.2; p.ready = null; }
+function toss(p) { if (MODELS.ok) startSwing(p, 'toss', 0); G.tc++; G.force = true; const b = G.ball; b.st = 'toss'; b.x = p.x + p.sgn * -.2; b.z = p.z + .25 * (p.k ? -1 : 1); b.y = 1.5; b.vx = b.vz = 0; b.vy = 5.2; p.ready = null; }
 function serveHit(p, kind, auto) {
   const g = G, b = g.ball, o = g.ps[1 - p.k];
   const hq = auto ? auto : clamp(1 - Math.abs(b.y - 2.6) / 1.4, .3, 1);
-  const ip = p.k === 0 ? inputOf() : { z: rnd(-1, 1) };
+  const ip = p.k === 0 ? inputOf() : g.net ? { z: -(g.rin ? g.rin.az : 0) } : { z: rnd(-1, 1) };
   // サービス ボックス（ななめ むこう）
   const sideZ = -Math.sign(p.z || 1), zc = sideZ * HW / 2 + clamp(ip.z, -1, 1) * HW * .35;
   const tz = clamp(zc, sideZ > 0 ? .4 : -HW + .4, sideZ > 0 ? HW - .4 : -.4), tx = o.sgn * rnd(SL - 1.4, SL - .5);
-  launch(b, p, tx, tz, 11 + hq * 6 + (p.k ? g.lv : 0), 'hit');
-  b.last = p.k; b.bounces = 0; b.st = 'fly'; b.sp = false; b.spk = null; b.az = 0; g.serveFly = true; p.swKind = 'serve'; g.phase = 'rally'; g.rally = 0; hush(true);
+  launch(b, p, tx, tz, 11 + hq * 6 + (p.k && !g.net ? g.lv : 0), 'hit');
+  b.last = p.k; b.bounces = 0; b.st = 'fly'; b.sp = false; b.spk = null; b.az = 0; b.t = 0; g.serveFly = true; g.phase = 'rally'; g.rally = 0; p.ready = null;
+  g.hc++; g.lh = { k: p.k, srv: 1, q: +hq.toFixed(2) }; g.force = true;
+  serveShow(p, hq);
+}
+function serveShow(p, hq) {
+  const b = G.ball; hush(true); p.swKind = 'serve';
   p.swT = 0; p.swDir = 1; p.face = p.k ? -Math.PI / 2 : Math.PI / 2; if (MODELS.ok) startSwing(p, 'serve', 0); pon(hq); impact(b, '#ffffff', .7 + hq * .4); if (hq > .8) juice(0, .08);
 }
 function hitBall(p, o) {
   const g = G, b = g.ball, opp = g.ps[1 - p.k], sp = o.sp;
   const err = sp ? Math.min(.2, 1 - o.q) : (1 - o.q);
   let tz = o.aim != null ? o.aim * (HW - .5) * (p.k ? -1 : 1) : clamp(-opp.z * .6 + rnd(-1.6, 1.6), -HW + .6, HW - .6);
-  if (o.aim == null && p.k === 0) tz = clamp(rnd(-1.8, 1.8), -HW + .6, HW - .6);
+  if (o.aim == null && (p.k === 0 || g.net)) tz = clamp(rnd(-1.8, 1.8), -HW + .6, HW - .6);
   let depth = o.kind === 'lob' ? rnd(HL - 2.4, HL - .9) : o.kind === 'smash' ? rnd(HL - 5, HL - 1.8) : rnd(HL - 3.4, HL - 1);
   tz += rnd(-1, 1) * err * 2.6; depth += rnd(-1, 1.2) * err * 2.4;
   let hs = o.kind === 'lob' ? 0 : o.kind === 'smash' ? 21 + o.power * 5 : 11.5 + o.power * 7, T = 0, az = 0;
@@ -380,19 +419,27 @@ function hitBall(p, o) {
   g.rally++; g.maxRally = Math.max(g.maxRally, g.rally);
   // フォア／バック／スマッシュ
   const side = (b.z - p.z) * (p.k ? -1 : 1) * (p.lefty ? -1 : 1);
-  p.swT = 0; p.swKind = o.kind === 'smash' ? 'smash' : side >= 0 ? 'fore' : 'back'; p.swDir = side >= 0 ? 1 : -1;
-  p.face = p.k ? -Math.PI / 2 : Math.PI / 2;
-  if (p.swKind === 'smash') p.jumpY = clamp(b.y - 2.2, 0, 1) + .25;
-  if (MODELS.ok && (!p.anim.swing || p.anim.swing.kind !== p.swKind)) startSwing(p, p.swKind, 0);
+  const h = { k: p.k, kind: o.kind, q: +o.q.toFixed(2), pw: +o.power.toFixed(2), sp: sp || 0, sk: o.kind === 'smash' ? 'smash' : side >= 0 ? 'fore' : 'back', sd: side >= 0 ? 1 : -1, jy: +(clamp(b.y - 2.2, 0, 1) + .25).toFixed(2) };
   // ゲージ
-  if (sp) { g.gauge[p.k] = 0; if (p.k === 0) g.sps++; }
+  if (sp) g.gauge[p.k] = 0;
   else g.gauge[p.k] = Math.min(1, g.gauge[p.k] + .17 + (o.q > .8 ? .1 : 0) + (o.kind === 'smash' ? .12 : 0));
+  g.hc++; g.lh = h; g.force = true;
+  hitShow(p, h);
+}
+// うった ときの みため・おと（オンラインの 子機は 親機からの しらせで よぶ）
+function hitShow(p, h) {
+  const g = G, b = g.ball, sp = h.sp || null, o = { kind: h.kind, q: h.q, power: h.pw };
+  p.swT = 0; p.swKind = h.sk; p.swDir = h.sd;
+  p.face = p.k ? -Math.PI / 2 : Math.PI / 2;
+  if (p.swKind === 'smash') p.jumpY = h.jy;
+  if (MODELS.ok && (!p.anim.swing || p.anim.swing.kind !== p.swKind)) startSwing(p, p.swKind, 0);
+  if (sp && p.k === 0) g.sps++;
   if (g.gauge[0] >= 1 && p.k === 0 && !sp) tip('🔥ゲージ いっぱい！ つぎは ひっさつ', 1600);
   pon(o.q, sp || o.kind === 'smash');
   impact(b, sp ? SPS[sp].col : o.kind === 'smash' ? '#ffe14a' : '#ffffff', sp || o.kind === 'smash' ? 1.6 : .6 + o.power * .5);
   if (sp) juice(.08, .35, .45, 1); else if (o.kind === 'smash') juice(.05, .28, 0, .6); else if (o.power > .75) juice(0, .06);
   if (p.k === 1 && sp) setTimeout(() => talk(Kit.pick(['何これ！', 'どうなってんの！？']), 1), 200);
-  if (p.k === 0 && !sp && g.rally > 1 && (Math.hypot(b.x - p.x, b.z - p.z) > 1.2 || o.q < .45)) talk('あっぶねー', 1);
+  if (p.k === 0 && !sp && g.rally > 1 && o.q < .45) talk('あっぶねー', 1);
   if (sp) { banner(SPS[sp].n + '！', 1100); crowdVoice('oh', .8); }
   else if (o.kind === 'smash') banner('スマッシュ！', 800);
   if (p.k === 0) { if (o.q > .85 && !sp && o.kind !== 'smash') fxText('ナイス！'); if (Kit.vibrate) Kit.vibrate(sp ? [25, 30, 45] : 18); }
@@ -414,11 +461,12 @@ function stepBall(dt) {
   if (b.st === 'hold') { const p = g.ps[g.server]; b.x = p.x + p.sgn * -.25; b.z = p.z + .3 * (p.k ? -1 : 1); b.y = 1.1; return; }
   if (b.st === 'dead' || b.st === 'toss' && false) return;
   const x0 = b.x;
+  const pt = (k, why) => { if (g.view) { if (b.st === 'fly') b.st = 'out'; } else point(k, why); };
   b.vy -= GRAV * dt; if (b.az && b.bounces === 0) b.vz += b.az * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.t = (b.t || 0) + dt;
   if (b.st === 'toss') { if (b.y < 1) { b.st = 'hold'; g.wait = .2; } return; }
   // ネット
   if (b.st === 'fly' && Math.sign(x0) !== Math.sign(b.x) && x0 !== 0) {
-    if (b.y < NETH + BR && Math.abs(b.z) < HW + .9) { b.vx *= -.15; b.vz *= .3; b.x = x0; b.st = 'net'; netSnd(b); return point(1 - b.last, 'ネット！'); }
+    if (b.y < NETH + BR && Math.abs(b.z) < HW + .9) { b.vx *= -.15; b.vz *= .3; b.x = x0; b.st = 'net'; netSnd(b); return pt(1 - b.last, 'ネット！'); }
   }
   if (b.y < BR) {
     b.y = BR;
@@ -426,8 +474,8 @@ function stepBall(dt) {
       const rk = 1 - b.last, rp = g.ps[rk];
       if (b.bounces === 0) {
         const ok = g.serveFly ? inService(b.x, b.z, rp.sgn) : inCourt(b.x, b.z, rp.sgn);
-        if (!ok) { bounceFx(b); b.vy = -b.vy * .7; b.vx *= .8; b.vz *= .8; b.bounces++; return point(rk, 'アウト！'); }
-      } else if (b.bounces >= 1) { bounceFx(b); b.bounces++; return point(b.last, rk === 0 ? 'とれなかった…' : 'エース！'); }
+        if (!ok) { bounceFx(b); b.vy = -b.vy * .7; b.vx *= .8; b.vz *= .8; b.bounces++; return pt(rk, 'アウト！'); }
+      } else if (b.bounces >= 1) { bounceFx(b); b.bounces++; return pt(b.last, rk === 0 ? 'とれなかった…' : 'エース！'); }
       g.serveFly = false;
     }
     const kv = b.spk === 'drop' ? .35 : b.spk === 'fire' || b.spk === 'thunder' ? .6 : .72, kh = b.spk === 'drop' ? .45 : b.spk === 'fire' || b.spk === 'thunder' ? .95 : .82;
@@ -442,7 +490,13 @@ function inService(x, z, sgn) { return x * sgn > 0 && Math.abs(x) <= SL + .05 &&
 function point(k, why) {
   const g = G, b = g.ball; if (g.phase === 'point') return;
   if (b.st === 'fly') b.st = 'out';
-  g.pts[k]++; g.phase = 'point'; g.wait = 1.7; hush(false); applause(k === 0 ? 1 : .55); if (k === 0 && (g.rally >= 6 || why === 'エース！')) crowdVoice('wa', 1); else if (g.rally >= 8) crowdVoice('wa', .6); if (Math.max(...g.pts) >= PTS) juice(0, .15, .9); if (MODELS.ok) { startSwing(g.ps[k], 'cheer', 0); } (g.log = g.log || []).push(k + ':' + why + ' last=' + b.last + ' r=' + g.rally + ' q=' + (g.lastQ || 0).toFixed(2));
+  g.pts[k]++; g.phase = 'point'; g.wait = 1.7; (g.log = g.log || []).push(k + ':' + why + ' last=' + b.last + ' r=' + g.rally + ' q=' + (g.lastQ || 0).toFixed(2));
+  g.pc++; g.lp = { k, why }; g.force = true;
+  pointShow(k, why);
+}
+function pointShow(k, why) {
+  const g = G;
+  hush(false); applause(k === 0 ? 1 : .55); if (k === 0 && (g.rally >= 6 || why === 'エース！')) crowdVoice('wa', 1); else if (g.rally >= 8) crowdVoice('wa', .6); if (Math.max(...g.pts) >= g.ptsTo) juice(0, .15, .9); if (MODELS.ok) { startSwing(g.ps[k], 'cheer', 0); }
   const big = k === 0 ? (why === 'エース！' ? 'エース！' : why === 'アウト！' || why === 'ネット！' ? why + '\nじぶんの てん' : 'ポイント！') : why;
   banner(big, 1300);
   if (k === 0) { Kit.sfx('good'); if (g.rally >= 1 && why === 'エース！') g.winners++; talk(why === 'エース！' ? 'いいじゃん！' : 'よしっ', 2); if (why !== 'エース！') laugh(); }
@@ -451,16 +505,21 @@ function point(k, why) {
 }
 function endGame() {
   const g = G; g.over = true; g.phase = 'over';
-  const win = g.pts[0] > g.pts[1];
-  if (win) { Kit.store.set(`tennis:win:${g.lv}`, Kit.store.get(`tennis:win:${g.lv}`, 0) + 1); Kit.confetti(); Kit.sfx('win'); }
+  const win = g.pts[0] > g.pts[1]; g.force = true;
+  if (win) { if (!g.net) Kit.store.set(`tennis:win:${g.lv}`, Kit.store.get(`tennis:win:${g.lv}`, 0) + 1); Kit.confetti(); Kit.sfx('win'); }
   applause(1.4); setTimeout(() => applause(1.1), 900); crowdVoice('wa', win ? 1.2 : .7);
   const best = Math.max(Kit.store.get('tennis:rally', 0), g.maxRally); Kit.store.set('tennis:rally', best);
   $('resCard').innerHTML = `<div class="ttl">${win ? '🏆 かち！' : 'まけ…'}</div>
     <div class="big">${g.pts[0]} <small>たい</small> ${g.pts[1]}</div>
-    <p style="text-align:center">あいて：${g.cpuC.n}（${CPU_LV[g.lv].n}）<br>いちばん ながい ラリー：${g.maxRally}かい（じこベスト ${best}）<br>ひっさつ：${g.sps}かい</p>
+    <p style="text-align:center">あいて：${g.net ? Kit.esc(g.oppName) + '（' + g.cpuC.n + '）' : `${g.cpuC.n}（${CPU_LV[g.lv].n}）`}<br>いちばん ながい ラリー：${g.maxRally}かい（じこベスト ${best}）<br>ひっさつ：${g.sps}かい</p>
     <div class="row"><button class="btn main" id="rAgain">もう一回</button><button class="btn" id="rMenu">もどる</button></div>`;
   setTimeout(() => { $('resOv').hidden = false; }, 900);
-  $('rAgain').onclick = () => { Kit.sfx('tap'); newGame(); };
+  $('rAgain').onclick = () => {
+    Kit.sfx('tap');
+    if (!g.net) return newGame();
+    if (!NET || NET.room.closed) return showMenu();
+    const bt = $('rAgain'); bt.disabled = true; bt.textContent = 'まってね…'; NET.room.again();
+  };
   $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
 }
 /* ---------- おと（Web Audio で つくる：だきゅう・バウンド・くつ・かんきゃく） ---------- */
@@ -603,10 +662,10 @@ function ttsLabel() { $('mTts').textContent = useTTS ? '🔈 かけごえの よ
 function hud() {
   if (!G) return; const g = G;
   $('score').hidden = false;
-  $('score').innerHTML = `<small>あなた</small><span class="r">${g.pts[0]}</span>-<span class="b">${g.pts[1]}</span><small>${g.cpuC.n}（${CPU_LV[g.lv].n}）</small>`;
+  $('score').innerHTML = `<small>あなた</small><span class="r">${g.pts[0]}</span>-<span class="b">${g.pts[1]}</span><small>${g.net ? Kit.esc(g.oppName || g.cpuC.n) : `${g.cpuC.n}（${CPU_LV[g.lv].n}）`}</small>`;
   $('gauge').hidden = false; [0, 1].forEach(k => { $('g' + k).style.width = g.gauge[k] * 100 + '%'; $('g' + k).parentNode.classList.toggle('full', g.gauge[k] >= 1); });
   if (PAD[0]) PAD[0].a.classList.toggle('sp', g.gauge[0] >= 1);
-  $('rally').textContent = g.rally >= 2 ? `ラリー ${g.rally}` : `${PTS}てん とったら かち`;
+  $('rally').textContent = g.rally >= 2 ? `ラリー ${g.rally}` : (g.net && !g.peerOk ? 'あいてを まってるよ…' : `${g.ptsTo}てん とったら かち`);
   if (PAD[0]) { PAD[0].a.classList.toggle('ready', !!(G.ps[0].ready && G.ps[0].ready.kind === 'hit')); PAD[0].b.classList.toggle('ready', !!(G.ps[0].ready && G.ps[0].ready.kind === 'lob')); }
 }
 let bnT = 0;
@@ -676,8 +735,10 @@ function frame(now) {
   let dt = rdt;
   if (FEEL.stop > 0) { FEEL.stop -= rdt; dt = 0; }
   else if (FEEL.slow > 0) { FEEL.slow -= rdt; dt = rdt * .3; }
+  if (G && G.net) dt = rdt;   // オンラインは ヒットストップ・スローなし（2台で ずれるので）
   if (G && !G.over) { G.acc += dt; let n = 0; while (G.acc >= STEP && n < 60) { G.acc -= STEP; tick(); n++; if (G.over) break; } hudT += dt; if (hudT > .1) { hudT = 0; hud(); } }
   else if (G) { G.acc += dt; while (G.acc >= STEP) { G.acc -= STEP; stepBall(STEP); } }
+  if (G && G.net) netFrame(rdt);
   render3D(now / 1000, dt, rdt);
 }
 
@@ -781,7 +842,7 @@ function build3D() {
   const looks = [{ top: '#ff4a3d', topD: '#c0281e', pants: '#ffffff', shoe: '#ffffff', cap: '#c0281e', hair: '#4a2a14', band: 1 },
     Object.assign({ pants: '#ffffff', shoe: '#ffffff', band: 1 }, CPU_LV[G.lv].look)];
   for (const p of G.ps) {
-    if (MODELS.ok) { const P = modelPerson(p.k ? G.cpuC.m : CHARS[ME].m, p.lefty); scene.add(P.root); PEOPLE.push(P); p.anim = { P }; continue; }
+    if (MODELS.ok) { const P = modelPerson(p.k ? G.cpuC.m : CHARS[ME].m, p.lefty, p.k && G.net); scene.add(P.root); PEOPLE.push(P); p.anim = { P }; continue; }
     const P = makePerson(looks[p.k]); const rk = makeRacket(); rk.position.set(0, -.3, 0); rk.scale.setScalar(1.6); (p.lefty ? P.arms[1] : P.arms[0]).add(rk); P.racket = rk;
     P.root.scale.setScalar(1.35); scene.add(P.root); PEOPLE.push(P);
   }
@@ -798,6 +859,14 @@ function recolor(mat, fn) {
   g.putImageData(d, 0, 0);
   const t = new THREE.CanvasTexture(c); t.flipY = mat.map.flipY; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = mat.map.magFilter; t.minFilter = mat.map.minFilter; mat.map = t; mat.needsUpdate = true;
 }
+function toBlue(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < 40 || mx < 40) return null;
+  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360;
+  if (h > 8 && h < 52 && mx > 150) return null;   // はだ
+  const l = (mx + mn) / 2 / 255, s = d / 255, c = s, hh = 215 / 60, x = c * (1 - Math.abs(hh % 2 - 1)), m0 = l - c / 2;
+  const rgb = [0, x, c];   // 180〜240°
+  return rgb.map(v => Math.round(clamp((v + m0) * 255, 0, 255)));
+}
 const greenToRed = (r, g, b) => { if (g > r * 1.15 && g > b * 1.05 && g > 60) { const v = g / 255; return [Math.min(255, 255 * v * 1.15), Math.round(r * .55), Math.round(b * .5)]; } return null; };
 async function loadModels() {
   const L = new GLTFLoader();
@@ -807,13 +876,15 @@ async function loadModels() {
   gl[0].scene.traverse(o => { if (o.isMesh && o.material && !o.material._rc) { recolor(o.material, greenToRed); o.material._rc = 1; } });
   MODELS.ok = true;
 }
-function modelPerson(name, lefty) {
-  const key = name + (lefty ? 'L' : '');
+function modelPerson(name, lefty, alt) {
+  const key = name + (lefty ? 'L' : '') + (alt ? 'B' : '');
   let P = MODELS.cache[key];
   if (!P) {
-    const src = MODELS.scenes[name]; const m = MODELS.cache[name + (lefty ? '' : 'L')] ? null : src;
+    const src = MODELS.scenes[name]; const m = alt || MODELS.cache[name + (lefty ? '' : 'L')] ? null : src;
     const model = m || cloneSkinned(src);
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
+    // オンラインの あいては あおっぽく（おなじ キャラでも 見わけが つく）
+    if (alt) model.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); recolor(o.material, toBlue); } });
     const sc = 1.17;   // 4人とも おなじ ほね（リグ）なので おなじ 大きさで
     const inner = new THREE.Group(); inner.add(model); inner.scale.set(lefty ? -sc : sc, sc, sc);
     const root = new THREE.Group(); root.add(inner);
@@ -983,14 +1054,123 @@ function render3D(t, dt, rdt = dt) {
   RD.render(scene, cam);
 }
 
+/* ---------- オンライン たいせん（親機が ボールを きめる。子機は じぶんを 先に うごかし、ボールは 先よみ） ---------- */
+const R3 = v => Math.round(v * 1000) / 1000;
+function openNet(code) {
+  if (!window.Net) { Kit.toast('オンラインが つかえないよ'); return; }
+  Net.open({ game: 'tennis', min: 2, max: 2, joinCode: code, opts: () => ({ pts: PTS }), onStart: startNet, onLeave: () => showMenu() });
+}
+function startNet(r) {
+  NET = { room: r, lat: NET ? NET.lat : 0 }; r.onMessage = onNet;
+  const oi = r.me === 0 ? 1 : 0, op = r.players[oi];
+  newGame({ net: { host: r.isHost }, pts: (r.opts && r.opts.pts) || 5, oppName: op && op.name ? op.name : 'あいて' });
+  sendHello();
+}
+function leaveNet() { if (NET && NET.room && !NET.room.closed) NET.room.close(); NET = null; }
+function nsend(m) { if (G && G.net && NET && NET.room && !NET.room.closed) NET.room.send(Object.assign({ r: NET.room.round }, m)); }
+function sendHello() { nsend({ k: 'c', c: ME, l: LEFTY ? 1 : 0, a: AUTO ? 1 : 0 }); }
+function onNet(m) {
+  if (!NET || !G || !G.net || m.r !== NET.room.round) return;
+  const g = G;
+  if (m.k === 'c') {
+    const first = !g.peerOk; g.peerOk = true;
+    g.cpuC = CHARS[m.c] || CHARS[0]; g.ps[1].lefty = !!m.l; g.rauto = !!m.a;
+    build3D(); hud(); if (first) sendHello();
+    return;
+  }
+  if (g.host) {
+    if (m.k === 'p') pressK(g.ps[1], m.kind === 'lob' ? 'lob' : 'hit');
+    else if (m.k === 'i') g.rin = m;   // 子機が 親機の むきに なおして おくって くる
+    else if (m.k === 'pi') nsend({ k: 'po', t: m.t });
+  } else {
+    if (m.k === 's') applySnap(m);
+    else if (m.k === 'po') { const rtt = (performance.now() - m.t) / 1000; if (rtt >= 0 && rtt < 2) NET.lat = NET.lat ? NET.lat * .7 + rtt / 2 * .3 : rtt / 2; }
+  }
+}
+function snap() {
+  const g = G, b = g.ball;
+  return { k: 's', sv: g.sv, hc: g.hc, pc: g.pc, tc: g.tc, ph: g.phase, srv: g.server, w: R3(g.wait), pts: g.pts, ga: g.gauge.map(R3), ra: g.rally, mr: g.maxRally, sf: g.serveFly ? 1 : 0, ov: g.over ? 1 : 0,
+    b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.az || 0].map(R3), bn: b.bounces, bs: b.st, bl: b.last, bk: b.spk || 0, bt: R3(b.t || 0), bL: b.land ? [R3(b.land.x), R3(b.land.z)] : 0, ft: R3(b.flyT || 1),
+    p: g.ps.map(p => [R3(p.x), R3(p.z), R3(p.face), R3(p.jumpY), p.ready ? (p.ready.kind === 'lob' ? 2 : 1) : 0, p.wf || 0]),
+    lh: g.lh || 0, lp: g.lp || 0 };
+}
+// ボールを すこし 先まで すすめる（つうしんの おくれ ぶん）
+function advance(b, T) {
+  if (!(T > 0) || !(b.st === 'fly' || b.st === 'out' || b.st === 'net' || b.st === 'toss')) return;
+  for (let t = 0; t < T; t += STEP) {
+    b.vy -= GRAV * STEP; if (b.az && b.bounces === 0) b.vz += b.az * STEP; b.x += b.vx * STEP; b.y += b.vy * STEP; b.z += b.vz * STEP; b.t = (b.t || 0) + STEP;
+    if (b.y < BR) { b.y = BR; const kv = b.spk === 'drop' ? .35 : b.spk === 'fire' || b.spk === 'thunder' ? .6 : .72, kh = b.spk === 'drop' ? .45 : b.spk === 'fire' || b.spk === 'thunder' ? .95 : .82; b.vy = -b.vy * kv; b.vx *= kh; b.vz *= kh; b.bounces++; if (Math.abs(b.vy) < .6) b.vy = 0; }
+  }
+}
+// 子機：親機の ようすを うけとる（親機の むきを 180°まわして、じぶんが てまえ）
+function applySnap(m) {
+  const g = G; if (!g || !g.view) return;
+  const me = g.ps[0], op = g.ps[1], pm = m.p[1], po = m.p[0], b = g.ball, lat = NET ? clamp(NET.lat || 0, 0, .2) : 0;
+  const svCh = m.sv !== g.sv, hcCh = m.hc !== g.hc, tcCh = m.tc !== g.tc, pcCh = m.pc !== g.pc, stCh = m.bs !== b.st;
+  g.server = 1 - m.srv; g.wait = m.w; g.pts = [m.pts[1], m.pts[0]]; g.gauge = [m.ga[1], m.ga[0]]; g.rally = m.ra; g.maxRally = Math.max(g.maxRally, m.mr); g.serveFly = !!m.sf; g.phase = m.ph;
+  if (svCh) {
+    g.sv = m.sv; g.frz = 0;
+    for (const p of g.ps) { p.ready = null; p.swT = 9; stopSwing(p); p.vx = p.vz = 0; }
+    me.x = -pm[0]; me.z = -pm[1]; me.face = pm[2] + Math.PI; op.x = -po[0]; op.z = -po[1]; op.face = po[2] + Math.PI;
+    serveTip();
+  }
+  g.opT = { x: -po[0], z: -po[1], f: po[2] + Math.PI, jy: po[3] };
+  op.ready = po[4] ? (op.ready || { kind: po[4] === 2 ? 'lob' : 'hit', t: 0 }) : null;
+  if (g.wf0 != null && pm[5] !== g.wf0) { me.ready = null; me.swT = 0; whoosh(); } g.wf0 = pm[5];
+  if (g.wf1 != null && po[5] !== g.wf1) op.swT = 0; g.wf1 = po[5];
+  const mirror = o => { const a = m.b; o.x = -a[0]; o.y = a[1]; o.z = -a[2]; o.vx = -a[3]; o.vy = a[4]; o.vz = -a[5]; o.az = -a[6]; o.bounces = m.bn; o.st = m.bs; o.spk = m.bk || null; o.t = m.bt; return o; };
+  const setBall = () => { mirror(b); b.last = m.bl < 0 ? m.bl : 1 - m.bl; b.sp = !!m.bk; b.land = m.bL ? { x: -m.bL[0], z: -m.bL[1] } : null; b.flyT = m.ft; advance(b, lat); };
+  if (hcCh || tcCh || stCh || svCh || pcCh || b.st === 'hold') setBall();
+  else if (!(g.frz > 0)) { const q = mirror({}); advance(q, lat); if (Math.hypot(q.x - b.x, q.y - b.y, q.z - b.z) > .6) setBall(); }
+  if (tcCh) { g.tc = m.tc; const sv = g.ps[g.server]; sv.ready = null; if (MODELS.ok && b.st === 'toss') startSwing(sv, 'toss', 0); }
+  if (hcCh) {
+    g.hc = m.hc; g.frz = 0; const h = m.lh;
+    if (h) { const p = g.ps[1 - h.k]; p.ready = null; if (h.srv) serveShow(p, h.q); else hitShow(p, h); }
+  }
+  if (pcCh) { g.pc = m.pc; g.frz = 0; if (m.lp) pointShow(1 - m.lp.k, m.lp.why); }
+  if (m.ov && !g.over) endGame();
+}
+// 子機の まいフレーム：じぶんは すぐ うごく、あいては なめらかに おいかける、ボールは 先よみ
+function tickView(dt) {
+  const g = G, me = g.ps[0], op = g.ps[1], b = g.ball;
+  moveMe(me, inputOf(), dt);
+  if (AUTO && !me.ready && incoming(me)) me.ready = { kind: 'hit', t: 0, auto: 1 };
+  const t = g.opT;
+  if (t) {
+    const x0 = op.x, z0 = op.z, k = Math.min(1, dt * 14);
+    op.x += (t.x - op.x) * k; op.z += (t.z - op.z) * k; if (op.swT > .35) op.face = lerpAng(op.face, t.f, Math.min(1, dt * 12)); op.jumpY = Math.max(op.jumpY, t.jy);
+    const kk = Math.min(1, dt * 14); op.vx += ((op.x - x0) / dt - op.vx) * kk; op.vz += ((op.z - z0) / dt - op.vz) * kk; op.mv = Math.hypot(op.vx, op.vz);
+  }
+  for (const p of g.ps) if (p.ready) preSwing(p);
+  // うてる ところに きたら、親機の こたえが くるまで ボールを その ばで まつ（すりぬけ ない ように）
+  if (g.frz > 0) { g.frz -= dt; return; }
+  if (b.st === 'fly' && g.frzHc !== g.hc) for (const p of g.ps) if (p.ready && canHit(p)) { g.frz = .3; g.frzHc = g.hc; return; }
+  stepBall(dt);
+}
+function netFrame(rdt) {
+  const g = G;
+  if (g.host) {
+    g.snT -= rdt;
+    if (g.force || g.snT <= 0) { g.force = false; g.snT = g.over ? .5 : 1 / 30; nsend(snap()); }
+  } else {
+    g.inT -= rdt; g.piT -= rdt;
+    if (g.inT <= 0) { g.inT = 1 / 30; const me = g.ps[0], ip = inputOf(); nsend({ k: 'i', sv: g.sv, x: -R3(me.x), z: -R3(me.z), vx: -R3(me.vx), vz: -R3(me.vz), f: R3(me.face + Math.PI), ax: R3(ip.x), az: R3(ip.z), l: R3(NET ? NET.lat : 0) }); }
+    if (g.piT <= 0) { g.piT = 1; nsend({ k: 'pi', t: performance.now() }); }
+  }
+}
+
 /* ---------- メニュー ---------- */
 function showMenu() {
-  ambience(false);
+  leaveNet(); ambience(false);
   $('gauge').hidden = true;
   G = null; $('btns').innerHTML = ''; PAD.length = 0; $('resOv').hidden = true; $('score').hidden = true; $('rally').textContent = ''; tip('');
   renderMenu(); $('menuOv').hidden = false; layout();
 }
 function renderMenu() {
+  $('modeChips').innerHTML = [['cpu', '🤖', 'CPUと'], ['net', '🌐', 'オンライン 2人']].map(([m, e, n]) => `<button data-m="${m}" class="${m === MODE ? 'on' : ''}"><big>${e}</big>${n}</button>`).join('');
+  $('modeChips').querySelectorAll('button').forEach(b => b.onclick = () => { MODE = b.dataset.m; Kit.store.set('tennis:mode', MODE); Kit.sfx('tap'); renderMenu(); });
+  $('cpuOpts').style.display = MODE === 'cpu' ? 'grid' : 'none';
+  if (!$('mStart').disabled) $('mStart').textContent = MODE === 'net' ? 'へやを つくる・はいる' : 'しあい かいし！';
   $('cChips').innerHTML = [1, 2, 3].map(l => `<button data-l="${l}" class="${l === CPU ? 'on' : ''}">${CPU_LV[l].n}</button>`).join('');
   $('pChips').innerHTML = [3, 5, 7].map(n => `<button data-n="${n}" class="${n === PTS ? 'on' : ''}">${n}てん</button>`).join('');
   $('aChips').innerHTML = [[0, 'じぶんで おす'], [1, 'じどう（らくらく）']].map(([v, n]) => `<button data-a="${v}" class="${v === AUTO ? 'on' : ''}">${n}</button>`).join('');
@@ -1006,7 +1186,7 @@ function renderMenu() {
 }
 ttsLabel();
 $('mTts').onclick = () => { useTTS = !useTTS; Kit.store.set('tennis:tts', useTTS); ttsLabel(); Kit.sfx('tap'); if (useTTS) speak('よしっ'); };
-$('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); newGame(); };
+$('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); if (MODE === 'net') openNet(); else newGame(); };
 
 Kit.bar({ id: 'tennis', title: '🎾 テニス たいけつ', help: `
   <p>てまえの あか（じぶん）と おくの あお（CPU）の テニス。さきに きめた てんを とったら かち。</p>
@@ -1022,15 +1202,16 @@ Kit.bar({ id: 'tennis', title: '🎾 テニス たいけつ', help: `
     <li>アウト（コートの そと）・ネット・2かい バウンドで あいての てん</li>
     <li>メニューで じぶんの キャラ（リオ・ポコ・ミナト・ハヤテ）を えらべる。あいては ランダム</li>
     <li>「じどう（らくらく）」に すると、ボタンを おさなくても ふって くれる</li>
+    <li>オンライン 2人：べつの スマホと たいせん。へやを つくった 人が てんすうを きめる。どちらも じぶんが てまえに 見えるよ</li>
     <li>キーボード：WASD／やじるしで はしる、スペースで うつ、Kで ロブ</li>
     <li style="list-style:none;font-size:.8em;opacity:.7">キャラクター：KayKit Adventurers（Kay Lousberg・CC0）</li>
   </ul>` });
 showMenu(); requestAnimationFrame(frame);
 { const st = $('mStart'), lab = st.textContent; st.disabled = true; st.textContent = 'よみこみ中…';
-  const done = () => { st.disabled = !RD; st.textContent = lab; };
+  const done = () => { st.disabled = !RD; renderMenu(); const jc = RD && window.Net && Net.joinCode(); if (jc) { MODE = 'net'; renderMenu(); openNet(jc); } };
   Promise.race([loadModels(), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 20000))]).then(done, e => { console.warn('model', e); done(); }); }
 if (!RD) { $('noGL').hidden = false; $('mStart').disabled = true; }
-if (location.hash === '#debug') window.__t = { get G() { return G; }, newGame, press, tick, modelPerson, impact, juice, FLASH };
+if (location.hash === '#debug') window.__t = { get G() { return G; }, get NET() { return NET; }, newGame, press, tick, modelPerson, impact, juice, FLASH, onNet, startNet };
 </script>
 </body>
 </html>
