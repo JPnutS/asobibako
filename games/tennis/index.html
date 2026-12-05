@@ -814,7 +814,7 @@ function modelPerson(name, lefty) {
     const src = MODELS.scenes[name]; const m = MODELS.cache[name + (lefty ? '' : 'L')] ? null : src;
     const model = m || cloneSkinned(src);
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
-    const box = new THREE.Box3().setFromObject(model), hgt = box.max.y - box.min.y, sc = 1.65 / hgt;
+    const sc = 1.17;   // 4人とも おなじ ほね（リグ）なので おなじ 大きさで
     const inner = new THREE.Group(); inner.add(model); inner.scale.set(lefty ? -sc : sc, sc, sc);
     const root = new THREE.Group(); root.add(inner);
     const hs = model.getObjectByName('handslotr'); hs.children.filter(o => o.name === 'racket').forEach(o => hs.remove(o)); const rk = makeRacket(); rk.name = 'racket'; rk.rotation.x = Math.PI; hs.add(rk);
