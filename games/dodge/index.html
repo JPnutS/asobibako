@@ -467,7 +467,8 @@ function holdBy(p) {
 function stepBall(dt) {
   const b = G.ball;
   if (b.st === 'held') {
-    const p = b.owner; b.x = p.x + Math.sin(p.face) * .45; b.z = p.z + Math.cos(p.face) * .45; b.y = p.y + 1.15;
+    const p = b.owner; if (CH.ok) { b.x = p.x + Math.sin(p.face) * .3 - Math.cos(p.face) * .34; b.z = p.z + Math.cos(p.face) * .3 + Math.sin(p.face) * .34; b.y = p.y + .85; }   // よこに もって うしろからも 見えるように
+    else { b.x = p.x + Math.sin(p.face) * .45; b.z = p.z + Math.cos(p.face) * .45; b.y = p.y + 1.15; }
     return;
   }
   if (b.st === 'pass') {
@@ -770,7 +771,7 @@ function build3D() {
   for (const p of G.ps) {
     const P = makePerson(teamLook(p.k, p.look, p.i % 4));
     P.root.scale.setScalar(1.55); scene.add(P.root); PEOPLE.push(P);
-    if (CH.ok) { P.M = makeChar(TEAM_MODELS[p.i % 4], { tint: TEAMS[p.k].c, height: 1.15 }); P.root.add(P.M.root); P.body.visible = false; P.lx = p.x; P.lz = p.z; }
+    if (CH.ok) { P.M = makeChar(['rogue', 'barbarian', 'hooded', 'rogue'][p.i % 4], { tint: TEAMS[p.k].c, height: .88 }); P.root.add(P.M.root); P.body.visible = false; P.lx = p.x; P.lz = p.z; }
   }
 }
 /* ---------- ボール ---------- */
@@ -841,7 +842,7 @@ function poseModel(P, p, t, dt) {
   P.air = p.y > .05;
   if (P.air && p.st !== 'hit') M.set('jair', .1, 1.2);
   else M.loco8(P.vx, P.vz, p.face, p.dashing ? DASH : RUN);
-  M.arms = hold && !p.windup ? (M.hA || (M.hA = { l: V3(.35, .2, 1), r: V3(-.35, .2, 1), w: .85 })) : null;
+  M.arms = hold && !p.windup ? (M.hA || (M.hA = { l: V3(.2, .3, 1), r: V3(-1, .45, .5), w: .8 })) : null;
   M.update(dt);
   // おくの 人は 大きめ・てまえの 人は 小さめ（てまえの 人で かくれないように）
   M.root.scale.setScalar(clamp(1 + p.x / 11 * .3, .72, 1.3));
@@ -893,7 +894,7 @@ function render3D(t, dt) {
       const col = SP[b.sp].col;
       for (let k = 0; k < 2; k++) { const tr = trail[trailI++ % trail.length]; tr.life = .35; tr.s.visible = true; tr.s.material.color.set(col); tr.s.position.set(b.x + rnd(-.1, .1), b.y + rnd(-.1, .1), b.z + rnd(-.1, .1)); }
       BALL.scale.setScalar(1.25 + Math.sin(t * 40) * .1);
-    } else BALL.scale.setScalar(1);
+    } else BALL.scale.setScalar(1.45);
     for (const p of G.ps) if (p.dashing && Math.random() < dt * 30) { const d = dust[dustI++ % dust.length]; d.life = .4; d.m.visible = true; d.m.position.set(p.x, .1, p.z); d.vx = rnd(-1, 1); d.vz = rnd(-1, 1); d.m.scale.setScalar(.12); }
   }
   for (const tr of trail) { if (tr.life <= 0) continue; tr.life -= dt; const k = tr.life / .35; tr.s.scale.setScalar(.9 * k + .1); tr.s.material.opacity = k; if (tr.life <= 0) tr.s.visible = false; }
