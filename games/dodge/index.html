@@ -118,6 +118,7 @@
       <li>もって いない とき：🧤キャッチ（ボールが くる しゅんかんに）・⤴️ジャンプで よける</li>
       <li>あたったら 外野へ。外野から あてると 内野に もどれる</li>
     </ul>
+    <div class="lbl">あいて</div><div class="chips c2" id="modeChips" style="grid-template-columns:1fr 1fr"></div>
     <div id="cpuOpts" style="display:grid;gap:10px"><div class="lbl">CPUの つよさ</div><div class="chips" id="cChips" style="grid-template-columns:repeat(3,1fr)"></div></div>
     <div class="best" id="mBest"></div>
     <button class="btn main" id="mStart">しあい かいし！</button>
@@ -125,6 +126,7 @@
   <div class="over" id="resOv" hidden><div class="card" id="resCard"></div></div>
 </div>
 <script src="../../common/kit.js"></script>
+<script src="../../common/net.js"></script>
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
 import { loadChars, makeChar, makeFx, makeSnd, makeShake, TEAM_MODELS, CH } from '../../common/chars3d.js';
@@ -165,13 +167,16 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------- じょうたい ---------- */
 let G = null;
-let MODE = 'cpu', CPU = Kit.store.get('dodge:cpu', 2);
+let MODE = Kit.store.get('dodge:mode', 'cpu'), CPU = Kit.store.get('dodge:cpu', 2), NET = null;
+if (MODE !== 'cpu' && MODE !== 'net') MODE = 'cpu';
 function newGame(cfg) {
-  const mode = cfg.mode, auto = !!cfg.auto;
+  const mode = cfg.mode, auto = !!cfg.auto, net = cfg.net || null;
   G = { mode, auto, lv: CPU_LV[cfg.cpu || 2], lvN: cfg.cpu || 2, t: -2.6, lastCd: 4, over: false, acc: 0, ff: cfg.ff || 1, ps: [], stats: [{ out: 0, catch: 0 }, { out: 0, catch: 0 }], ballOwnerT: 0,
-    teams: TEAMS.map((T, k) => ({ k, T, sgn: T.sgn, human: !auto && (k === 0 || mode === 'two'), ctl: null, pa: false, pb: false })) };
+    net: !!net, host: !net || net.host, view: !!net && !net.host, oppName: cfg.oppName || '', evq: [], evs: 0, evSeen: 0, bsq: 0, snT: 0, inT: 0, piT: 0, frz: 0,
+    teams: TEAMS.map((T, k) => ({ k, T, sgn: T.sgn, human: !auto && (k === 0 || mode === 'two' || !!net), remote: !!net && k === 1, ctl: null, pa: false, pb: false })) };
   for (const tm of G.teams) {
-    MEMBERS[tm.k].forEach((m, i) => {
+    // オンラインの 子機は 親機と おなじ なまえに（じぶんの チームが てまえ・あか）
+    (G.view ? MEMBERS[1 - tm.k] : MEMBERS[tm.k]).forEach((m, i) => {
       const inf = i < 3, s = tm.sgn;
       const p = { i: G.ps.length, tm, k: tm.k, sgn: s, name: m.n, sp: m.sp, inf, st: 'ok', stT: 0, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, face: 0, mv: 0, walkPh: 0,
         catchAge: 9, catchCD: 0, jumpCD: 0, dashT: 0, dashing: false, throwT: 0, holdT: 0, plan: null, def: null, home: null, tx: 0, tz: 0, look: m };
@@ -227,18 +232,19 @@ addEventListener('keydown', e => {
   if (!G) return;
   const c = e.code;
   if (/^(Key[WASD]|Arrow)/.test(c)) { KEYS.add(c); e.preventDefault(); }
-  for (const tm of G.teams) if (tm.human) {
-    const K = tm.T.keys, solo = G.mode === 'cpu';
+  for (const tm of G.teams) if (tm.human && !tm.remote) {
+    const K = tm.T.keys, solo = G.mode === 'cpu' || G.net;
     if (!e.repeat && (K.a.includes(c) || solo && (c === 'Space' || c === 'KeyJ'))) { tm.pa = true; e.preventDefault(); }
     if (!e.repeat && (K.b.includes(c) || solo && (c === 'KeyK' || c === 'KeyX'))) { tm.pb = true; e.preventDefault(); }
   }
 });
 addEventListener('keyup', e => KEYS.delete(e.code));
 function inputOf(tm) {
+  if (tm.remote) { const n = G.rin; return n ? { x: -n.ax, z: -n.az } : { x: 0, z: 0 }; }   // 子機の スティック（むきを なおす）
   const s = PAD.find(q => q.tm === tm); let x = s ? s.x : 0, y = s ? s.y : 0;
   const K = tm.T.keys, kx = (KEYS.has(K.right) ? 1 : 0) - (KEYS.has(K.left) ? 1 : 0), ky = (KEYS.has(K.down) ? 1 : 0) - (KEYS.has(K.up) ? 1 : 0);
   if (kx || ky) { x = kx; y = ky; }
-  if (G.mode === 'cpu' && tm.k === 0) { const a = (KEYS.has('ArrowRight') ? 1 : 0) - (KEYS.has('ArrowLeft') ? 1 : 0), b = (KEYS.has('ArrowDown') ? 1 : 0) - (KEYS.has('ArrowUp') ? 1 : 0); if (a || b) { x = a; y = b; } }
+  if ((G.mode === 'cpu' || G.net) && tm.k === 0) { const a = (KEYS.has('ArrowRight') ? 1 : 0) - (KEYS.has('ArrowLeft') ? 1 : 0), b = (KEYS.has('ArrowDown') ? 1 : 0) - (KEYS.has('ArrowUp') ? 1 : 0); if (a || b) { x = a; y = b; } }
   const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
   return { x: -y, z: x };   // カメラは あかチームの うしろ：がめんの 上 ＝ あいての ほう（+x）
 }
@@ -263,10 +269,13 @@ function pickCtl(tm) {
 }
 
 /* ---------- まいフレーム（1/120 びょう） ---------- */
-function tick() {
-  const dt = STEP; G.t += dt;
+function countdown() {
   if (G.t < 0) { const cd = Math.ceil(-G.t); if (cd !== G.lastCd && cd <= 3) { G.lastCd = cd; banner(String(cd), 600); if (snd()) Kit.tone(600, .1, { type: 'square', vol: .1 }); } }
   else if (G.lastCd !== 0) { G.lastCd = 0; banner('ファイト！', 800); if (snd()) Kit.tone(900, .18, { type: 'square', vol: .12 }); }
+}
+function tick() {
+  const dt = STEP; G.t += dt;
+  countdown();
   for (const tm of G.teams) if (tm.human) tm.ctl = pickCtl(tm);
   for (const p of G.ps) stepPlayer(p, dt);
   for (const tm of G.teams) { tm.pa = false; tm.pb = false; }
@@ -306,12 +315,21 @@ function stepPlayer(p, dt) {
     } else {
       p.dashT = 0; p.dashing = false;
       if (p.tm.pa && p.catchCD <= 0 && p.inf) { p.catchAge = 0; p.catchCD = .55; }
-      if (p.tm.pb && p.y === 0 && p.jumpCD <= 0) { p.vy = 6.2; p.jumpCD = .35; if (snd()) Kit.tone(420, .08, { type: 'triangle', vol: .06, slide: 200 }); }
+      if (p.tm.pb && p.y === 0 && p.jumpCD <= 0) { p.vy = 6.2; p.jumpCD = .35; p.jumps = (p.jumps || 0) + 1; if (!p.tm.remote && snd()) Kit.tone(420, .08, { type: 'triangle', vol: .06, slide: 200 }); }
     }
   } else {
     const a = aiMove(p, dt); mx = a.x; mz = a.z; spd *= a.s;
   }
   if (p.dashing) spd = DASH;
+  // オンラインの あいてが うごかして いる 子：子機から とどいた いちへ
+  const rc = G.net && G.host && p.tm.remote && isHumanCtl(p) && G.rin && G.rin.ci === p.i ? G.rin : null;
+  if (rc) {
+    const L = clamp(rc.l || 0, 0, .15), x1 = p.x, z1 = p.z, k = Math.min(1, dt * 20);
+    p.x += (rc.x + rc.vx * L - p.x) * k; p.z += (rc.z + rc.vz * L - p.z) * k; p.mv = Math.hypot(rc.vx, rc.vz); if (p.mv > .3) p.walkPh += dt * 11;
+    p.face = lerpAng(p.face, rc.f, Math.min(1, dt * 20)); clampPos(p, x1, z1);
+    if (holder) p.holdT += dt;
+    return;
+  }
   const m = Math.hypot(mx, mz), x0 = p.x, z0 = p.z;
   if (m > .05) {
     const v = Math.min(1, m) * spd; p.x += mx / Math.max(1, m) * v * dt; p.z += mz / Math.max(1, m) * v * dt;
@@ -444,10 +462,14 @@ function releaseThrow(p, special, tg) {
   const lead = Math.hypot(tg.x - from.x, tg.z - from.z) / speed;
   const tx = tg.x + (tg.mv ? Math.sin(tg.face) * tg.mv * lead * .5 : 0), tz = tg.z + (tg.mv ? Math.cos(tg.face) * tg.mv * lead * .5 : 0) + aimErr;
   const to = { x: tx, y: 1.0, z: tz }, dist = Math.hypot(to.x - from.x, to.z - from.z);
-  Object.assign(b, { st: 'fly', live: true, owner: null, team: p.k, thrower: p, target: tg, sp, speed, from, to, t: 0, dur: Math.max(.15, dist / speed), x: from.x, y: from.y, z: from.z });
+  Object.assign(b, { st: 'fly', live: true, owner: null, team: p.k, thrower: p, target: tg, sp, speed, from, to, t: 0, dur: Math.max(.15, dist / speed), x: from.x, y: from.y, z: from.z, grace: null, skipQ: null });
   b.vx = (to.x - from.x) / b.dur; b.vz = (to.z - from.z) / b.dur; b.vy = (to.y - from.y) / b.dur;
   p.throwT = .28; p.holdT = 0; p.plan = null; p.dashing = false; p.dashT = 0; p.face = fwd;
   for (const q of G.ps) q.def = null;
+  ev('thr', p.i, sp || 0); throwShow(p, sp);
+}
+function throwShow(p, sp) {
+  p.throwT = .28;
   SN.whoosh(sp ? .9 : .6, 0, sp ? .35 : .2); SN.thump(.6);
   if (sp) { SHK.kick(.15, .05); banner(`${p.name}の\n${SP[sp].n}！`, 1100); if (snd()) { Kit.tone(180, .45, { type: 'sawtooth', vol: .08, slide: 1000 }); Kit.noise(.4, { vol: .08, freq: 900, filter: 'bandpass' }); } }
   else if (snd()) Kit.noise(.16, { vol: .09, freq: 1300, filter: 'bandpass' });
@@ -457,8 +479,33 @@ function releasePass(p, r) {
   const from = { x: p.x, y: 1.3 + p.y, z: p.z }, to = { x: r.x, y: 1.2, z: r.z }, dist = Math.hypot(to.x - from.x, to.z - from.z);
   Object.assign(b, { st: 'pass', live: false, owner: null, team: p.k, recv: r, from, to, t: 0, dur: Math.max(.3, dist / 13), arc: 1.4 + dist * .2, x: from.x, y: from.y, z: from.z, sp: null });
   p.throwT = .22; p.holdT = 0; p.plan = null; p.dashing = false; p.dashT = 0;
-  if (snd()) Kit.tone(520, .1, { type: 'sine', vol: .07, slide: 200 });
+  ev('pas', p.i); passShow(p);
 }
+function passShow(p) { p.throwT = .22; if (snd()) Kit.tone(520, .1, { type: 'sine', vol: .07, slide: 200 }); }
+function pickSnd() { if (snd()) Kit.tone(700, .06, { type: 'triangle', vol: .08 }); }
+function cutShow(q) { banner('パスカット！', 800); fx('catch', q.x, 1.4, q.z); if (snd()) { Kit.tone(660, .07, { type: 'square', vol: .1 }); Kit.tone(990, .1, { type: 'square', vol: .1, delay: .06 }); } }
+// オンライン：親機で おきた ことを 子機へ（みため・おとは 子機でも だす）
+function ev(...a) { if (!G.net || !G.host) return; G.evq.push([++G.evs, ...a]); if (G.evq.length > 14) G.evq.shift(); G.force = true; }
+function heldPos(b) {
+  const p = b.owner; if (CH.ok) { b.x = p.x + Math.sin(p.face) * .3 - Math.cos(p.face) * .34; b.z = p.z + Math.cos(p.face) * .3 + Math.sin(p.face) * .34; b.y = p.y + .85; }   // よこに もって うしろからも 見えるように
+  else { b.x = p.x + Math.sin(p.face) * .45; b.z = p.z + Math.cos(p.face) * .45; b.y = p.y + 1.15; }
+}
+function flyPos(b) {
+  const sp = b.sp, k = b.t / b.dur;
+  if (k <= 1) {
+    const dx = b.to.x - b.from.x, dz = b.to.z - b.from.z, L = Math.hypot(dx, dz) || 1, px = -dz / L, pz = dx / L;
+    let ox = 0, oy = 0;
+    if (sp === 'wave') ox = Math.sin(k * Math.PI * 3) * 1.8;
+    if (sp === 'zig') oy = Math.sin(k * Math.PI * 4) * .6, ox = (Math.abs((k * 4) % 2 - 1) - .5) * 1.4 * (1 - k);
+    if (sp === 'drop') oy = Math.sin(k * Math.PI) * 3.4;
+    b.x = b.from.x + dx * k + px * ox; b.z = b.from.z + dz * k + pz * ox; b.y = b.from.y + (b.to.y - b.from.y) * k + oy;
+  } else {
+    // まとを すぎたら まっすぐ とんで、だんだん おちる
+    const e = b.t - b.dur;
+    b.x = b.to.x + b.vx * e; b.z = b.to.z + b.vz * e; b.y = b.to.y + b.vy * e - 4 * e * e;
+  }
+}
+function passPos(b) { const k = Math.min(1, b.t / b.dur); b.x = b.from.x + (b.to.x - b.from.x) * k; b.z = b.from.z + (b.to.z - b.from.z) * k; b.y = b.from.y + (b.to.y - b.from.y) * k + Math.sin(k * Math.PI) * b.arc; return k; }
 function holdBy(p) {
   const b = G.ball; b.st = 'held'; b.owner = p; b.live = false; b.sp = null; b.team = p.k; p.holdT = 0; p.plan = null; p.dashT = 0; p.windup = null;
 }
@@ -466,56 +513,48 @@ function holdBy(p) {
 /* ---------- ボール ---------- */
 function stepBall(dt) {
   const b = G.ball;
-  if (b.st === 'held') {
-    const p = b.owner; if (CH.ok) { b.x = p.x + Math.sin(p.face) * .3 - Math.cos(p.face) * .34; b.z = p.z + Math.cos(p.face) * .3 + Math.sin(p.face) * .34; b.y = p.y + .85; }   // よこに もって うしろからも 見えるように
-    else { b.x = p.x + Math.sin(p.face) * .45; b.z = p.z + Math.cos(p.face) * .45; b.y = p.y + 1.15; }
-    return;
-  }
+  if (b.st === 'held') { heldPos(b); return; }
   if (b.st === 'pass') {
-    b.t += dt; const k = Math.min(1, b.t / b.dur);
-    b.x = b.from.x + (b.to.x - b.from.x) * k; b.z = b.from.z + (b.to.z - b.from.z) * k; b.y = b.from.y + (b.to.y - b.from.y) * k + Math.sin(k * Math.PI) * b.arc;
+    b.t += dt; const k = passPos(b);
     if (b.t > .1) for (const q of G.ps) {   // あいての パスは とおり みちに いたら とっちゃう
       if (q.k === b.team || q.st !== 'ok' || Math.hypot(q.x - b.x, q.z - b.z) > .7 || b.y > q.y + 2.4) continue;
-      holdBy(q); G.stats[q.k].catch++; banner('パスカット！', 800); fx('catch', q.x, 1.4, q.z); if (snd()) { Kit.tone(660, .07, { type: 'square', vol: .1 }); Kit.tone(990, .1, { type: 'square', vol: .1, delay: .06 }); } return;
+      holdBy(q); G.stats[q.k].catch++; ev('cut', q.i); cutShow(q); return;
     }
     const r = b.recv;
-    if (r.st === 'ok' && Math.hypot(r.x - b.x, r.z - b.z) < .9 && k > .5) { holdBy(r); if (snd()) Kit.tone(700, .06, { type: 'triangle', vol: .08 }); return; }
+    if (r.st === 'ok' && Math.hypot(r.x - b.x, r.z - b.z) < .9 && k > .5) { holdBy(r); ev('pick'); pickSnd(); return; }
     if (k >= 1) { b.st = 'loose'; b.vx = (b.to.x - b.from.x) / b.dur * .4; b.vz = (b.to.z - b.from.z) / b.dur * .4; b.vy = -2; }
     return;
   }
   if (b.st === 'fly') {
-    b.t += dt;
-    const sp = b.sp, k = b.t / b.dur;
-    if (k <= 1) {
-      const dx = b.to.x - b.from.x, dz = b.to.z - b.from.z, L = Math.hypot(dx, dz) || 1, px = -dz / L, pz = dx / L;
-      let ox = 0, oy = 0;
-      if (sp === 'wave') ox = Math.sin(k * Math.PI * 3) * 1.8;
-      if (sp === 'zig') oy = Math.sin(k * Math.PI * 4) * .6, ox = (Math.abs((k * 4) % 2 - 1) - .5) * 1.4 * (1 - k);
-      if (sp === 'drop') oy = Math.sin(k * Math.PI) * 3.4;
-      b.x = b.from.x + dx * k + px * ox; b.z = b.from.z + dz * k + pz * ox; b.y = b.from.y + (b.to.y - b.from.y) * k + oy;
-    } else {
-      // まとを すぎたら まっすぐ とんで、だんだん おちる
-      const e = b.t - b.dur;
-      b.x = b.to.x + b.vx * e; b.z = b.to.z + b.vz * e; b.y = b.to.y + b.vy * e - 4 * e * e;
+    // オンラインの あいてに あたる ときは、キャッチ・ジャンプの しらせが とどくまで すこし まつ
+    if (b.grace) {
+      const gq = b.grace, q = gq.q, win = b.sp ? .17 : .38; gq.t -= dt;
+      if (q.st === 'ok' && q.catchAge < win) { b.grace = null; caught(q, b); return; }
+      if ((q.jumps || 0) !== gq.j0 || q.st !== 'ok') { b.grace = null; b.skipQ = q; }
+      else { if (gq.t <= 0) { b.grace = null; hitPlayer(q, b); } return; }
     }
+    b.t += dt;
+    const k = b.t / b.dur;
+    flyPos(b);
     b.trail += dt;
     // あたった？ キャッチした？
     for (const q of G.ps) {
-      if (q.k === b.team || !q.inf || q.st !== 'ok') continue;
+      if (q.k === b.team || !q.inf || q.st !== 'ok' || q === b.skipQ) continue;
       if (Math.hypot(q.x - b.x, q.z - b.z) > .62 || b.y < q.y + .1 || b.y > q.y + 1.95) continue;
       const win = b.sp ? .17 : .38;
       if (q.catchAge < win) { caught(q, b); return; }
+      if (G.net && G.host && q.tm.remote && isHumanCtl(q)) { b.grace = { q, t: clamp(G.rlat || 0, 0, .15) + .05, j0: q.jumps || 0 }; return; }
       hitPlayer(q, b); return;
     }
     // なげた がわの 外野が とる
     if (b.t > .2) for (const q of G.ps) {
       if (q.k !== b.team || q.inf || q.st !== 'ok' || q === b.thrower) continue;
-      if (Math.hypot(q.x - b.x, q.z - b.z) < .8 && b.y < 2) { holdBy(q); if (snd()) Kit.tone(700, .06, { type: 'triangle', vol: .08 }); return; }
+      if (Math.hypot(q.x - b.x, q.z - b.z) < .8 && b.y < 2) { holdBy(q); ev('pick'); pickSnd(); return; }
     }
     if (b.y <= BR || Math.abs(b.x) > AX || b.z < AZ0 || b.z > AZ1) {
       const vx = k <= 1 ? (b.to.x - b.from.x) / b.dur : b.vx, vz = k <= 1 ? (b.to.z - b.from.z) / b.dur : b.vz;
       b.st = 'loose'; b.live = false; b.vx = vx * .5; b.vz = vz * .5; b.vy = 3; b.y = Math.max(BR, b.y);
-      if (snd()) Kit.tone(160, .08, { type: 'sine', vol: .12 });
+      ev('gnd'); gndSnd();
     }
     return;
   }
@@ -528,13 +567,17 @@ function stepBall(dt) {
   if (b.noPick > 0) { b.noPick -= dt; return; }
   for (const q of G.ps) {
     if (q.st !== 'ok' || b.y > 1.4 || Math.hypot(q.x - b.x, q.z - b.z) > .7 || !canTake(q, b.x, b.z)) continue;
-    holdBy(q); if (snd()) Kit.tone(600, .05, { type: 'triangle', vol: .07 }); return;
+    holdBy(q); ev('pick'); pickSnd(); return;
   }
 }
+function gndSnd() { if (snd()) Kit.tone(160, .08, { type: 'sine', vol: .12 }); }
 function caught(q, b) {
   holdBy(q); G.stats[q.k].catch++;
   if (b.sp) { q.vx = Math.sign(b.vx || 1) * 0; q.x += Math.sign(b.to.x - b.from.x) * .6; clampPos(q); }
-  if (q.tm.human) Kit.vibrate([15, 25, 30]);
+  ev('cat', q.i); catchShow(q);
+}
+function catchShow(q) {
+  if (q.tm.human && !q.tm.remote) Kit.vibrate([15, 25, 30]);
   q.catchAge = 9; banner('キャッチ！', 700); fx('catch', q.x, 1.2, q.z);
   if (snd()) { Kit.tone(660, .07, { type: 'square', vol: .1 }); Kit.tone(990, .1, { type: 'square', vol: .1, delay: .06 }); }
   SN.catchSnd(1); SN.crowd('wa', .45); if (FX3) FX3.sparks(q.x, 1.3, q.z, '#ffffff', 8, .8);
@@ -545,33 +588,45 @@ function hitPlayer(q, b) {
   q.st = 'hit'; q.inf = false; q.stT = b.sp ? 1.3 : .9; q.vx = dx / L * pw; q.vz = dz / L * pw; q.vy = b.sp ? 6 : 3.5; q.y = Math.max(q.y, .01);
   q.holdT = 0; q.def = null; G.stats[b.team].out++;
   b.st = 'loose'; b.live = false; b.vx = -dx / L * 2.5 + rnd(-1, 1); b.vz = -dz / L * 2.5 + rnd(-1, 1); b.vy = 5; b.noPick = .3;
-  fx('hit', q.x, 1, q.z); boing(); Kit.vibrate && Kit.vibrate(80);
-  SN.smack(b.sp ? 1.2 : .9); SN.crowd(q.tm.human ? 'oh' : 'wa', .6); if (FX3) { FX3.impact(q.x, 1.2, q.z, b.sp ? SP[b.sp].col : '#ffffff', b.sp ? 1.6 : 1.1); FX3.puff(q.x, 0, q.z, 1.3); } SHK.kick(b.sp ? .6 : .3, b.sp ? .06 : 0);
-  if (snd()) Kit.noise(.15, { vol: .14, freq: 400 });
   let msg = `${q.name} アウト！`;
   // 外野から あてたら 内野に もどれる（外野が もう ひとり いる とき）
   if (th && !th.inf && th.st === 'ok' && outs(th.tm).length >= 2 + (q.tm === th.tm ? 0 : 0)) {
     th.inf = true; th.st = 'walk'; const s = th.sgn; th.tx = s < 0 ? -5 : 5; th.tz = clamp(th.z, -3, 3); msg += `\n${th.name} ふっかつ！`;
   }
+  ev('hit', q.i, b.sp || 0, msg); hitShow(q, b.sp, msg);
+}
+function hitShow(q, sp, msg) {
+  fx('hit', q.x, 1, q.z); boing(); Kit.vibrate && Kit.vibrate(80);
+  SN.smack(sp ? 1.2 : .9); SN.crowd(q.k === 0 && q.tm.human ? 'oh' : 'wa', .6); if (FX3) { FX3.impact(q.x, 1.2, q.z, sp ? SP[sp].col : '#ffffff', sp ? 1.6 : 1.1); FX3.puff(q.x, 0, q.z, 1.3); } SHK.kick(sp ? .6 : .3, sp ? .06 : 0);
+  if (snd()) Kit.noise(.15, { vol: .14, freq: 400 });
   banner(msg, 1100);
 }
 function checkEnd() {
   if (G.over) return;
-  for (const tm of G.teams) if (!alive(tm).length) { G.over = true; G.win = opp(tm).k; const g = G; setTimeout(() => { if (G === g) showResult(); }, 1800); banner(`${opp(tm).T.icon} ${opp(tm).T.n}の かち！`, 1600); if (snd()) Kit.sfx('good'); SN.applause(1.2); SN.crowd('wa', 1); return; }
+  for (const tm of G.teams) if (!alive(tm).length) { G.over = true; G.win = opp(tm).k; ev('end', G.win); endShow(); return; }
+}
+function endShow() {
+  const g = G, w = g.win; g.over = true; setTimeout(() => { if (G === g) showResult(); }, 1800);
+  banner(g.net ? (w === 0 ? '🏆 かち！' : 'まけ…') : `${TEAMS[w].icon} ${TEAMS[w].n}の かち！`, 1600); if (snd()) Kit.sfx('good'); SN.applause(1.2); SN.crowd('wa', 1);
 }
 
 /* ---------- おわり ---------- */
 function showResult() {
   $('cnt').hidden = true; PAD.forEach(s => s.el.remove()); PAD.length = 0; $('btns').innerHTML = '';
-  const w = G.win, two = G.mode === 'two', you = w === 0;
+  const w = G.win, two = G.mode === 'two', you = w === 0, net = G.net;
   let title = two ? `${TEAMS[w].icon} ${TEAMS[w].n}の かち！` : you ? 'かち！ おめでとう！' : 'まけちゃった…';
-  if (!two && you) { const key = `dodge:win:${G.lvN}`; Kit.store.set(key, Kit.store.get(key, 0) + 1); }
+  if (!two && !net && you) { const key = `dodge:win:${G.lvN}`; Kit.store.set(key, Kit.store.get(key, 0) + 1); }
   $('resCard').innerHTML = `<div class="ttl">${title}</div>
-    <div class="rank">${G.teams.map(tm => `<div class="${tm.k === w ? 'top' : ''}"><i>${tm.T.icon}</i><span>${two ? tm.T.n : tm.k === 0 ? 'じぶん' : 'CPU'}<p class="legs"><span>アウトに した ${G.stats[tm.k].out}</span><span>キャッチ ${G.stats[tm.k].catch}</span></p></span><b>のこり ${alive(tm).length}</b></div>`).join('')}</div>
+    <div class="rank">${G.teams.map(tm => `<div class="${tm.k === w ? 'top' : ''}"><i>${tm.T.icon}</i><span>${two ? tm.T.n : tm.k === 0 ? 'じぶん' : net ? Kit.esc(G.oppName || 'あいて') : 'CPU'}<p class="legs"><span>アウトに した ${G.stats[tm.k].out}</span><span>キャッチ ${G.stats[tm.k].catch}</span></p></span><b>のこり ${alive(tm).length}</b></div>`).join('')}</div>
     <div class="row"><button class="btn main" id="rAgain">もう一回</button><button class="btn" id="rMenu">もどる</button></div>`;
   if (two || you) setTimeout(() => { Kit.sfx('win'); Kit.confetti(); }, 200);
   $('resOv').hidden = false;
-  $('rAgain').onclick = () => { Kit.sfx('tap'); startLocal(); };
+  $('rAgain').onclick = () => {
+    Kit.sfx('tap');
+    if (!net) return startLocal();
+    if (!NET || NET.room.closed) return showMenu();
+    const bt = $('rAgain'); bt.disabled = true; bt.textContent = 'まってね…'; NET.room.again();
+  };
   $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
 }
 
@@ -596,7 +651,7 @@ function tip(s, ms = 2000) { const e = $('tip'); e.textContent = s; e.classList.
 const PAD = [];
 function buildPad() {
   const box = $('btns'); box.innerHTML = ''; PAD.length = 0;
-  G.teams.filter(t => t.human).forEach(tm => {
+  G.teams.filter(t => t.human && !t.remote).forEach(tm => {
     const el = document.createElement('div'); el.className = 'stick'; el.style.setProperty('--c', tm.T.c); el.style.setProperty('--d', tm.T.d);
     el.innerHTML = `<i class="knob">${G.mode === 'two' ? tm.T.icon : ''}</i>`;
     const a = document.createElement('button'), bb = document.createElement('button');
@@ -662,8 +717,10 @@ let lastT = performance.now(), hudT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
-  if (G && !G.over) { G.acc += dt * G.ff; let n = 0; while (G.acc >= STEP && n < 60) { G.acc -= STEP; tick(); n++; if (G.over) break; } hudT += dt; if (hudT > .1) { hudT = 0; hud(); } }
+  if (G && G.view) { G.acc += dt; let n = 0; while (G.acc >= STEP && n < 60) { G.acc -= STEP; tickView(STEP); n++; } hudT += dt; if (hudT > .1) { hudT = 0; hud(); } }
+  else if (G && !G.over) { G.acc += dt * G.ff; let n = 0; while (G.acc >= STEP && n < 60) { G.acc -= STEP; tick(); n++; if (G.over) break; } hudT += dt; if (hudT > .1) { hudT = 0; hud(); } }
   else if (G) { G.acc += dt; while (G.acc >= STEP) { G.acc -= STEP; for (const p of G.ps) if (p.st === 'hit' || p.st === 'walk' || p.y > 0) stepPlayer(p, STEP); if (G.ball.st !== 'held') stepBall(STEP); } }
+  if (G && G.net) netFrame(dt);
   render3D(now / 1000, dt);
 }
 
@@ -909,12 +966,166 @@ function render3D(t, dt) {
   RD.render(scene, cam);
 }
 
+/* ---------- オンライン たいせん（親機が しあいを すすめる。子機は じぶんの 子を 先に うごかし、ボールは 先よみ） ---------- */
+const R3 = v => Math.round(v * 1000) / 1000;
+const MI = i => (i + 4) % 8;   // 親機と 子機で チームが いれかわる（0〜3 ⇄ 4〜7）
+function openNet(code) {
+  if (!window.Net) { Kit.toast('オンラインが つかえないよ'); return; }
+  Net.open({ game: 'dodge', min: 2, max: 2, joinCode: code, opts: () => ({}), onStart: startNet, onLeave: () => showMenu() });
+}
+function startNet(r) {
+  NET = { room: r, lat: NET ? NET.lat : 0 }; r.onMessage = onNet;
+  const op = r.players[r.me === 0 ? 1 : 0];
+  newGame({ mode: 'net', net: { host: r.isHost }, cpu: CPU, oppName: op && op.name ? op.name : 'あいて' });
+}
+function leaveNet() { if (NET && NET.room && !NET.room.closed) NET.room.close(); NET = null; }
+function nsend(m) { if (G && G.net && NET && NET.room && !NET.room.closed) NET.room.send(Object.assign({ r: NET.room.round }, m)); }
+function onNet(m) {
+  if (!NET || !G || !G.net || m.r !== NET.room.round) return;
+  const g = G;
+  if (g.host) {
+    if (m.k === 'p') { if (m.b === 'a') g.teams[1].pa = true; else g.teams[1].pb = true; }
+    else if (m.k === 'i') { g.rin = m; g.rlat = m.l || 0; }
+    else if (m.k === 'pi') nsend({ k: 'po', t: m.t });
+  } else {
+    if (m.k === 's') applySnap(m);
+    else if (m.k === 'po') { const rtt = (performance.now() - m.t) / 1000; if (rtt >= 0 && rtt < 2) NET.lat = NET.lat ? NET.lat * .7 + rtt / 2 * .3 : rtt / 2; }
+  }
+}
+const pidx = p => (p ? p.i : -1);
+const pt3 = o => (o ? [R3(o.x), R3(o.y), R3(o.z)] : 0);
+function snap() {
+  const g = G, b = g.ball;
+  if (b.st !== g._pst || b.from !== g._pfrom || b.owner !== g._pown) { g.bsq++; g._pst = b.st; g._pfrom = b.from; g._pown = b.owner; }
+  return { k: 's', t: R3(g.t), st: g.stats, ctl: g.teams.map(tm => pidx(tm.ctl)),
+    p: g.ps.map(p => [R3(p.x), R3(p.z), R3(p.y), R3(p.face), p.st === 'ok' ? 0 : p.st === 'hit' ? 1 : 2, p.inf ? 1 : 0, p.dashing ? 1 : 0, p.windup ? (p.windup.kind === 'pass' ? 2 : 1) : 0, R3(Math.min(p.catchAge, 9)), R3(p.mv || 0)]),
+    b: { sq: g.bsq, st: b.st, x: R3(b.x), y: R3(b.y), z: R3(b.z), vx: R3(b.vx || 0), vy: R3(b.vy || 0), vz: R3(b.vz || 0), t: R3(b.t || 0), tm: b.team, ow: pidx(b.owner), tg: pidx(b.target), rc: pidx(b.recv), th: pidx(b.thrower), sp: b.sp || 0, lv: b.live ? 1 : 0, dur: R3(b.dur || 1), arc: R3(b.arc || 0), f: pt3(b.from), to: pt3(b.to) },
+    ev: g.evq };
+}
+// 子機：親機の ようすを うけとる（180°まわして、じぶんの チームが てまえ）
+function applySnap(m) {
+  const g = G; if (!g || !g.view) return;
+  const P = i => (i < 0 ? null : g.ps[MI(i)]), lat = NET ? clamp(NET.lat || 0, 0, .2) : 0;
+  if (Math.abs(g.t - m.t) > .15) g.t = m.t;
+  g.stats = [m.st[1], m.st[0]];
+  g.teams[0].ctl = P(m.ctl[1]); g.teams[1].ctl = P(m.ctl[0]);
+  m.p.forEach((a, hi) => {
+    const p = P(hi), st = ['ok', 'hit', 'walk'][a[4]];
+    p.st = st; p.inf = !!a[5];
+    p.windup = a[7] ? (p.windup || { kind: a[7] === 2 ? 'pass' : 'throw', t: 0 }) : null;
+    if (a[8] < p.catchAge - .1) p.catchAge = a[8];
+    p.tg = { x: -a[0], z: -a[1], y: a[2], f: a[3] + Math.PI, mv: a[9] };
+    if (p !== g.teams[0].ctl) p.dashing = !!a[6];
+    if (!p.synced) { p.synced = true; p.x = p.tg.x; p.z = p.tg.z; p.y = p.tg.y; p.face = p.tg.f; }
+  });
+  const B = m.b, b = g.ball, ch = B.sq !== g.bsq;
+  b.st = B.st; b.team = B.tm == null ? b.team : 1 - B.tm; b.owner = P(B.ow); b.target = P(B.tg); b.recv = P(B.rc); b.thrower = P(B.th);
+  b.sp = B.sp || null; b.live = !!B.lv; b.dur = B.dur; b.arc = B.arc;
+  b.from = B.f ? { x: -B.f[0], y: B.f[1], z: -B.f[2] } : null; b.to = B.to ? { x: -B.to[0], y: B.to[1], z: -B.to[2] } : null;
+  b.vx = -B.vx; b.vz = -B.vz; if (ch || b.st !== 'loose') b.vy = B.vy;
+  const fp = b.st === 'fly' || b.st === 'pass';
+  if (ch) {
+    g.bsq = B.sq; g.frz = 0; b.x = -B.x; b.y = B.y; b.z = -B.z; b.t = B.t + (fp ? lat : 0);
+  } else if (b.st === 'loose') {
+    const ex = -B.x - b.vx * 0, ez = -B.z; if (Math.hypot(ex - b.x, ez - b.z) > .6) { b.x = ex; b.z = ez; b.y = B.y; }
+  } else if (fp && !(g.frz > 0)) {
+    const tt = B.t + lat; if (Math.abs(tt - b.t) > .12) b.t = tt;
+  }
+  for (const e of m.ev) {
+    if (e[0] <= g.evSeen) continue; g.evSeen = e[0];
+    const [, kind, a1, a2, a3] = e;
+    if (kind === 'thr') throwShow(P(a1), a2 || null);
+    else if (kind === 'pas') passShow(P(a1));
+    else if (kind === 'cut') cutShow(P(a1));
+    else if (kind === 'pick') pickSnd();
+    else if (kind === 'gnd') gndSnd();
+    else if (kind === 'cat') { g.frz = 0; catchShow(P(a1)); }
+    else if (kind === 'hit') { g.frz = 0; hitShow(P(a1), a2 || null, a3); }
+    else if (kind === 'end') { g.win = 1 - a1; endShow(); }
+  }
+}
+const canPredict = p => p && p.st === 'ok' && !p.windup && G.t >= 0;
+// 子機の まいフレーム
+function tickView(dt) {
+  const g = G, tm0 = g.teams[0], me = tm0.ctl;
+  g.t += dt; countdown();
+  if (tm0.pa || tm0.pb) guestPress(tm0.pa ? 'a' : 'b');
+  tm0.pa = tm0.pb = false;
+  for (const p of g.ps) {
+    p.catchAge += dt; p.catchCD -= dt; p.throwT = Math.max(0, p.throwT - dt);
+    if (p === me && canPredict(p)) { predictMe(p, dt); continue; }
+    const t = p.tg; if (!t) continue;
+    const k = Math.min(1, dt * 14);
+    p.x += (t.x - p.x) * k; p.z += (t.z - p.z) * k; p.y += (t.y - p.y) * Math.min(1, dt * 25); p.vy = 0;
+    p.face = lerpAng(p.face, t.f, Math.min(1, dt * 12)); p.mv = t.mv; if (p.mv > .3) p.walkPh += dt * 11;
+  }
+  guestBall(dt);
+}
+function predictMe(p, dt) {
+  const b = G.ball, holder = b.st === 'held' && b.owner === p, ip = inputOf(p.tm), mx = ip.x, mz = ip.z, m = Math.hypot(mx, mz);
+  if (holder) { const fwd = p.inf ? -p.sgn * mx : m; if (m > .7 && fwd > .4) p.dashT += dt; else p.dashT = 0; p.dashing = p.dashT > .3; }
+  else { p.dashT = 0; p.dashing = false; }
+  if (p.y > 0 || p.vy > 0) { p.vy -= GRAV * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } }
+  const spd = p.dashing ? DASH : RUN, x0 = p.x, z0 = p.z;
+  if (m > .05) { const v = Math.min(1, m) * spd; p.x += mx / Math.max(1, m) * v * dt; p.z += mz / Math.max(1, m) * v * dt; p.mv = v; p.walkPh += dt * (p.dashing ? 16 : 11); p.face = Math.atan2(mx, mz); }
+  else { p.mv = 0; const tx = holder ? (p.inf ? -p.sgn * 5 : p.x - p.sgn * 3) : b.x, tz = holder ? p.z * .5 : b.z; p.face = lerpAng(p.face, faceTo(p, tx, tz), Math.min(1, dt * 10)); }
+  clampPos(p, x0, z0);
+  const kk = Math.min(1, dt * 14); p.pvx = (p.pvx || 0) + ((p.x - x0) / dt - (p.pvx || 0)) * kk; p.pvz = (p.pvz || 0) + ((p.z - z0) / dt - (p.pvz || 0)) * kk;
+  const t = p.tg; if (t && Math.hypot(t.x - p.x, t.z - p.z) > 3) { p.x = t.x; p.z = t.z; }   // おおきく ずれたら 親機に あわせる
+}
+// 子機の ボタン：親機へ おくる。キャッチ・ジャンプの うごきは すぐ じぶんの がめんで
+function guestPress(w) {
+  nsend({ k: 'p', b: w });
+  const me = G.teams[0].ctl, b = G.ball; if (!canPredict(me) || b.st === 'held' && b.owner === me) return;
+  if (w === 'a' && me.inf && me.catchCD <= 0) { me.catchAge = 0; me.catchCD = .55; }
+  if (w === 'b' && me.y === 0) { me.vy = 6.2; if (snd()) Kit.tone(420, .08, { type: 'triangle', vol: .06, slide: 200 }); }
+}
+function guestBall(dt) {
+  const g = G, b = g.ball;
+  if (b.st === 'held') { if (b.owner) heldPos(b); return; }
+  if (b.st === 'fly' && b.from) {
+    if (g.frz > 0) { g.frz -= dt; return; }
+    b.t += dt; flyPos(b); b.trail = (b.trail || 0) + dt;
+    // だれかに とどいたら、親機の こたえ（キャッチ／アウト）が くるまで その ばで まつ
+    if (g.frzSq !== g.bsq) for (const q of g.ps) {
+      if (q.k === b.team || !q.inf || q.st !== 'ok') continue;
+      if (Math.hypot(q.x - b.x, q.z - b.z) > .62 || b.y < q.y + .1 || b.y > q.y + 1.95) continue;
+      g.frz = .4; g.frzSq = g.bsq; break;
+    }
+    return;
+  }
+  if (b.st === 'pass' && b.from) { b.t += dt; passPos(b); return; }
+  b.vy -= GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+  if (b.y < BR) { b.y = BR; if (b.vy < -1.5) b.vy = -b.vy * .45; else b.vy = 0; const f = Math.max(0, 1 - dt * 1.6); b.vx *= f; b.vz *= f; }
+  if (Math.abs(b.x) > AX) { b.x = Math.sign(b.x) * AX; b.vx *= -.5; }
+  if (b.z < AZ0) { b.z = AZ0; b.vz *= -.5; } if (b.z > AZ1) { b.z = AZ1; b.vz *= -.5; }
+}
+function netFrame(dt) {
+  const g = G;
+  if (g.host) {
+    g.snT -= dt;
+    if (g.force || g.snT <= 0) { g.force = false; g.snT = g.over ? .5 : 1 / 30; nsend(snap()); }
+  } else {
+    g.inT -= dt; g.piT -= dt;
+    if (g.inT <= 0) {
+      g.inT = 1 / 30; const me = g.teams[0].ctl, ip = inputOf(g.teams[0]);
+      const msg = { k: 'i', ci: -1, ax: R3(ip.x), az: R3(ip.z), l: R3(NET ? NET.lat : 0) };
+      if (canPredict(me)) Object.assign(msg, { ci: MI(me.i), x: -R3(me.x), z: -R3(me.z), vx: -R3(me.pvx || 0), vz: -R3(me.pvz || 0), f: R3(me.face + Math.PI) });
+      nsend(msg);
+    }
+    if (g.piT <= 0) { g.piT = 1; nsend({ k: 'pi', t: performance.now() }); }
+  }
+}
+
 /* ---------- メニュー ---------- */
 function showMenu() {
-  G = null; SN.amb(null); $('btns').innerHTML = ''; PAD.length = 0; $('cnt').hidden = true; $('resOv').hidden = true; $('rot').hidden = true; tip('');
+  leaveNet(); G = null; SN.amb(null); $('btns').innerHTML = ''; PAD.length = 0; $('cnt').hidden = true; $('resOv').hidden = true; $('rot').hidden = true; tip('');
   renderMenu(); $('menuOv').hidden = false; layout();
 }
 function renderMenu() {
+  $('modeChips').innerHTML = [['cpu', '🤖', 'CPUと'], ['net', '🌐', 'オンライン 2人']].map(([m, e, n]) => `<button data-m="${m}" class="${m === MODE ? 'on' : ''}"><big>${e}</big>${n}</button>`).join('');
+  $('modeChips').querySelectorAll('button').forEach(b => b.onclick = () => { MODE = b.dataset.m; Kit.store.set('dodge:mode', MODE); Kit.sfx('tap'); renderMenu(); });
+  if (!$('mStart').disabled) $('mStart').textContent = MODE === 'net' ? 'へやを つくる・はいる' : 'しあい かいし！';
   $('cChips').innerHTML = [1, 2, 3].map(l => `<button data-l="${l}" class="${l === CPU ? 'on' : ''}">${CPU_LV[l].n}</button>`).join('');
   $('cpuOpts').style.display = MODE === 'cpu' ? 'grid' : 'none';
   const w = [1, 2, 3].map(l => Kit.store.get(`dodge:win:${l}`, 0));
@@ -922,7 +1133,7 @@ function renderMenu() {
   $('cChips').querySelectorAll('button').forEach(b => b.onclick = () => { CPU = +b.dataset.l; Kit.store.set('dodge:cpu', CPU); Kit.sfx('tap'); renderMenu(); });
 }
 function startLocal() { newGame({ mode: MODE, cpu: CPU }); }
-$('mStart').onclick = async () => { Kit.sfx('tap'); Kit.audio(); if (!CH.ok) { const e = $('mStart'), t0 = e.textContent; e.textContent = 'よみこみ中…'; e.disabled = true; await loadChars(); e.textContent = t0; e.disabled = false; } startLocal(); };
+$('mStart').onclick = async () => { Kit.sfx('tap'); Kit.audio(); if (!CH.ok) { const e = $('mStart'), t0 = e.textContent; e.textContent = 'よみこみ中…'; e.disabled = true; await loadChars(); e.textContent = t0; e.disabled = false; } if (MODE === 'net') openNet(); else startLocal(); };
 
 Kit.bar({ id: 'dodge', title: '🏐 ドッジボール たいけつ', help: `
   <p>あかチームと あおチームの ドッジボール！ 1チーム 4人（内野 3人・外野 1人）。あいての 内野を ぜんいん 外野に したら かち。</p>
@@ -932,11 +1143,13 @@ Kit.bar({ id: 'dodge', title: '🏐 ドッジボール たいけつ', help: `
     <li>🔥ひっさつ シュート：ボールを もって あいての ほうへ はしり（ダッシュ）、そのまま なげる。ロケット・なみなみ・ジグザグ・ドロップの 4しゅるい。キャッチ しにくい</li>
     <li>もって いない とき：🧤キャッチは ボールが とどく しゅんかんに おす。⤴️ジャンプで よけられる（ドロップは よけられない）</li>
     <li>あたったら 外野へ。外野から あいてに あてると 内野に もどれる（外野が もう ひとり いる とき）</li>
+    <li>オンライン 2人：べつの スマホと たいせん。どちらの スマホでも じぶんの チームが てまえの あかに 見えるよ</li>
     <li>じぶんは てまえの あかチーム、おくが CPUの あおチーム。ジョイスティックの 上が あいての ほう。キーボードは WASD か やじるし＋スペース（なげる）・K（パス）</li>
   </ul>` });
 showMenu(); requestAnimationFrame(frame);
 if (!RD) { $('noGL').hidden = false; $('mStart').disabled = true; }
-if (location.hash === '#debug') window.__t = { get G() { return G; }, newGame, tick, throwBall, passBall, KEYS, alive, outs };
+if (location.hash === '#debug') window.__t = { get G() { return G; }, get NET() { return NET; }, newGame, tick, throwBall, passBall, KEYS, alive, outs, startNet, onNet };
+{ const jc = RD && window.Net && Net.joinCode(); if (jc) { MODE = 'net'; renderMenu(); loadChars().then(() => openNet(jc), () => openNet(jc)); } }
 </script>
 </body>
 </html>
