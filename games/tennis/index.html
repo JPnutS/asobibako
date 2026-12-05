@@ -150,6 +150,7 @@
 <script src="../../common/kit.js"></script>
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
+import { GLTFLoader } from '../../common/vendor/GLTFLoader.js';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv = $('cv');
 const snd = () => Kit.settings.sound;
@@ -158,9 +159,9 @@ const TAU = Math.PI * 2, STEP = 1 / 120;
 const HL = 10, HW = 4.1, SL = 5.5, NETH = .9, BR = .1, GRAV = 9.8;   // コート：たて ±9（x）、よこ ±3.3（z）、サービスライン 5
 const RUN = 5.2, REACH = 1.5;
 const CPU_LV = [null,
-  { n: 'よわい', who: 'のんびり ポコ', spd: .72, react: .45, q: [.35, .85], miss: .12, look: { top: '#5ec8ff', topD: '#2a8fd0', hair: '#6a3a1a', cap: '#2a8fd0' } },
-  { n: 'ふつう', who: 'げんき ミナト', spd: .88, react: .28, q: [.55, 1], miss: .05, look: { top: '#2f8cf0', topD: '#1a5cb0', hair: '#1a1210', cap: '#1a5cb0', pony: 1 } },
-  { n: 'つよい', who: 'つよい ハヤテ', spd: 1.02, react: .14, q: [.75, 1], miss: .015, look: { top: '#3b4bd8', topD: '#1e2a8a', hair: '#2a1a10', cap: '#ffd23a' } },
+  { n: 'よわい', who: 'のんびり ポコ', model: 'barbarian', spd: .72, react: .45, q: [.35, .85], miss: .12, look: { top: '#5ec8ff', topD: '#2a8fd0', hair: '#6a3a1a', cap: '#2a8fd0' } },
+  { n: 'ふつう', who: 'げんき ミナト', model: 'mage', spd: .88, react: .28, q: [.55, 1], miss: .05, look: { top: '#2f8cf0', topD: '#1a5cb0', hair: '#1a1210', cap: '#1a5cb0', pony: 1 } },
+  { n: 'つよい', who: 'つよい ハヤテ', model: 'knight', spd: 1.02, react: .14, q: [.75, 1], miss: .015, look: { top: '#3b4bd8', topD: '#1e2a8a', hair: '#2a1a10', cap: '#ffd23a' } },
 ];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -176,7 +177,7 @@ const SPS = {
   rainbow: { n: '🌈 にじいろ ロブ', col: '#ffffff' },
   thunder: { n: '⚡ いなずま スマッシュ', col: '#ffe14a' },
 };
-function mkPlayer(k) { return { k, sgn: k ? 1 : -1, x: k ? HL : -HL, z: 0, face: k ? -Math.PI / 2 : Math.PI / 2, mv: 0, walkPh: 0, ready: null, swT: 9, swDir: 1, swKind: 'fore', jumpY: 0, lefty: k ? CPU === 3 : !!LEFTY, react: 0, tx: 0, tz: 0, cpuShot: null }; }
+function mkPlayer(k) { return { k, sgn: k ? 1 : -1, x: k ? HL : -HL, z: 0, face: k ? -Math.PI / 2 : Math.PI / 2, mv: 0, walkPh: 0, ready: null, anim: {}, vx: 0, vz: 0, swT: 9, swDir: 1, swKind: 'fore', jumpY: 0, lefty: k ? CPU === 3 : !!LEFTY, react: 0, tx: 0, tz: 0, cpuShot: null }; }
 function newGame() {
   G = { ps: [mkPlayer(0), mkPlayer(1)], pts: [0, 0], ball: { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, st: 'dead', last: -1, bounces: 0, sp: false, spin: 0 },
     phase: 'serve', server: 0, wait: .8, rally: 0, maxRally: 0, acc: 0, lv: CPU, aims: 0, winners: 0, gauge: [0, 0], sps: 0 };
@@ -187,7 +188,7 @@ const totalPts = () => G.pts[0] + G.pts[1];
 function setupServe() {
   const g = G, s = Math.floor(totalPts() / 2) % 2; g.server = s; g.phase = 'serve'; g.rally = 0;
   const side = totalPts() % 2 ? -1 : 1;  // じぶんから みて 右 → 左 と こうたい
-  for (const p of g.ps) { p.ready = null; p.swT = 9; p.cpuShot = null; }
+  for (const p of g.ps) { p.ready = null; p.swT = 9; p.cpuShot = null; stopSwing(p); }
   const sv = g.ps[s], rc = g.ps[1 - s];
   sv.x = sv.sgn * (HL + .4); sv.z = side * 1.2 * (s ? -1 : 1);
   rc.x = rc.sgn * (HL + .2); rc.z = -sv.z * .9;
@@ -236,7 +237,7 @@ function tick() {
   if (g.ball.st === 'toss' && g.server === 0 && g.ball.vy < 0 && g.ball.y < 2) serveHit(g.ps[0], 'hit', .45);   // おさなくても かるく うつ
 }
 function movePlayer(p, mx, mz, spd, dt) {
-  const m = Math.hypot(mx, mz);
+  const m = Math.hypot(mx, mz), x0 = p.x, z0 = p.z;
   if (m > .05) {
     const v = Math.min(1, m) * spd; p.x += mx / Math.max(1, m) * v * dt; p.z += mz / Math.max(1, m) * v * dt; p.mv = v; p.walkPh += dt * 11;
     if (p.swT > .35) p.face = lerpAng(p.face, Math.atan2(mx, mz), Math.min(1, dt * 12));
@@ -244,6 +245,10 @@ function movePlayer(p, mx, mz, spd, dt) {
     p.mv = 0; const b = G.ball; if (p.swT > .35) p.face = lerpAng(p.face, faceTo(p, b.x, b.z), Math.min(1, dt * 6));
   }
   const ax = Math.abs(p.x); p.x = p.sgn * clamp(ax * Math.sign(p.x * p.sgn || 1), .7, HL + 5.5); p.z = clamp(p.z, -HW - 4, HW + 4);
+  // はやさ（アニメ よう）：なめらかに
+  const k = Math.min(1, dt * 14); p.vx = (p.vx || 0) + ((p.x - x0) / dt - (p.vx || 0)) * k; p.vz = (p.vz || 0) + ((p.z - z0) / dt - (p.vz || 0)) * k;
+  // 3Dモデルの ときは いつも ネットの ほうを むいて よこ走り
+  if (MODELS.ok && p.swT > .35) { const b = G.ball, net = p.k ? -Math.PI / 2 : Math.PI / 2, tb = faceTo(p, b.x, b.z); let d = tb - net; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; p.face = lerpAng(p.face, net + clamp(d, -.6, .6) * .5, Math.min(1, dt * 8)); }
 }
 function lerpAng(a, b, k) { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * k; }
 function stepMe(p, dt) {
@@ -253,6 +258,7 @@ function stepMe(p, dt) {
   if (!locked && g.phase !== 'over') movePlayer(p, ip.x, ip.z, RUN, dt);
   else if (locked) { p.z = clamp(p.z + ip.z * 2.5 * dt, -HW + .3, HW - .3); p.mv = 0; }
   if (AUTO && !p.ready && incoming(p)) p.ready = { kind: 'hit', t: 0, auto: 1 };
+  if (p.ready) preSwing(p);
   if (p.ready) {
     if (canHit(p)) return swingHit(p);
     // ボールが かえって くる まで まつ。ラリーで ない ときや とおりすぎた ときは からぶり
@@ -261,6 +267,17 @@ function stepMe(p, dt) {
   }
 }
 function incoming(p) { const b = G.ball; return b.st === 'fly' && b.last !== p.k && b.last >= 0 && !(b.bounces >= 2); }
+// ボールが とどく すこし まえに ふりはじめる（アニメの ため）
+function preSwing(p) {
+  const b = G.ball; if (!MODELS.ok || p.anim.swing || !incoming(p) || G.serveFly && b.bounces === 0) return;
+  const vx = b.vx; if (Math.abs(vx) < .5) return;
+  const tc = (p.x - b.x) / vx; if (!(tc > 0 && tc < .3)) return;
+  // tc びょうご の ボール
+  let y = b.y + b.vy * tc - .5 * GRAV * tc * tc; if (y < BR) y = Math.abs(y) * .7 + BR;
+  const z = b.z + b.vz * tc; if (Math.abs(z - p.z) > REACH + .4) return;
+  const side = (z - p.z) * (p.k ? -1 : 1) * (p.lefty ? -1 : 1);
+  startSwing(p, y > 1.9 ? 'smash' : side >= 0 ? 'fore' : 'back', tc);
+}
 // うてるか：ボールが ちかくて、いちばん ちかづいた しゅんかん
 function canHit(p) {
   const b = G.ball; if (!incoming(p)) return false;
@@ -293,6 +310,7 @@ function stepCpu(p, dt) {
   if (incoming(p)) {
     if (p.react < L.react) p.react += dt;
     else {
+      preSwing(p);
       if (!p.cpuShot) p.cpuShot = predict(p);
       if (p.cpuShot) { tx = p.cpuShot.x - p.sgn * .35; tz = p.cpuShot.z + (p.cpuShot.z > p.z ? -.25 : .25); }
     }
@@ -328,7 +346,7 @@ function predict(p) {
 function inCourt(x, z, sgn) { return x * sgn > 0 && Math.abs(x) <= HL + .05 && Math.abs(z) <= HW + .05; }
 
 /* ---------- ボール ---------- */
-function toss(p) { const b = G.ball; b.st = 'toss'; b.x = p.x + p.sgn * -.2; b.z = p.z + .25 * (p.k ? -1 : 1); b.y = 1.5; b.vx = b.vz = 0; b.vy = 5.2; p.ready = null; }
+function toss(p) { if (MODELS.ok) startSwing(p, 'toss', 0); const b = G.ball; b.st = 'toss'; b.x = p.x + p.sgn * -.2; b.z = p.z + .25 * (p.k ? -1 : 1); b.y = 1.5; b.vx = b.vz = 0; b.vy = 5.2; p.ready = null; }
 function serveHit(p, kind, auto) {
   const g = G, b = g.ball, o = g.ps[1 - p.k];
   const hq = auto ? auto : clamp(1 - Math.abs(b.y - 2.6) / 1.4, .3, 1);
@@ -338,7 +356,7 @@ function serveHit(p, kind, auto) {
   const tz = clamp(zc, sideZ > 0 ? .4 : -HW + .4, sideZ > 0 ? HW - .4 : -.4), tx = o.sgn * rnd(SL - 1.4, SL - .5);
   launch(b, p, tx, tz, 11 + hq * 6 + (p.k ? g.lv : 0), 'hit');
   b.last = p.k; b.bounces = 0; b.st = 'fly'; b.sp = false; b.spk = null; b.az = 0; g.serveFly = true; p.swKind = 'serve'; g.phase = 'rally'; g.rally = 0;
-  p.swT = 0; p.swDir = 1; p.face = p.k ? -Math.PI / 2 : Math.PI / 2; pon(hq);
+  p.swT = 0; p.swDir = 1; p.face = p.k ? -Math.PI / 2 : Math.PI / 2; if (MODELS.ok) startSwing(p, 'serve', 0); pon(hq);
 }
 function hitBall(p, o) {
   const g = G, b = g.ball, opp = g.ps[1 - p.k], sp = o.sp;
@@ -362,6 +380,7 @@ function hitBall(p, o) {
   p.swT = 0; p.swKind = o.kind === 'smash' ? 'smash' : side >= 0 ? 'fore' : 'back'; p.swDir = side >= 0 ? 1 : -1;
   p.face = p.k ? -Math.PI / 2 : Math.PI / 2;
   if (p.swKind === 'smash') p.jumpY = clamp(b.y - 2.2, 0, 1) + .25;
+  if (MODELS.ok && (!p.anim.swing || p.anim.swing.kind !== p.swKind)) startSwing(p, p.swKind, 0);
   // ゲージ
   if (sp) { g.gauge[p.k] = 0; if (p.k === 0) g.sps++; }
   else g.gauge[p.k] = Math.min(1, g.gauge[p.k] + .17 + (o.q > .8 ? .1 : 0) + (o.kind === 'smash' ? .12 : 0));
@@ -418,7 +437,7 @@ function inService(x, z, sgn) { return x * sgn > 0 && Math.abs(x) <= SL + .05 &&
 function point(k, why) {
   const g = G, b = g.ball; if (g.phase === 'point') return;
   if (b.st === 'fly') b.st = 'out';
-  g.pts[k]++; g.phase = 'point'; g.wait = 1.7; (g.log = g.log || []).push(k + ':' + why + ' last=' + b.last + ' r=' + g.rally + ' q=' + (g.lastQ || 0).toFixed(2));
+  g.pts[k]++; g.phase = 'point'; g.wait = 1.7; if (MODELS.ok) { startSwing(g.ps[k], 'cheer', 0); } (g.log = g.log || []).push(k + ':' + why + ' last=' + b.last + ' r=' + g.rally + ' q=' + (g.lastQ || 0).toFixed(2));
   const big = k === 0 ? (why === 'エース！' ? 'エース！' : why === 'アウト！' || why === 'ネット！' ? why + '\nじぶんの てん' : 'ポイント！') : why;
   banner(big, 1300);
   if (k === 0) { Kit.sfx('good'); if (g.rally >= 1 && why === 'エース！') g.winners++; talk(why === 'エース！' ? 'いいじゃん！' : 'よしっ', 2); if (why !== 'エース！') laugh(); }
@@ -648,9 +667,91 @@ function build3D() {
   const looks = [{ top: '#ff4a3d', topD: '#c0281e', pants: '#ffffff', shoe: '#ffffff', cap: '#c0281e', hair: '#4a2a14', band: 1 },
     Object.assign({ pants: '#ffffff', shoe: '#ffffff', band: 1 }, CPU_LV[G.lv].look)];
   for (const p of G.ps) {
+    if (MODELS.ok) { const P = modelPerson(p.k ? CPU_LV[G.lv].model : 'rogue', p.lefty); scene.add(P.root); PEOPLE.push(P); p.anim = { P }; continue; }
     const P = makePerson(looks[p.k]); const rk = makeRacket(); rk.position.set(0, -.3, 0); rk.scale.setScalar(1.6); (p.lefty ? P.arms[1] : P.arms[0]).add(rk); P.racket = rk;
     P.root.scale.setScalar(1.35); scene.add(P.root); PEOPLE.push(P);
   }
+}
+/* ---------- 3D キャラクター（KayKit Adventurers, CC0） ---------- */
+const MODELS = { ok: false, scenes: {}, clips: {}, cache: {} };
+const MODEL_NAMES = ['rogue', 'barbarian', 'mage', 'knight'];
+// みどりの ふくを あかに（じぶん）
+function recolor(mat, fn) {
+  const img = mat.map && mat.map.image; if (!img) return;
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const o = fn(a[i], a[i + 1], a[i + 2]); if (o) { a[i] = o[0]; a[i + 1] = o[1]; a[i + 2] = o[2]; } }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.flipY = mat.map.flipY; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = mat.map.magFilter; t.minFilter = mat.map.minFilter; mat.map = t; mat.needsUpdate = true;
+}
+const greenToRed = (r, g, b) => { if (g > r * 1.15 && g > b * 1.05 && g > 60) { const v = g / 255; return [Math.min(255, 255 * v * 1.15), Math.round(r * .55), Math.round(b * .5)]; } return null; };
+async function loadModels() {
+  const L = new GLTFLoader();
+  const gl = await Promise.all(MODEL_NAMES.map(n => L.loadAsync(`models/${n}.glb`)));
+  gl.forEach((g, i) => { MODELS.scenes[MODEL_NAMES[i]] = g.scene; });
+  for (const c of gl[0].animations) MODELS.clips[c.name] = c;
+  gl[0].scene.traverse(o => { if (o.isMesh && o.material && !o.material._rc) { recolor(o.material, greenToRed); o.material._rc = 1; } });
+  MODELS.ok = true;
+}
+function modelPerson(name, lefty) {
+  const key = name + (lefty ? 'L' : '');
+  let P = MODELS.cache[key];
+  if (!P) {
+    const src = MODELS.scenes[name]; const m = MODELS.cache[name + (lefty ? '' : 'L')] ? null : src;
+    const model = m || cloneSkinned(src);
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
+    const box = new THREE.Box3().setFromObject(model), hgt = box.max.y - box.min.y, sc = 1.65 / hgt;
+    const inner = new THREE.Group(); inner.add(model); inner.scale.set(lefty ? -sc : sc, sc, sc);
+    const root = new THREE.Group(); root.add(inner);
+    const hs = model.getObjectByName('handslotr'); hs.children.filter(o => o.name === 'racket').forEach(o => hs.remove(o)); const rk = makeRacket(); rk.name = 'racket'; rk.rotation.x = Math.PI; hs.add(rk);
+    root.updateMatrixWorld(true); const ws = new THREE.Vector3(); hs.getWorldScale(ws); rk.scale.setScalar(1.8 / Math.abs(ws.y));
+    const mixer = new THREE.AnimationMixer(model), A = {};
+    for (const [k, n] of Object.entries({ idle: '2H_Melee_Idle', run: 'Running_A', back: 'Walking_Backwards', sl: 'Running_Strafe_Left', sr: 'Running_Strafe_Right', fore: '1H_Melee_Attack_Slice_Horizontal', bh: '2H_Melee_Attack_Slice', chop: '1H_Melee_Attack_Chop', cheer: 'Cheer' })) A[k] = mixer.clipAction(MODELS.clips[n]);
+    for (const k of ['idle', 'run', 'back', 'sl', 'sr']) { A[k].play(); A[k].setEffectiveWeight(k === 'idle' ? 1 : 0); }
+    for (const k of ['fore', 'bh', 'chop', 'cheer']) { A[k].setLoop(THREE.LoopOnce); A[k].clampWhenFinished = true; }
+    P = MODELS.cache[key] = { model: true, root, mixer, A, lefty };
+  }
+  return P;
+}
+// SkinnedMesh を ふくめて コピー（ひだりきき よう）
+function cloneSkinned(src) {
+  const map = new Map(), clone = src.clone(true);
+  const walk = (a, b) => { map.set(a, b); for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]); }; walk(src, clone);
+  clone.traverse(o => { if (o.isSkinnedMesh) { const s0 = [...map.entries()].find(([a, b]) => b === o)[0]; o.skeleton = new THREE.Skeleton(s0.skeleton.bones.map(bn => map.get(bn)), s0.skeleton.boneInverses); o.bind(o.skeleton, s0.bindMatrix); } });
+  return clone;
+}
+// スイング：ボールに あたる しゅんかんが ちょうど あうように はじめる
+const SW = { fore: { a: 'fore', c: .45, ts: 1.7, e: .75 }, back: { a: 'bh', c: .55, ts: 1.7, e: .85 }, smash: { a: 'chop', c: .55, ts: 1.8, e: .85 }, serve: { a: 'chop', c: .55, ts: 1.9, e: .85 }, toss: { a: 'chop', c: .32, ts: .9, e: 9 }, cheer: { a: 'cheer', c: 0, ts: 1.1, e: 1.6 } };
+function startSwing(p, kind, tc) {
+  const P = p.anim.P; if (!P) return; const C = SW[kind], act = P.A[C.a];
+  if (p.anim.swing && p.anim.swing.act !== act) p.anim.swing.act.stop();
+  const t0 = kind === 'serve' && p.anim.swing && p.anim.swing.kind === 'toss' ? p.anim.swing.act.time : kind === 'toss' || kind === 'cheer' ? 0 : Math.max(0, C.c - tc * C.ts);
+  act.reset(); act.time = t0; act.timeScale = C.ts; act.setEffectiveWeight(1); act.play();
+  p.anim.swing = { kind, act, w: p.anim.swing ? 1 : 0, out: false, C };
+}
+function stopSwing(p) { if (p.anim && p.anim.swing) { p.anim.swing.act.stop(); p.anim.swing = null; } }
+function animModel(P, p, dt) {
+  const sw = p.anim.swing; let ws = 0;
+  if (sw) {
+    if (sw.kind === 'toss' && sw.act.time >= sw.C.c) sw.act.timeScale = 0;
+    if (!sw.out && sw.act.time >= Math.min(sw.C.e, sw.act.getClip().duration - .02)) sw.out = true;
+    sw.w = clamp(sw.w + (sw.out ? -dt / .15 : dt / .06), 0, 1);
+    if (sw.out && sw.w <= 0) { sw.act.stop(); p.anim.swing = null; } else { sw.act.setEffectiveWeight(sw.w); ws = sw.w; }
+  }
+  const v = Math.hypot(p.vx, p.vz), th = p.face, f = p.vx * Math.sin(th) + p.vz * Math.cos(th), r = -p.vx * Math.cos(th) + p.vz * Math.sin(th);
+  const s = clamp(v / (RUN * .7), 0, 1), af = Math.abs(f), ar = Math.abs(r), sum = af + ar || 1, L = 1 - ws;
+  const right = P.lefty ? 'sl' : 'sr', left = P.lefty ? 'sr' : 'sl';
+  const W = { idle: 1 - s, run: f > 0 ? s * af / sum : 0, back: f < 0 ? s * af / sum : 0, [right]: r > 0 ? s * ar / sum : 0, [left]: r < 0 ? s * ar / sum : 0 };
+  const rate = clamp(v / (RUN * .75), .6, 1.4);
+  for (const k of ['idle', 'run', 'back', 'sl', 'sr']) { P.A[k].setEffectiveWeight((W[k] || 0) * L); if (k !== 'idle') P.A[k].timeScale = rate; }
+  P.mixer.update(dt);
+  // からだの ひねり（うしろから みても フォア／バックが わかるように）
+  let yaw = 0;
+  if (sw && (sw.kind === 'fore' || sw.kind === 'back')) {
+    const u = clamp((sw.act.time - sw.C.c) / .4, -1, 1), e = (u + 1) / 2, sm = e * e * (3 - 2 * e);
+    yaw = (sw.kind === 'fore' ? -1.1 + 1.6 * sm : 1.1 - 1.6 * sm) * (P.lefty ? -1 : 1) * sw.w;
+  }
+  return yaw;
 }
 const ballTex = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#d8f03a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.beginPath(); for (let x = 0; x <= w; x += 2) g.lineTo(x, h / 2 + Math.sin(x / w * TAU * 2) * h * .3); g.stroke(); });
 const BALL = mesh(SPH(BR * 1.6, 20, 14), new THREE.MeshStandardMaterial({ map: ballTex, roughness: .6 })); scene.add(BALL);
@@ -681,8 +782,9 @@ function fitCam(w, h) {
     if (FITP.every(p => { _v.copy(p).project(cam); return Math.abs(_v.x) < .99 && _v.y < top && _v.y > bot; })) break;
   }
 }
-function posePerson(P, p, t) {
+function posePerson(P, p, t, dt) {
   P.root.visible = true;
+  if (P.model) { P.root.position.set(p.x, p.jumpY, p.z); const yaw = animModel(P, p, dt); P.root.rotation.set(0, p.face + yaw, 0); return; }
   P.root.position.set(p.x, p.jumpY, p.z); P.root.rotation.set(0, p.face, 0);
   const sw = Math.sin(p.walkPh) * Math.min(1, p.mv / RUN) * .9;
   P.legs.forEach((l, s) => { l.rotation.x = p.jumpY > .05 ? (s ? .6 : -.4) : s ? sw : -sw; });
@@ -709,7 +811,7 @@ function render3D(t, dt) {
   PEOPLE.forEach(P => P.root.visible = false);
   BALL.visible = BSH.visible = !!G; LAND.visible = false; MRING.visible = false;
   if (G) {
-    G.ps.forEach((p, i) => posePerson(PEOPLE[i], p, t));
+    G.ps.forEach((p, i) => posePerson(PEOPLE[i], p, t, dt));
     const b = G.ball, me = G.ps[0];
     let oz = 0; if (b.st === 'fly' && b.spk === 'thunder' && b.bounces === 0) oz = Math.sin(b.t * 38) * .55 * Math.max(0, 1 - b.t / (b.flyT || 1));
     BALL.position.set(b.x, b.y, b.z + oz); BALL.rotation.x += dt * 14; BALL.rotation.z += dt * 6;
@@ -761,10 +863,14 @@ Kit.bar({ id: 'tennis', title: '🎾 テニス たいけつ', help: `
     <li>アウト（コートの そと）・ネット・2かい バウンドで あいての てん</li>
     <li>「じどう（らくらく）」に すると、ボタンを おさなくても ふって くれる</li>
     <li>キーボード：WASD／やじるしで はしる、スペースで うつ、Kで ロブ</li>
+    <li style="list-style:none;font-size:.8em;opacity:.7">キャラクター：KayKit Adventurers（Kay Lousberg・CC0）</li>
   </ul>` });
 showMenu(); requestAnimationFrame(frame);
+{ const st = $('mStart'), lab = st.textContent; st.disabled = true; st.textContent = 'よみこみ中…';
+  const done = () => { st.disabled = !RD; st.textContent = lab; };
+  Promise.race([loadModels(), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 20000))]).then(done, e => { console.warn('model', e); done(); }); }
 if (!RD) { $('noGL').hidden = false; $('mStart').disabled = true; }
-if (location.hash === '#debug') window.__t = { get G() { return G; }, newGame, press, tick };
+if (location.hash === '#debug') window.__t = { get G() { return G; }, newGame, press, tick, modelPerson };
 </script>
 </body>
 </html>
