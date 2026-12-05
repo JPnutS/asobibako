@@ -876,12 +876,13 @@ function camFollow(dt) {
   const p = camTarget(), portrait = VW < VH, vs = G.vs;
   const back = portrait ? 5.0 : 4.6, hgt = portrait ? 5.6 : 4.4;   // たかめから 見おろして、さきの いしが キャラに かくれないように
   const lx = vs ? p.lane.x : 0, cx = lx, rel = p.x - lx;   // じぶんの レーンの まうしろ（1人プレイと おなじ）
-  const ty = Math.max(TOP, Math.min(p.y, TOP + 1.2));
+  const ty = TOP;   // ジャンプで カメラが 上下しない（引いたり 寄ったり 見えないように）
   const want = new THREE.Vector3(cx + rel * .45, ty + hgt, p.z + back);
   // ばねで おいかける（うごきはじめも とまる ときも なめらかに）
-  { const K = p.st === 'fall' ? 5 : 22, c = 2 * Math.sqrt(K); camVel.x += ((want.x - camPos.x) * K - camVel.x * c) * dt; camVel.y += ((want.y - camPos.y) * K - camVel.y * c) * dt; camVel.z += ((want.z - camPos.z) * K - camVel.z * c) * dt; camPos.addScaledVector(camVel, dt); }
+  // まえ・うしろは キャラに ぴったり ついていく（おくれると 引いたり 寄ったり 見えて きもちわるい）。よこと 高さだけ なめらかに
+  { const K = p.st === 'fall' ? 5 : 22, c = 2 * Math.sqrt(K); camVel.x += ((want.x - camPos.x) * K - camVel.x * c) * dt; camVel.y += ((want.y - camPos.y) * K - camVel.y * c) * dt; camPos.x += camVel.x * dt; camPos.y += camVel.y * dt; if (p.st === 'fall') camPos.z += (want.z - camPos.z) * Math.min(1, dt * 3); else camPos.z = want.z; }
   const look = new THREE.Vector3(cx + rel * .6, ty, p.z - (portrait ? 8.5 : 9));
-  camLook.lerp(look, Math.min(1, dt * 6));
+  camLook.x += (look.x - camLook.x) * Math.min(1, dt * 6); camLook.y += (look.y - camLook.y) * Math.min(1, dt * 6); camLook.z = camPos.z - (want.z - look.z);
   cam.position.copy(camPos);
   cam.lookAt(camLook);
   { const zm = SHK.apply(cam, dt); if (Math.abs(cam.zoom - 1 - zm) > 1e-4) { cam.zoom = 1 + zm; cam.updateProjectionMatrix(); } }
