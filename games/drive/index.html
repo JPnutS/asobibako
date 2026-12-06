@@ -582,7 +582,7 @@ function stepCar(dt) {
   const acc = IN.acc || KEYS.has('ArrowUp') || KEYS.has('KeyW'), brk = IN.brk || KEYS.has('ArrowDown') || KEYS.has('KeyS');
   c.thr += ((acc ? 1 : 0) - c.thr) * Math.min(1, dt * 6); c.brk = brk ? 1 : 0;
   // はやさ
-  const vmax = c.gear > 0 ? 70 / KMH : 12 / KMH, sgn = c.gear;
+  const vmax = c.gear > 0 ? 120 / KMH : 12 / KMH, sgn = c.gear;
   let a = 0;
   // バック：とまって いる ときだけ 出る「バック」ボタンを おしている あいだ うしろへ
   const rev = (IN.rev || KEYS.has('KeyB')) && !acc && !brk;
@@ -592,8 +592,8 @@ function stepCar(dt) {
     else { a = c.v < 0 ? Math.min(-c.v / dt, brk ? 7.5 : 4) : 0; if (c.v >= -.01) { c.v = 0; a = 0; c.gear = 1; hud(); } }
     c.v += a * dt; a = 0; c.bpT = (c.bpT || 0) + dt; if (c.v < -.2 && c.bpT > .5) { c.bpT = 0; if (snd()) Kit.tone(1400, .12, { type: 'sine', vol: .05 }); }
   } else {
-    if (c.thr > .05 && !brk) a += c.thr * 3.2 * (1 - Math.abs(c.v) / vmax);
-    a -= Math.sign(c.v) * ((c.thr > .05 ? .25 : .9) + .006 * c.v * c.v);
+    if (c.thr > .05 && !brk) a += c.thr * 4.2 * (1 - Math.pow(Math.abs(c.v) / vmax, 1.6));
+    a -= Math.sign(c.v) * ((c.thr > .05 ? .2 : .9) + .002 * c.v * c.v);
     if (brk) a -= Math.sign(c.v) * 7.5;
   }
   const v0 = c.v; c.v += a * dt; if (Math.sign(c.v) !== Math.sign(v0) && v0 !== 0 && !(c.thr > .05 && !brk)) c.v = 0;
@@ -937,7 +937,7 @@ function engStop() { if (!ENG.o) return; const { o, o2, g, a } = ENG; g.gain.set
 
 /* ---------- がめん ---------- */
 let VIEW = Kit.store.get('drive:view', 0);
-function layout() { if (!RD) return; const r = stage.getBoundingClientRect(); RD.setPixelRatio(Math.min(1.3, devicePixelRatio || 1)); RD.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.fov = r.width < r.height ? 68 : 52; cam.updateProjectionMatrix(); placeCtl(r); const ms = Math.min(150, r.width * .32); $('mini').style.width = $('mini').style.height = ms + 'px'; }
+function layout() { if (!RD) return; const r = stage.getBoundingClientRect(); RD.setPixelRatio(Math.min(1.3, devicePixelRatio || 1)); RD.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.fov = cam.userData.base = r.width < r.height ? 68 : 52; cam.updateProjectionMatrix(); placeCtl(r); const ms = Math.min(150, r.width * .32); $('mini').style.width = $('mini').style.height = ms + 'px'; }
 addEventListener('resize', layout);
 let lastT = performance.now(), hudT = 0, miniT = 0;
 function frame(now) {
@@ -967,6 +967,7 @@ function render(t, dt) {
     else { const s = Math.sin(c.h), co = Math.cos(c.h), rx = -co * .38, rz = s * .38; cam.position.set(c.x + s * .1 + rx, 1.32, c.z + co * .1 + rz); _lk.set(c.x + s * 20 + rx, 1.0, c.z + co * 20 + rz); }
     cam.position.x += (Math.random() - .5) * sh; cam.position.y += (Math.random() - .5) * sh;
     cam.lookAt(_lk);
+    { const f = (cam.userData.base || 52) + Math.min(14, Math.max(0, Math.abs(c.v) * KMH - 35) * .16); if (Math.abs(f - cam.fov) > .05) { cam.fov = f; cam.updateProjectionMatrix(); } }
     sun.position.set(c.x - 25, 50, c.z + 18); sun.target.position.set(c.x, 0, c.z);
   } else {
     const a = t * .08; cam.position.set(Math.sin(a) * 70, 45, Math.cos(a) * 70); cam.lookAt(0, 0, 0); sun.position.set(-25, 60, 18); sun.target.position.set(0, 0, 0);
