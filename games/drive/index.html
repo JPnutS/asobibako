@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>あんぜん ドライブ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; background: #bfe8ff; }
+  .stage { flex: 1; position: relative; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: absolute; z-index: 3; pointer-events: none; }
+  .nav { left: 8px; top: 8px; display: flex; align-items: center; gap: 8px; background: rgba(20,60,110,.88); color: #fff; border-radius: 16px; padding: 6px 12px 6px 8px; max-width: calc(100% - 170px); box-shadow: 0 3px 0 rgba(0,0,0,.2); }
+  .nav .ar { font-size: 2.1rem; line-height: 1; width: 2.6rem; text-align: center; }
+  @media (orientation: portrait) { .nav b { font-size: .92rem !important; } .nav .ar { font-size: 1.7rem !important; width: 2rem !important; } }
+  .nav b { display: block; font: 900 1.05rem 'Zen Maru Gothic', sans-serif; }
+  .nav small { display: block; font: 700 .78rem 'Zen Maru Gothic', sans-serif; opacity: .9; }
+  .score { left: 8px; top: 72px; background: rgba(255,255,255,.92); color: #1f4a6a; border-radius: 99px; padding: 3px 12px; font: 900 .95rem 'Zen Maru Gothic', sans-serif; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
+  .score b { font: 400 1.2rem 'Dela Gothic One', sans-serif; color: #ff7a1a; }
+  #mini { right: 8px; top: 8px; width: 150px; height: 150px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.3); background: #6fae5a; }
+  .meter { left: 50%; transform: translateX(-50%); bottom: 10px; display: flex; align-items: center; gap: 8px; background: rgba(20,30,45,.85); color: #fff; border-radius: 18px; padding: 4px 12px; }
+  .meter .kmh { font: 400 1.9rem 'Dela Gothic One', sans-serif; min-width: 2.2em; text-align: right; }
+  .meter .kmh.over { color: #ff5a4a; animation: blink .3s infinite alternate; }
+  .meter small { font: 900 .75rem 'Zen Maru Gothic', sans-serif; opacity: .8; }
+  .meter .lim { width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 5px solid #e8262a; color: #1f3a8a; display: grid; place-items: center; font: 400 1rem 'Dela Gothic One', sans-serif; }
+  .meter .gear { font: 400 1.2rem 'Dela Gothic One', sans-serif; color: #7dffb0; }
+  .meter .gear.r { color: #ffb13d; }
+  @keyframes blink { to { opacity: .5; } }
+  .viol { left: 50%; top: 30%; transform: translate(-50%, 0) scale(.7); background: #fff; border: 4px solid #e8262a; border-radius: 18px; padding: 8px 16px; text-align: center; opacity: 0; transition: opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); max-width: 88%; }
+  .viol.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .viol b { display: block; font: 900 1.3rem 'Zen Maru Gothic', sans-serif; color: #c0281e; }
+  .viol b i { font-style: normal; color: #fff; background: #e8262a; border-radius: 99px; padding: 0 8px; margin-left: 6px; font-size: 1rem; }
+  .viol small { display: block; font: 700 .85rem 'Zen Maru Gothic', sans-serif; color: #1f4a6a; }
+  .viol.good { border-color: #16a34a; } .viol.good b { color: #16a34a; }
+  .tip { left: 50%; top: 22%; transform: translateX(-50%); background: rgba(31,74,106,.88); color: #fff; font: 900 .95rem 'Zen Maru Gothic', sans-serif; border-radius: 99px; padding: 7px 16px; white-space: nowrap; transition: opacity .3s; }
+  .tip.off { opacity: 0; }
+  /* そうさ */
+  .wheel { position: absolute; z-index: 4; border-radius: 50%; touch-action: none; }
+  .wheel svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+  .ped { position: absolute; z-index: 4; appearance: none; border: 4px solid #fff; border-radius: 16px; color: #fff; font: 900 .78rem 'Zen Maru Gothic', sans-serif; white-space: nowrap; letter-spacing: -.5px; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 5px 0 rgba(0,0,0,.25); touch-action: none; }
+  .ped big { font-size: 1.6rem; line-height: 1.1; }
+  .ped.acc { background: linear-gradient(160deg, #3ad17a, #138a4a); }
+  .ped.brk { background: linear-gradient(160deg, #ff6a5a, #c0281e); }
+  .ped.down { filter: brightness(.85); box-shadow: 0 1px 0 rgba(0,0,0,.25); transform: translateY(3px); }
+  .sbtn { position: absolute; z-index: 4; appearance: none; border: 3px solid #fff; border-radius: 14px; background: rgba(20,30,45,.8); color: #fff; font: 900 .9rem 'Zen Maru Gothic', sans-serif; display: grid; place-items: center; touch-action: none; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .sbtn.on { background: #ff9a1a; animation: blink .4s infinite alternate; }
+  .sbtn.gr { font: 400 1.1rem 'Dela Gothic One', sans-serif; }
+  .nogl { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); z-index: 7; background: #fff; color: #c0392b; font-weight: 900; padding: 10px 16px; border-radius: 14px; }
+  .over { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 14px; overflow: auto; background: rgba(31,74,106,.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .card { width: min(440px, 100%); background: #f6fbff; color: #1f4a6a; border-radius: 26px; padding: 18px 16px; display: grid; gap: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .card h2 { margin: 0; text-align: center; font: 400 1.9rem 'Dela Gothic One', sans-serif; color: #2f8cf0; -webkit-text-stroke: 1.5px #0a3a7a; }
+  .card p { margin: 0; line-height: 1.7; font-weight: 700; font-size: .95rem; }
+  .how { margin: 0; padding-left: 1.2em; line-height: 1.75; font-size: .9rem; font-weight: 700; }
+  .btn { appearance: none; border: none; border-radius: 14px; font: 900 1.1rem 'Zen Maru Gothic', sans-serif; padding: 12px; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,.15); background: #fff; color: #1f4a6a; }
+  .btn.main { background: linear-gradient(135deg, #4ab0ff, #2f6cf0); color: #fff; box-shadow: 0 4px 0 #1a4aa8; }
+  .btn:disabled { opacity: .6; }
+  .row { display: flex; gap: 8px; } .row .btn { flex: 1; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chips button { appearance: none; border: 3px solid #d6e8f6; background: #fff; border-radius: 14px; padding: 8px 2px; font: 900 .9rem 'Zen Maru Gothic', sans-serif; color: #1f4a6a; cursor: pointer; }
+  .chips button big { display: block; font-size: 1.3rem; }
+  .chips button.on { border-color: #2f8cf0; background: #e6f2ff; box-shadow: 0 0 0 2px #2f8cf0 inset; }
+  .lbl { font-weight: 900; font-size: .9rem; color: #5b7a96; }
+  .best { text-align: center; font-weight: 900; color: #5b7a96; font-size: .9rem; }
+  .big { text-align: center; font: 400 3.2rem 'Dela Gothic One', sans-serif; line-height: 1; color: #ff7a1a; }
+  .big small { font: 900 1rem 'Zen Maru Gothic', sans-serif; color: #5b7a96; }
+  .stars { text-align: center; font-size: 2rem; letter-spacing: 4px; }
+  .ttl { text-align: center; font: 400 1.5rem 'Dela Gothic One', sans-serif; color: #2f8cf0; }
+  .vl { display: grid; gap: 6px; max-height: 36vh; overflow: auto; }
+  .vl div { background: #fff; border-radius: 12px; padding: 7px 10px; box-shadow: 0 2px 0 #d6e8f6; font-weight: 900; font-size: .9rem; }
+  .vl div small { display: block; font-weight: 700; color: #5b7a96; font-size: .8rem; }
+  .vl div i { font-style: normal; float: right; color: #e8262a; }
+  .vl .ok { color: #16a34a; text-align: center; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="hud nav" id="nav" hidden><div class="ar" id="navAr">⬆️</div><div><b id="navT"></b><small id="navS"></small></div></div>
+  <div class="hud score" id="score" hidden></div>
+  <canvas class="hud" id="mini" width="300" height="300" hidden></canvas>
+  <div class="hud meter" id="meter" hidden><span class="gear" id="gear">D</span><span class="kmh" id="kmh">0</span><small>km/h</small><span class="lim" id="lim">30</span></div>
+  <div class="hud viol" id="viol"><b id="violB"></b><small id="violS"></small></div>
+  <div class="hud tip off" id="tip"></div>
+  <div id="ctl"></div>
+  <div class="nogl" id="noGL" hidden>3Dが うごかないよ。アプリを とじて ひらきなおしてね</div>
+  <div class="over" id="menuOv"><div class="card">
+    <h2>あんぜん ドライブ</h2>
+    <p>町の 中を 車で うんてんして、もくてきちまで ぶじに とどけよう。レースじゃ ないよ。こうつう ルールを まもって、ていねいに はしるほど 点が のこる！</p>
+    <ul class="how">
+      <li>🟢アクセルで すすむ・🔴ブレーキで とまる。ハンドルを まわして まがる</li>
+      <li>車は 道の <b>左がわ</b>。赤しんごうと「止まれ」では 停止線で とまろう</li>
+      <li>まがる まえに 💡ウインカー。横断歩道に 人が いたら とまって まつ</li>
+      <li>スピードは 30km/h（大通りは 40km/h）まで</li>
+      <li>もくてきちに ついたら、ピンクの ところに 左に よせて とまる</li>
+    </ul>
+    <div class="lbl">町の ようす</div><div class="chips" id="lvChips"></div>
+    <div class="best" id="mBest"></div>
+    <button class="btn main" id="mStart">しゅっぱつ！</button>
+  </div></div>
+  <div class="over" id="resOv" hidden><div class="card" id="resCard"></div></div>
+</div>
+<script src="../../common/kit.js"></script>
+<script type="module">
+import * as THREE from '../../common/vendor/three.module.min.js';
+import { loadChars, makeChar, TEAM_MODELS, CH } from '../../common/chars3d.js';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cv = $('cv');
+const snd = () => Kit.settings.sound;
+const TAU = Math.PI * 2, STEP = 1 / 60;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerpAng = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * k; };
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- 町の きまり ---------- */
+// 道は ごばんの め。x＝ひがし、z＝みなみ。車は 左がわ通行
+const N = 5, B = 56, OFF = (N - 1) * B / 2, RW = 3.4, LANE = 1.7, SW = 2.6, BOXE = RW + .4;
+const NX = i => i * B - OFF;
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];               // 0ひがし 1みなみ 2にし 3きた
+const leftOf = d => [DIRS[d][1], -DIRS[d][0]];                 // すすむ むきの 左
+const headOf = d => Math.atan2(DIRS[d][0], DIRS[d][1]);        // rotation.y
+const KMH = 3.6;
+const LEVELS = [null,
+  { n: 'れんしゅう', i: '🔰', cars: 0, peds: .5, len: [2, 4] },
+  { n: 'ふつう', i: '🚗', cars: 9, peds: 1, len: [4, 6] },
+  { n: 'にぎやか', i: '🏙️', cars: 18, peds: 1.6, len: [5, 8] },
+];
+let LV = Kit.store.get('drive:lv', 1);
+
+const nodes = [];
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) nodes.push({ id: j * N + i, i, j, x: NX(i), z: NX(j) });
+const nodeAt = (i, j) => (i >= 0 && j >= 0 && i < N && j < N ? nodes[j * N + i] : null);
+const nb = (n, d) => nodeAt(n.i + DIRS[d][0], n.j + DIRS[d][1]);
+for (const n of nodes) {
+  n.dirs = [0, 1, 2, 3].filter(d => nb(n, d)); const deg = n.dirs.length;
+  const main = n.i === 2 || n.j === 2;
+  if (deg === 4 && main) n.ctl = 'sig';
+  else if (deg === 4) { n.ctl = 'stop'; n.stopAxis = (n.i + n.j) % 4 === 0 ? 0 : 1; }
+  else if (deg === 3) { n.ctl = 'stop'; const m = [0, 1, 2, 3].find(d => !nb(n, d)); n.stopAxis = m % 2; }
+  else n.ctl = 'none';
+  n.off = (n.i * 7 + n.j * 11) % 20;
+  n.cw = n.ctl === 'sig';
+}
+const limitOf = (axis, line) => (line === 2 ? 40 : 30);   // axis 0：よこの 道（line＝j）、1：たての 道（line＝i）
+const SLD = n => RW + (n.cw ? 4.6 : 1.3);                 // まんなか から 停止線まで
+// しんごう：G みどり（あお）、Y きいろ、R あか
+const SG = 11, SY = 3, SR = 2, SC = 2 * (SG + SY + SR);
+function sigState(n, axis, t) {
+  const u = ((t + n.off) % SC + SC) % SC, v = axis ? (u + SC / 2) % SC : u;
+  return v < SG ? 'G' : v < SG + SY ? 'Y' : 'R';
+}
+const mustStopSign = (n, d) => n.ctl === 'stop' && d % 2 === n.stopAxis;
+
+/* ---------- ばしょの はんてい ---------- */
+function boxAt(x, z) { const i = Math.round((x + OFF) / B), j = Math.round((z + OFF) / B), n = nodeAt(i, j); return n && Math.abs(x - n.x) < BOXE && Math.abs(z - n.z) < BOXE ? n : null; }
+function onRoad(x, z, w = RW) {
+  const i = Math.round((x + OFF) / B), j = Math.round((z + OFF) / B);
+  const inX = x > -OFF - w && x < OFF + w, inZ = z > -OFF - w && z < OFF + w;
+  return (inX && j >= 0 && j < N && Math.abs(z - NX(j)) <= w) || (inZ && i >= 0 && i < N && Math.abs(x - NX(i)) <= w);
+}
+
+/* ---------- 横断歩道 ---------- */
+// axis：わたる 道の むき（0 よこの 道 → z むきに わたる）、c：道の 中心線の いち、p：道に そった いち
+const CWS = [];
+for (const n of nodes) if (n.cw) for (const d of n.dirs) {
+  const at = RW + 2.6, axis = d % 2;   // d の ほうへ のびる 道の 上
+  CWS.push({ axis, x: n.x + DIRS[d][0] * at, z: n.z + DIRS[d][1] * at, node: n, sig: true });
+}
+// しんごうの ない 横断歩道（歩行者が いたら かならず とまる）
+for (const [i, j, d] of [[0, 1, 0], [3, 3, 1], [1, 4, 0], [4, 0, 1], [1, 2, 1]]) { const n = nodeAt(i, j), axis = d % 2; CWS.push({ axis, x: n.x + DIRS[d][0] * B / 2, z: n.z + DIRS[d][1] * B / 2, node: null, sig: false }); }
+for (const c of CWS) { c.peds = []; c.spawn = 2 + Math.random() * 6; }
+
+/* ---------- 3D ---------- */
+let RD = null;
+try { RD = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { RD = null; }
+if (RD) { RD.shadowMap.enabled = true; RD.shadowMap.type = THREE.PCFSoftShadowMap; RD.outputColorSpace = THREE.SRGBColorSpace; RD.toneMapping = THREE.ACESFilmicToneMapping; RD.toneMappingExposure = 1.05; }
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fd8ff'); scene.fog = new THREE.Fog('#9fd8ff', 90, 220);
+const cam = new THREE.PerspectiveCamera(55, 1, .1, 400);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x5a7a4a, 1.25));
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+{ const s = sun.shadow.camera; s.left = -45; s.right = 45; s.top = 45; s.bottom = -45; s.near = 1; s.far = 140; }
+sun.shadow.bias = -.0005; sun.shadow.normalBias = .03; scene.add(sun, sun.target);
+const STD = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .8, metalness: 0 }, o));
+const mesh = (g, m, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = shadow; o.receiveShadow = true; return o; };
+function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+const rnd = mulberry32(7);
+const R = (a, b) => a + rnd() * (b - a);
+
+// じめん（道・歩道・白線を 1まいの えに かく）
+const EXT = OFF + 26, PX = 10;
+{
+  const W = Math.round(EXT * 2 * PX);
+  const tex = canvasTex(W, W, (g) => {
+    const X = x => (x + EXT) * PX, Z = z => (z + EXT) * PX, M = m => m * PX;
+    g.fillStyle = '#7cb35e'; g.fillRect(0, 0, W, W);
+    for (let k = 0; k < 9000; k++) { g.fillStyle = `rgba(${rnd() < .5 ? '40,90,30' : '200,230,150'},${R(.05, .15)})`; g.fillRect(rnd() * W, rnd() * W, 3, 3); }
+    // 歩道
+    g.fillStyle = '#cfcac0';
+    for (let k = 0; k < N; k++) { g.fillRect(X(-OFF - RW - SW), Z(NX(k) - RW - SW), M(2 * OFF + 2 * RW + 2 * SW), M(2 * (RW + SW))); g.fillRect(X(NX(k) - RW - SW), Z(-OFF - RW - SW), M(2 * (RW + SW)), M(2 * OFF + 2 * RW + 2 * SW)); }
+    g.strokeStyle = 'rgba(120,110,100,.35)'; g.lineWidth = 1;
+    for (let k = 0; k < N; k++) for (let s = -OFF - RW - SW; s < OFF + RW + SW; s += 1) { g.beginPath(); g.moveTo(X(s), Z(NX(k) - RW - SW)); g.lineTo(X(s), Z(NX(k) - RW)); g.moveTo(X(s), Z(NX(k) + RW)); g.lineTo(X(s), Z(NX(k) + RW + SW)); g.moveTo(X(NX(k) - RW - SW), Z(s)); g.lineTo(X(NX(k) - RW), Z(s)); g.moveTo(X(NX(k) + RW), Z(s)); g.lineTo(X(NX(k) + RW + SW), Z(s)); g.stroke(); }
+    // 車道
+    g.fillStyle = '#4b4f55';
+    for (let k = 0; k < N; k++) { g.fillRect(X(-OFF - RW), Z(NX(k) - RW), M(2 * OFF + 2 * RW), M(2 * RW)); g.fillRect(X(NX(k) - RW), Z(-OFF - RW), M(2 * RW), M(2 * OFF + 2 * RW)); }
+    for (let k = 0; k < 40000; k++) { const x = rnd() * W, y = rnd() * W; g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},.07)`; g.fillRect(x, y, 2, 2); }
+    // 白線・中央線（交差点の 中は かかない）
+    const seg = (x0, z0, x1, z1, col, w, dash) => { g.strokeStyle = col; g.lineWidth = M(w); g.setLineDash(dash ? dash.map(M) : []); g.beginPath(); g.moveTo(X(x0), Z(z0)); g.lineTo(X(x1), Z(z1)); g.stroke(); g.setLineDash([]); };
+    for (let k = 0; k < N; k++) for (let s = 0; s < N - 1; s++) {
+      const a = NX(s) + BOXE + .3, b = NX(s + 1) - BOXE - .3, c = NX(k), main = k === 2;
+      for (const ax of [0, 1]) {
+        const L = (p0, q, p1) => ax ? [q, p0, q, p1] : [p0, q, p1, q];
+        seg(...L(a, c, b), main ? '#f5c518' : '#f4f4f4', .15, main ? null : [3, 3]);
+        seg(...L(a, c - RW + .25, b), '#f4f4f4', .12); seg(...L(a, c + RW - .25, b), '#f4f4f4', .12);
+      }
+    }
+    // 停止線・止まれ
+    g.fillStyle = '#f4f4f4';
+    for (const n of nodes) for (const d of n.dirs) {
+      const ap = (d + 2) % 4;   // ap の ほうから くる 車（すすむ むき d' = (d+2)%4 の はんたい）… d の 道から この交差点へ くる 車は むき (d+2)%4
+      const md = (d + 2) % 4; if (!(n.ctl === 'sig' || mustStopSign(n, md))) continue;
+      const L = leftOf(md), s = SLD(n), bx = n.x + DIRS[d][0] * s, bz = n.z + DIRS[d][1] * s;
+      // 左の 車線だけ
+      const x0 = bx, z0 = bz, x1 = bx + L[0] * (RW - .2), z1 = bz + L[1] * (RW - .2);
+      const w = .45; g.fillRect(X(Math.min(x0, x1) - (L[0] ? 0 : w / 2)), Z(Math.min(z0, z1) - (L[1] ? 0 : w / 2)), M(Math.abs(x1 - x0) || w), M(Math.abs(z1 - z0) || w));
+      if (mustStopSign(n, md)) {   // 道に「止まれ」
+        const tx = bx + DIRS[d][0] * 3.2 + L[0] * LANE, tz = bz + DIRS[d][1] * 3.2 + L[1] * LANE;
+        g.save(); g.translate(X(tx), Z(tz)); g.rotate(Math.atan2(DIRS[md][1], DIRS[md][0]) + Math.PI / 2); g.scale(1, 2.2);
+        g.font = `900 ${M(1.2)}px 'Zen Maru Gothic', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('止まれ', 0, 0); g.restore();
+      }
+      void ap;
+    }
+    // 横断歩道
+    for (const c of CWS) {
+      for (let k = -RW + .3; k < RW - .3; k += .9) { const a = c.axis === 0 ? [c.x - 1.5, c.z + k, 3, .5] : [c.x + k, c.z - 1.5, .5, 3]; g.fillRect(X(a[0]), Z(a[1]), M(a[2]), M(a[3])); }
+      if (!c.sig) for (const s of [-1, 1]) { const dx = c.axis === 0 ? s * 12 : 0, dz = c.axis === 1 ? s * 12 : 0; for (const lo of [-LANE, LANE]) { const px = c.x + dx + (c.axis ? lo : 0), pz = c.z + dz + (c.axis ? 0 : lo); g.save(); g.translate(X(px), Z(pz)); g.rotate(Math.PI / 4); g.strokeStyle = '#f4f4f4'; g.lineWidth = M(.15); g.strokeRect(-M(.6), -M(.6), M(1.2), M(1.2)); g.restore(); } }
+    }
+  });
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = 16;
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(EXT * 2, EXT * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: .9 }));
+  f.rotation.x = -Math.PI / 2; f.receiveShadow = true; scene.add(f);
+  const far = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), STD('#6fa552')); far.rotation.x = -Math.PI / 2; far.position.y = -.03; scene.add(far);
+}
+
+/* ---------- たてもの ---------- */
+const SOLID = [];   // ぶつかる もの { x0, x1, z0, z1 } または { x, z, r }
+const winTex = [0, 1, 2].map(k => canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+  for (let y = 10; y < h; y += 32) for (let x = 10; x < w; x += 30) { g.fillStyle = k === 2 ? '#7aa4c8' : '#8fb6d8'; g.fillRect(x, y, k === 1 ? 20 : 16, 18); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 2, y + 2, 4, 14); }
+}));
+const PAL = ['#f2e2c4', '#e8c8a8', '#d8e4ee', '#f4d6d0', '#d6e8d0', '#efe7a8', '#cfd4dc', '#f0c890', '#c8d8f0'];
+const trunkM = STD('#8a5a32'), leafM = [STD('#3f8a3c'), STD('#4f9a40'), STD('#357a3a')];
+function tree(x, z, s = 1) { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(.18 * s, .25 * s, 2 * s, 7), trunkM, 0, s, 0)); g.add(mesh(new THREE.SphereGeometry(1.4 * s, 10, 8), leafM[Math.floor(rnd() * 3)], 0, 2.6 * s, 0)); g.position.set(x, 0, z); scene.add(g); SOLID.push({ x, z, r: .45 * s }); }
+function building(x0, x1, z0, z1, h, col, k) {
+  const w = x1 - x0, dpt = z1 - z0, t = winTex[k].clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(h / 4))); t.needsUpdate = true;
+  const m = STD(col, { map: t, roughness: .7 }), roof = STD('#8a8f99');
+  const b = mesh(new THREE.BoxGeometry(w, h, dpt), [m, m, roof, roof, m, m], (x0 + x1) / 2, h / 2, (z0 + z1) / 2); scene.add(b);
+  scene.add(mesh(new THREE.BoxGeometry(w + .3, .4, dpt + .3), STD('#6a6f78'), (x0 + x1) / 2, h + .2, (z0 + z1) / 2));
+  SOLID.push({ x0, x1, z0, z1 });
+  return b;
+}
+// まち の ばしょ（もくてきち）
+const PLACES = [
+  { n: 'パンやさん', i: '🍞', b: [0, 0], q: [1, 0], f: 'n', col: '#f3c27a' },
+  { n: 'しょうがっこう', i: '🏫', b: [1, 0], q: [0, 1], f: 's', col: '#f0e0b0' },
+  { n: 'びょういん', i: '🏥', b: [3, 0], q: [1, 1], f: 'e', col: '#ffffff' },
+  { n: 'ゆうびんきょく', i: '📮', b: [0, 2], q: [0, 1], f: 'w', col: '#ffb0a0' },
+  { n: 'おばあちゃんの いえ', i: '👵', b: [1, 3], q: [1, 1], f: 's', col: '#ffd8c0' },
+  { n: 'コンビニ', i: '🏪', b: [3, 2], q: [0, 0], f: 'n', col: '#d8f0ff' },
+  { n: 'しょうぼうしょ', i: '🚒', b: [2, 3], q: [1, 0], f: 'e', col: '#ff8a7a' },
+  { n: 'としょかん', i: '📚', b: [1, 1], q: [1, 1], f: 'e', col: '#d0e8c0' },
+  { n: 'こうえん', i: '🌳', b: [2, 1], q: [0, 0], f: 'w', col: null, park: true },
+];
+const BLK = (bi, bj) => ({ x0: NX(bi) + RW + SW, x1: NX(bi + 1) - RW - SW, z0: NX(bj) + RW + SW, z1: NX(bj + 1) - RW - SW });
+function signSprite(text, w = 7) {
+  const t = canvasTex(512, 128, (g, W, H) => { g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(4, 4, W - 8, H - 8, 40); g.fill(); g.strokeStyle = '#2f6cf0'; g.lineWidth = 8; g.stroke(); g.fillStyle = '#1f3a6a'; g.font = "900 64px 'Zen Maru Gothic', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H / 2 + 4); });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); s.scale.set(w, w / 4, 1); return s;
+}
+for (const p of PLACES) {
+  const bk = BLK(p.b[0], p.b[1]), hx = (bk.x0 + bk.x1) / 2, hz = (bk.z0 + bk.z1) / 2;
+  p.lot = { x0: p.q[0] ? hx + .5 : bk.x0 + 1, x1: p.q[0] ? bk.x1 - 1 : hx - .5, z0: p.q[1] ? hz + .5 : bk.z0 + 1, z1: p.q[1] ? bk.z1 - 1 : hz - .5 };
+  const lc = { x: (p.lot.x0 + p.lot.x1) / 2, z: (p.lot.z0 + p.lot.z1) / 2 };
+  // まえの 道で、たてものが 左に 見える むき
+  const bi = p.b[0], bj = p.b[1];
+  if (p.f === 'n') { p.a = nodeAt(bi + 1, bj); p.d = 2; p.s = p.a.x - lc.x; }
+  if (p.f === 's') { p.a = nodeAt(bi, bj + 1); p.d = 0; p.s = lc.x - p.a.x; }
+  if (p.f === 'w') { p.a = nodeAt(bi, bj); p.d = 1; p.s = lc.z - p.a.z; }
+  if (p.f === 'e') { p.a = nodeAt(bi + 1, bj + 1); p.d = 3; p.s = p.a.z - lc.z; }
+  const L = leftOf(p.d); p.bnode = nb(p.a, p.d);
+  p.spot = { x: p.a.x + DIRS[p.d][0] * p.s + L[0] * LANE, z: p.a.z + DIRS[p.d][1] * p.s + L[1] * LANE };
+  p.signAt = { x: p.a.x + DIRS[p.d][0] * p.s + L[0] * (RW + SW + 1.5), z: p.a.z + DIRS[p.d][1] * p.s + L[1] * (RW + SW + 1.5) };
+}
+const placeLot = new Map(PLACES.map(p => [p.b.join() + ':' + p.q.join(), p]));
+for (let bi = 0; bi < N - 1; bi++) for (let bj = 0; bj < N - 1; bj++) {
+  const bk = BLK(bi, bj), hx = (bk.x0 + bk.x1) / 2, hz = (bk.z0 + bk.z1) / 2;
+  if (bi === 2 && bj === 1) {   // こうえん
+    for (let k = 0; k < 22; k++) tree(R(bk.x0 + 2, bk.x1 - 2), R(bk.z0 + 2, bk.z1 - 2), R(.8, 1.3));
+    const pond = mesh(new THREE.CircleGeometry(5, 24), STD('#5ab0e0', { roughness: .2 }), hx + 6, .03, hz + 6, false); pond.rotation.x = -Math.PI / 2; scene.add(pond);
+    continue;
+  }
+  for (const qx of [0, 1]) for (const qz of [0, 1]) {
+    const lx0 = qx ? hx + .5 : bk.x0 + 1, lx1 = qx ? bk.x1 - 1 : hx - .5, lz0 = qz ? hz + .5 : bk.z0 + 1, lz1 = qz ? bk.z1 - 1 : hz - .5;
+    const pl = placeLot.get(bi + ',' + bj + ':' + qx + ',' + qz);
+    if (pl) { const b = building(lx0 + 1, lx1 - 1, lz0 + 1, lz1 - 1, pl.n.includes('いえ') ? 6 : R(8, 12), pl.col, 1); pl.mesh = b; continue; }
+    if (rnd() < .18) { for (let k = 0; k < 3; k++) tree(R(lx0 + 2, lx1 - 2), R(lz0 + 2, lz1 - 2)); continue; }
+    const split = rnd() < .5;
+    if (split) { const mx = (lx0 + lx1) / 2; building(lx0, mx - .6, lz0, lz1, R(6, 20), PAL[Math.floor(rnd() * PAL.length)], Math.floor(rnd() * 3)); building(mx + .6, lx1, lz0, lz1, R(6, 20), PAL[Math.floor(rnd() * PAL.length)], Math.floor(rnd() * 3)); }
+    else building(lx0, lx1, lz0, lz1, R(7, 26), PAL[Math.floor(rnd() * PAL.length)], Math.floor(rnd() * 3));
+  }
+}
+// まちの そと：木の かべ
+for (let s = -EXT; s <= EXT; s += 6) for (const e of [-1, 1]) { tree(s, e * (OFF + RW + SW + 4), 1.2); tree(e * (OFF + RW + SW + 4), s, 1.2); }
+SOLID.push({ x0: -999, x1: 999, z0: -999, z1: -OFF - RW - SW - 1.5 }, { x0: -999, x1: 999, z0: OFF + RW + SW + 1.5, z1: 999 }, { x0: -999, x1: -OFF - RW - SW - 1.5, z0: -999, z1: 999 }, { x0: OFF + RW + SW + 1.5, x1: 999, z0: -999, z1: 999 });
+for (const p of PLACES) { const s = signSprite(p.i + ' ' + p.n, p.n.length > 6 ? 9 : 7); s.position.set(p.signAt.x, 5.2, p.signAt.z); scene.add(s); }
+// 歩道の 木（ならびき）
+for (let k = 0; k < N; k++) for (let s = 0; s < N - 1; s++) for (const e of [-1, 1]) for (const f of [.3, .7]) {
+  if (rnd() < .5) continue; const p = NX(s) + B * f, q = NX(k) + e * (RW + SW - .6);
+  if (CWS.some(c => Math.hypot(c.x - (k % 2 ? p : p), c.z - q) < 4)) continue;
+  rnd() < .5 ? tree(p, q, .8) : tree(q, p, .8);
+}
+
+/* ---------- しんごう・ひょうしき ---------- */
+const poleM = STD('#9aa0a8', { metalness: .4, roughness: .5 }), headM = STD('#2a2f38');
+const LAMPC = { G: '#18e0a8', Y: '#ffc400', R: '#ff2a2a' }, DIM = new THREE.Color('#3a3f48');
+const SIGS = [];
+for (const n of nodes) if (n.ctl === 'sig') for (const d of n.dirs) {
+  const md = (d + 2) % 4, f = DIRS[md], L = leftOf(md);   // md：この しんごうを 見る 車の すすむ むき
+  // むこうの 左かど
+  const px = n.x + f[0] * (RW + 1.2) + L[0] * (RW + 1.4), pz = n.z + f[1] * (RW + 1.2) + L[1] * (RW + 1.4);
+  const g = new THREE.Group(); g.position.set(px, 0, pz); g.rotation.y = headOf(md) + Math.PI; scene.add(g);
+  g.add(mesh(new THREE.CylinderGeometry(.12, .14, 5.6, 8), poleM, 0, 2.8, 0));
+  const arm = mesh(new THREE.BoxGeometry(2.6, .14, .14), poleM, 1.3 * (1), 5.4, 0); g.add(arm);
+  const head = new THREE.Group(); head.position.set(2.3, 5.1, .1); g.add(head);
+  head.add(mesh(new THREE.BoxGeometry(1.7, .62, .3), headM));
+  const lamps = {};
+  ['G', 'Y', 'R'].forEach((c, k) => { const m = new THREE.Mesh(new THREE.CircleGeometry(.22, 16), new THREE.MeshBasicMaterial({ color: DIM.clone() })); m.position.set(-.55 + k * .55, 0, .16); head.add(m); lamps[c] = m; const vz = mesh(new THREE.BoxGeometry(.5, .06, .25), headM, -.55 + k * .55, .27, .26); head.add(vz); });
+  // こちら から 見て 左が あお
+  head.scale.x = -1;
+  SIGS.push({ n, axis: md % 2, lamps });
+}
+const stopTex = canvasTex(256, 224, (g) => { g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(8, 8); g.lineTo(248, 8); g.lineTo(128, 216); g.closePath(); g.fill(); g.fillStyle = '#e8262a'; g.beginPath(); g.moveTo(24, 18); g.lineTo(232, 18); g.lineTo(128, 198); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.font = "900 54px 'Zen Maru Gothic', sans-serif"; g.textAlign = 'center'; g.fillText('止まれ', 128, 92); });
+const limTex = { 30: null, 40: null };
+for (const v of [30, 40]) limTex[v] = canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 60, 0, TAU); g.fill(); g.strokeStyle = '#e8262a'; g.lineWidth = 12; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.stroke(); g.fillStyle = '#1f3a8a'; g.font = "900 58px 'Zen Maru Gothic', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(v), 64, 68); });
+function signPost(x, z, head, tex, w, h) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = head; scene.add(g);
+  g.add(mesh(new THREE.CylinderGeometry(.06, .06, 2.6, 6), poleM, 0, 1.3, 0));
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .3, side: THREE.DoubleSide, roughness: .6 })); p.position.y = 2.6 + h / 2 - .2; g.add(p);
+}
+for (const n of nodes) for (const d of n.dirs) {
+  const md = (d + 2) % 4, L = leftOf(md);
+  if (mustStopSign(n, md)) { const s = SLD(n) + .6; signPost(n.x + DIRS[d][0] * s + L[0] * (RW + .7), n.z + DIRS[d][1] * s + L[1] * (RW + .7), headOf(md) + Math.PI, stopTex, 1.2, 1.05); }
+  // 道の はじめに スピードの ひょうしき（交差点を 出た ところ・左がわ）
+  const out = DIRS[d], Lo = leftOf(d), s2 = RW + 9, axis = d % 2, line = axis ? n.i : n.j;
+  signPost(n.x + out[0] * s2 + Lo[0] * (RW + .7), n.z + out[1] * s2 + Lo[1] * (RW + .7), headOf(d) + Math.PI, limTex[limitOf(axis, line)], .9, .9);
+}
+
+/* ---------- 車 ---------- */
+const wheelG = new THREE.CylinderGeometry(.34, .34, .26, 14); wheelG.rotateZ(Math.PI / 2);
+const tireM = STD('#1e1e22', { roughness: .9 }), glassM = STD('#24384c', { roughness: .15, metalness: .3 }), lightM = new THREE.MeshBasicMaterial({ color: '#fff7d0' }), tailM = new THREE.MeshBasicMaterial({ color: '#c0281e' });
+function makeCar(col, kind = 0) {
+  const g = new THREE.Group(), body = STD(col, { roughness: .35, metalness: .25 });
+  const len = kind === 1 ? 4.6 : 4.1, hgt = kind === 1 ? 1.5 : .62;
+  g.add(mesh(new THREE.BoxGeometry(1.76, hgt, len), body, 0, .35 + hgt / 2, 0));
+  if (kind !== 1) { g.add(mesh(new THREE.BoxGeometry(1.6, .62, 2.1), body, 0, 1.28, -.25)); g.add(mesh(new THREE.BoxGeometry(1.62, .5, 2.0), glassM, 0, 1.28, -.25)); }
+  else g.add(mesh(new THREE.BoxGeometry(1.78, .5, 1.2), glassM, 0, 1.45, 1.4));
+  const wheels = [];
+  for (const [x, z] of [[-.82, 1.3], [.82, 1.3], [-.82, -1.3], [.82, -1.3]]) { const p = new THREE.Group(); p.position.set(x, .34, z * (len / 4.1)); const w = mesh(wheelG, tireM); p.add(w); g.add(p); wheels.push(p); }
+  for (const x of [-.6, .6]) { g.add(mesh(new THREE.BoxGeometry(.36, .16, .05), lightM, x, .78, len / 2 + .01, false)); g.add(mesh(new THREE.BoxGeometry(.36, .16, .05), tailM.clone(), x, .78, -len / 2 - .01, false)); }
+  const blink = [];
+  for (const [x, z] of [[-.86, len / 2 - .05], [.86, len / 2 - .05], [-.86, -len / 2 + .05], [.86, -len / 2 + .05]]) { const m = mesh(new THREE.BoxGeometry(.08, .14, .2), new THREE.MeshBasicMaterial({ color: '#6a4a10' }), x, .8, z, false); g.add(m); blink.push(m); }
+  scene.add(g);
+  return { g, wheels, blink, len };
+}
+const CARCOL = ['#e84a3d', '#2f8cf0', '#f2f2f2', '#2a2a30', '#ffc93d', '#3ab06a', '#9a6af0', '#ff8ab0', '#8a9098'];
+
+/* ---------- ゲーム ---------- */
+let G = null;
+const VIO = {
+  sig: { n: '🚦 赤しんごうで すすんだ', p: 20, e: '赤しんごうでは 停止線の まえで とまろう。きいろも 「とまれ」の あいず' },
+  stop: { n: '🛑 「止まれ」で とまらなかった', p: 15, e: '「止まれ」では 停止線で かならず いちど とまって、左右を 見よう' },
+  spd: { n: '💨 スピードの だしすぎ', p: 10, e: '道ごとに きまった はやさ（30km/h・大通り 40km/h）を まもろう' },
+  right: { n: '↔️ 道の 右がわを はしった', p: 10, e: '日本では 車は 道の 左がわを はしるよ' },
+  blink: { n: '💡 ウインカーを 出さずに まがった', p: 5, e: 'まがる まえに ウインカーを 出して、まわりの 人や 車に しらせよう' },
+  ped: { n: '🚶 横断歩道の 人を まもらなかった', p: 20, e: '横断歩道を わたる 人・わたろうと している 人が いたら、車は とまって まとう' },
+  crash: { n: '💥 車に ぶつかった', p: 30, e: 'まえの 車との あいだを あけて、交差点では まわりを よく 見よう' },
+  hitp: { n: '⚠️ 人に ぶつかった', p: 40, e: '人の ちかくでは ゆっくり。いつでも とまれる はやさで' },
+  wall: { n: '🧱 たてものや 木に ぶつかった', p: 10, e: 'ハンドルは ゆっくり まわそう。まがる まえに スピードを おとすと まがりやすいよ' },
+  walk: { n: '🚸 歩道に はいった', p: 15, e: '歩道は 人が あるく ところ。車は 車道を はしろう' },
+};
+function newGame() {
+  const L = LEVELS[LV];
+  // もくてきち と スタート
+  const dest = Kit.pick(PLACES);
+  let start = null;
+  for (let k = 0; k < 400 && !start; k++) {
+    const a = Kit.pick(nodes), d = Kit.pick(a.dirs), b = nb(a, d);
+    const r = route(b, a, dest); if (!r) continue;
+    const want = L.len[0] + Math.random() * (L.len[1] - L.len[0]);
+    if (r.length >= L.len[0] && r.length <= L.len[1] + (k > 300 ? 3 : 0) && (k > 200 || Math.abs(r.length - want) < 1.5) && !(a === dest.a && d === dest.d)) start = { a, d };
+  }
+  if (!start) { const a = nodes[0]; start = { a, d: 0 }; }
+  const sL = leftOf(start.d), sx = start.a.x + DIRS[start.d][0] * 14 + sL[0] * LANE, sz = start.a.z + DIRS[start.d][1] * 14 + sL[1] * LANE;
+  if (G) disposeGame();
+  G = { lv: LV, L, dest, t: 0, score: 100, viols: [], cd: {}, over: false, sigT: Math.random() * SC, acc: 0, flash: 0,
+    car: { x: sx, z: sz, h: headOf(start.d), v: 0, steer: 0, gear: 1, blink: 0, blinkOn: 0, thr: 0, brk: 0, mesh: makeCar('#2f8cf0') },
+    box: null, stopOk: {}, rightT: 0, walkT: 0, overT: 0, arrT: 0, route: null, npc: [], peds: [], camH: headOf(start.d), lastNode: null };
+  G.car.mesh.g.position.set(sx, 0, sz);
+  G.routeFrom = { next: nb(start.a, start.d), prev: start.a };
+  reroute();
+  for (let k = 0; k < L.cars; k++) spawnNpc();
+  for (const c of CWS) { c.peds.length = 0; c.spawn = 1 + Math.random() * 6 / L.peds; }
+  // もくてきちの しるし
+  const p = dest, ang = headOf(p.d);
+  const zone = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 8), new THREE.MeshBasicMaterial({ color: '#ff6ab0', transparent: true, opacity: .45, depthWrite: false })); zone.rotation.set(-Math.PI / 2, 0, ang); zone.position.set(p.spot.x, .04, p.spot.z); scene.add(zone);
+  const pin = new THREE.Group(); pin.add(mesh(new THREE.ConeGeometry(.7, 1.6, 16), new THREE.MeshBasicMaterial({ color: '#ff3d8a' }), 0, -.8, 0, false)); pin.children[0].rotation.x = Math.PI; pin.add(mesh(new THREE.SphereGeometry(.85, 16, 12), new THREE.MeshBasicMaterial({ color: '#ff3d8a' }), 0, .3, 0, false)); pin.position.set(p.spot.x, 6, p.spot.z); scene.add(pin);
+  G.marks = [zone, pin];
+  $('menuOv').hidden = true; $('resOv').hidden = true;
+  ['nav', 'score', 'mini', 'meter'].forEach(id => $(id).hidden = false);
+  buildCtl(); layout(); hud(); engStart();
+  tip(`${dest.i} ${dest.n} へ いこう！ アクセルで しゅっぱつ`, 3200);
+  Kit.busy(true);
+}
+function disposeGame() {
+  if (!G) return;
+  scene.remove(G.car.mesh.g); G.npc.forEach(c => scene.remove(c.m.g)); (G.marks || []).forEach(m => scene.remove(m));
+  for (const c of CWS) { c.peds.forEach(p => scene.remove(p.root)); c.peds.length = 0; }
+}
+
+/* ---------- みちあんない（Uターンなしで いちばん ちかい みち） ---------- */
+function route(next, prev, dest) {
+  // じょうたい：（いまの 交差点, ひとつ まえ）。ゴール：dest.a に dest.bnode いがいから つく
+  const key = (n, p) => n.id * 100 + p.id, q = [[next, prev]], from = new Map([[key(next, prev), null]]);
+  while (q.length) {
+    const [n, p] = q.shift();
+    if (n === dest.a && p !== dest.bnode) { const path = []; let k = key(n, p), cur = [n, p]; while (cur) { path.unshift(cur[0]); cur = from.get(key(cur[0], cur[1])); } return path; }
+    for (const d of n.dirs) { const m = nb(n, d); if (m === p) continue; const k2 = key(m, n); if (from.has(k2)) continue; from.set(k2, [n, p]); q.push([m, n]); }
+  }
+  return null;
+}
+function reroute() { const r = G.routeFrom; G.route = r.next ? route(r.next, r.prev, G.dest) : null; }
+function dirBetween(a, b) { return a.dirs.find(d => nb(a, d) === b); }
+
+/* ---------- にゅうりょく ---------- */
+const IN = { steer: 0, wheelA: 0, wheelId: null, acc: false, brk: false };
+const KEYS = new Set();
+addEventListener('keydown', e => {
+  if (!G || G.over) return;
+  if (/^(Arrow|Key[WASD])/.test(e.code)) { KEYS.add(e.code); e.preventDefault(); }
+  if (e.code === 'KeyQ') setBlink(-1); if (e.code === 'KeyE') setBlink(1); if (e.code === 'KeyR') toggleGear();
+});
+addEventListener('keyup', e => KEYS.delete(e.code));
+function setBlink(s) { const c = G.car; c.blink = c.blink === s ? 0 : s; c.blinkAt = G.t; Kit.sfx('tap'); updBtns(); }
+function toggleGear() { const c = G.car; if (Math.abs(c.v) > .5) { tip('とまってから きりかえよう', 1400); return; } c.gear = c.gear > 0 ? -1 : 1; Kit.sfx('tap'); updBtns(); hud(); }
+const CTL = {};
+function buildCtl() {
+  const box = $('ctl'); box.innerHTML = '';
+  const wh = document.createElement('div'); wh.className = 'wheel';
+  wh.innerHTML = `<svg viewBox="-50 -50 100 100"><g id="whG"><circle r="44" fill="none" stroke="#2a2f38" stroke-width="10"/><circle r="44" fill="none" stroke="#4a5260" stroke-width="3"/><circle r="12" fill="#2a2f38"/><path d="M-40 4 L-12 4 L-8 -4 L8 -4 L12 4 L40 4" stroke="#2a2f38" stroke-width="9" fill="none" stroke-linejoin="round"/><path d="M0 12 L0 40" stroke="#2a2f38" stroke-width="9"/><circle r="5" fill="#ff7a1a"/><rect x="-4" y="-49" width="8" height="10" rx="2" fill="#ff7a1a"/></g></svg>`;
+  const mk = (cls, html) => { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; box.appendChild(b); return b; };
+  box.appendChild(wh);
+  CTL.wheel = wh; CTL.whG = wh.querySelector('#whG');
+  CTL.acc = mk('ped acc', '<big>🟢</big>アクセル'); CTL.brk = mk('ped brk', '<big>🔴</big>ブレーキ');
+  CTL.bl = mk('sbtn', '⬅💡'); CTL.br = mk('sbtn', '💡➡'); CTL.gear = mk('sbtn gr', 'D'); CTL.cam = mk('sbtn', '🎥');
+  // ハンドル：ゆびで まわす。はなすと もどる
+  const ang = e => { const r = wh.getBoundingClientRect(); return Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))); };
+  wh.addEventListener('pointerdown', e => { e.preventDefault(); if (IN.wheelId !== null) return; IN.wheelId = e.pointerId; wh.setPointerCapture(e.pointerId); IN.last = ang(e); });
+  wh.addEventListener('pointermove', e => { if (e.pointerId !== IN.wheelId) return; const a = ang(e); let d = a - IN.last; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; IN.last = a; IN.wheelA = clamp(IN.wheelA + d, -2.6, 2.6); });
+  const up = e => { if (e.pointerId === IN.wheelId) IN.wheelId = null; };
+  wh.addEventListener('pointerup', up); wh.addEventListener('pointercancel', up);
+  const hold = (b, k) => { b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); IN[k] = true; b.classList.add('down'); Kit.audio(); }); const u = () => { IN[k] = false; b.classList.remove('down'); }; b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); };
+  hold(CTL.acc, 'acc'); hold(CTL.brk, 'brk');
+  const tap = (b, f) => b.addEventListener('pointerdown', e => { e.preventDefault(); f(); });
+  tap(CTL.bl, () => setBlink(-1)); tap(CTL.br, () => setBlink(1)); tap(CTL.gear, toggleGear); tap(CTL.cam, () => { VIEW = 1 - VIEW; Kit.store.set('drive:view', VIEW); Kit.sfx('tap'); });
+  updBtns();
+}
+function updBtns() { if (!CTL.bl || !G) return; CTL.bl.classList.toggle('on', G.car.blink === -1 && G.car.blinkOn); CTL.br.classList.toggle('on', G.car.blink === 1 && G.car.blinkOn); CTL.gear.textContent = G.car.gear > 0 ? 'D' : 'R'; }
+function placeCtl(r) {
+  if (!CTL.wheel || !G) return;
+  const land = r.width > r.height, ws = Math.min(land ? r.height * .42 : r.width * .42, 190), ps = Math.min(land ? r.height * .2 : r.width * .2, 96);
+  Object.assign(CTL.wheel.style, { left: '10px', top: (r.height - ws - 12) + 'px', width: ws + 'px', height: ws + 'px' });
+  Object.assign(CTL.acc.style, { left: (r.width - ps - 12) + 'px', top: (r.height - ps * 1.5 - 14) + 'px', width: ps + 'px', height: ps * 1.5 + 'px' });
+  Object.assign(CTL.brk.style, { left: (r.width - ps * 2.15 - 22) + 'px', top: (r.height - ps * 1.1 - 14) + 'px', width: ps * 1.15 + 'px', height: ps * 1.1 + 'px' });
+  const bs = 50, by = r.height - ws - bs - 22;
+  Object.assign(CTL.bl.style, { left: '12px', top: by + 'px', width: bs * 1.3 + 'px', height: bs * .8 + 'px' });
+  Object.assign(CTL.br.style, { left: (ws - bs * 1.3 + 10) + 'px', top: by + 'px', width: bs * 1.3 + 'px', height: bs * .8 + 'px' });
+  Object.assign(CTL.gear.style, { left: (r.width - ps - 12) + 'px', top: (r.height - ps * 1.5 - 14 - bs - 10) + 'px', width: ps + 'px', height: bs * .8 + 'px' });
+  const ms = Math.min(150, r.width * .32); Object.assign(CTL.cam.style, land ? { left: (r.width - ms - 8 - 60) + 'px', top: '8px', width: '52px', height: '40px' } : { left: (r.width - ms / 2 - 34) + 'px', top: (ms + 22) + 'px', width: '52px', height: '40px' });
+  $('meter').style.bottom = land ? '10px' : (ws + bs + 30) + 'px';
+  $('nav').style.maxWidth = (r.width - ms - 28) + 'px';
+}
+
+/* ---------- じぶんの 車 ---------- */
+const WB = 2.6;
+function stepCar(dt) {
+  const c = G.car;
+  // キーボード
+  const kl = KEYS.has('ArrowLeft') || KEYS.has('KeyA'), kr = KEYS.has('ArrowRight') || KEYS.has('KeyD');
+  if (kl || kr) IN.wheelA = clamp(IN.wheelA + (kl ? 1 : -1) * dt * 5 * (kl && kr ? 0 : 1), -2.6, 2.6);
+  else if (IN.wheelId === null) IN.wheelA *= Math.max(0, 1 - dt * (Math.abs(c.v) > 1 ? 4 : 2.5));   // じどうで もどる
+  const acc = IN.acc || KEYS.has('ArrowUp') || KEYS.has('KeyW'), brk = IN.brk || KEYS.has('ArrowDown') || KEYS.has('KeyS');
+  c.thr += ((acc ? 1 : 0) - c.thr) * Math.min(1, dt * 6); c.brk = brk ? 1 : 0;
+  // はやさ
+  const vmax = c.gear > 0 ? 70 / KMH : 12 / KMH, sgn = c.gear;
+  let a = 0;
+  if (c.thr > .05 && !brk) a += sgn * c.thr * (c.gear > 0 ? 3.2 * (1 - Math.abs(c.v) / vmax) : 1.5);
+  a -= Math.sign(c.v) * (.25 + .006 * c.v * c.v);
+  if (brk) a -= Math.sign(c.v) * 7.5;
+  const v0 = c.v; c.v += a * dt; if (Math.sign(c.v) !== Math.sign(v0) && v0 !== 0 && !(c.thr > .05 && !brk)) c.v = 0;
+  if (brk && Math.abs(c.v) < .15) c.v = 0;
+  if (c.gear > 0 && c.v < 0 && !(c.thr > .05)) c.v = Math.min(0, c.v + dt * 4);
+  // ハンドル
+  const sMax = .6 / (1 + c.v * c.v / 150);
+  c.steer = IN.wheelA / 2.6 * sMax;
+  const x0 = c.x, z0 = c.z, h0 = c.h;
+  c.h += c.v / WB * Math.tan(c.steer) * dt;
+  c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt;
+  // ぶつかる？
+  const hit = carHitsSolid(c);
+  if (hit) { c.x = x0; c.z = z0; c.h = h0; const sp = Math.abs(c.v); c.v = -c.v * .15; if (sp > 1.2) { viol('wall'); bump(sp); } }
+  // まわりの 車
+  for (const n of G.npc) if (rectHit(c, n.pose, 0)) { const sp = Math.abs(c.v); c.x = x0; c.z = z0; c.v = 0; n.pause = 2.5; if (sp > .8 || n.v > .8) { viol('crash'); bump(4); } n.v = 0; }
+  // 人
+  for (const cw of CWS) for (const p of cw.peds) if (!p.hit && pointInCar(c, p.x, p.z, .35)) { p.hit = 2.2; c.v = 0; c.x = x0; c.z = z0; viol('hitp'); bump(3); if (p.M) p.M.once('down', { ts: 1.4, hold: true }); }
+  // ウインカー
+  if (c.blink) { c.bt = (c.bt || 0) + dt; const on = (c.bt % .8) < .4; if (on !== !!c.blinkOn) { c.blinkOn = on; updBtns(); if (snd()) Kit.tone(on ? 1900 : 1500, .02, { type: 'square', vol: .04 }); } }
+  else if (c.blinkOn) { c.blinkOn = 0; updBtns(); }
+}
+const carCorners = (c, m = 0) => { const s = Math.sin(c.h), co = Math.cos(c.h), hw = .9 + m, hl = 2.05 + m; return [[hw, hl], [-hw, hl], [hw, -hl], [-hw, -hl], [0, hl], [0, -hl]].map(([a, b]) => [c.x + co * a + s * b, c.z - s * a + co * b]); };
+function carHitsSolid(c) {
+  for (const [x, z] of carCorners(c)) for (const s of SOLID) {
+    if (s.r != null) { if (Math.hypot(x - s.x, z - s.z) < s.r) return true; }
+    else if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) return true;
+  }
+  return false;
+}
+function pointInCar(c, x, z, m = 0) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.h), co = Math.cos(c.h), f = dx * s + dz * co, l = dx * co - dz * s; return Math.abs(f) < 2.1 + m && Math.abs(l) < .92 + m; }
+function rectHit(a, b) { if (Math.hypot(a.x - b.x, a.z - b.z) > 5) return false; return carCorners(a).some(([x, z]) => pointInCar(b, x, z)) || carCorners(b).some(([x, z]) => pointInCar(a, x, z)); }
+function bump(k) { G.shake = Math.min(.5, .1 + k * .05); if (snd()) { Kit.noise(.18, { vol: .16, freq: 300 }); Kit.tone(90, .15, { type: 'sine', vol: .2 }); } }
+
+/* ---------- ルールの はんてい ---------- */
+function viol(k) {
+  const g = G; if (g.over) return; if ((g.cd[k] || 0) > g.t) return; g.cd[k] = g.t + (k === 'spd' || k === 'right' || k === 'walk' ? 6 : 2.5);
+  const V = VIO[k]; g.score = Math.max(0, g.score - V.p); g.viols.push(k);
+  $('violB').innerHTML = `${V.n}<i>−${V.p}</i>`; $('violS').textContent = V.e; const e = $('viol'); e.classList.remove('good'); e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2600);
+  if (snd()) { Kit.tone(320, .18, { type: 'square', vol: .1 }); Kit.tone(240, .25, { type: 'square', vol: .1, delay: .18 }); }
+  hud();
+}
+function good(text, sub) { const e = $('viol'); $('violB').textContent = text; $('violS').textContent = sub || ''; e.classList.add('good', 'on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1500); }
+const cardinal = h => { const s = Math.sin(h), c = Math.cos(h); return Math.abs(s) > Math.abs(c) ? (s > 0 ? 0 : 2) : (c > 0 ? 1 : 3); };
+// いま はしって いる 道と、まえの 交差点
+function roadInfo(c) {
+  const d = cardinal(c.h), ax = d % 2, f = DIRS[d];
+  const line = ax ? Math.round((c.x + OFF) / B) : Math.round((c.z + OFF) / B);
+  if (line < 0 || line >= N) return null;
+  const center = NX(line), along = ax ? c.z : c.x, lat = ax ? c.x - center : c.z - center;
+  if (Math.abs(lat) > RW + .6) return null;
+  const k = (along + OFF) / B, ni = f[0] + f[1] > 0 ? Math.ceil(k - 1e-6) : Math.floor(k + 1e-6);
+  const n = ax ? nodeAt(line, ni) : nodeAt(ni, line);
+  const L = leftOf(d), left = (c.x - (ax ? center : c.x)) * L[0] + (c.z - (ax ? c.z : center)) * L[1];
+  return { d, ax, line, n, dist: n ? Math.abs((ax ? n.z : n.x) - along) : 99, left, limit: limitOf(ax, line), align: Math.abs(Math.sin(c.h) * f[0] + Math.cos(c.h) * f[1]) };
+}
+function rules(dt) {
+  const g = G, c = g.car, kmh = Math.abs(c.v) * KMH;
+  const box = boxAt(c.x, c.z), ri = box ? null : roadInfo(c);
+  if (ri) { g.ri = ri; g.limit = ri.limit; }
+  // まえの 交差点に ちかづく：止まれ の チェック
+  if (ri && ri.n) {
+    const key = ri.n.id + ':' + ri.d, sl = SLD(ri.n);
+    if (ri.dist < sl + 9 && ri.dist > sl - 3.5 && Math.abs(c.v) < .6) { if (!g.stopOk[key] && mustStopSign(ri.n, ri.d)) good('👍 いちじ ていし OK'); g.stopOk[key] = true; }
+    g.appr = { n: ri.n, d: ri.d };
+  }
+  // 交差点に はいった／出た
+  if (box !== g.box) {
+    if (box) {
+      const d = g.appr && g.appr.n === box ? g.appr.d : cardinal(c.h);
+      g.entry = { n: box, d, blink: c.blink, t: g.t };
+      if (box.ctl === 'sig' && sigState(box, d % 2, g.t + g.sigT) === 'R') viol('sig');
+      if (mustStopSign(box, d) && !g.stopOk[box.id + ':' + d]) viol('stop');
+      delete g.stopOk[box.id + ':' + d];
+    } else if (g.entry) {
+      const n = g.entry.n, dx = c.x - n.x, dz = c.z - n.z, ex = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 0 : 2) : (dz > 0 ? 1 : 3);
+      const turn = ex === g.entry.d ? 0 : ex === (g.entry.d + 1) % 4 ? 1 : ex === (g.entry.d + 3) % 4 ? -1 : 9;
+      if ((turn === 1 || turn === -1) && n.dirs.length > 2 && g.entry.blink !== turn) viol('blink');
+      if ((turn === 1 || turn === -1) && c.blink === turn) { c.blink = 0; updBtns(); }   // まがったら きえる
+      // みちあんない を こうしん
+      const next = nb(n, ex);
+      if (next) { const was = g.route && g.route[0] === n && g.route[1] === next; g.routeFrom = { next, prev: n }; if (was) g.route.shift(); else reroute(); }
+      g.entry = null;
+    }
+    g.box = box;
+  }
+  // スピード
+  const lim = g.limit || 30;
+  if (kmh > lim + 5) { g.overT += dt; if (g.overT > 1.5) viol('spd'); } else g.overT = 0;
+  // 右がわ
+  if (ri && ri.align > .8 && c.v > 1 && ri.left < -.25) { g.rightT += dt; if (g.rightT > 1.2) viol('right'); } else g.rightT = 0;
+  // 歩道
+  if (!onRoad(c.x, c.z, RW + .2) && onRoad(c.x, c.z, RW + SW)) { g.walkT += dt; if (g.walkT > .25) viol('walk'); } else g.walkT = 0;
+  // 横断歩道：人が いるのに とおった
+  for (const cw of CWS) {
+    const a = cw.axis === 0 ? c.x - cw.x : c.z - cw.z, lat = cw.axis === 0 ? c.z - cw.z : c.x - cw.x, pa = cw._pa != null ? cw._pa : a;
+    if (Math.abs(lat) < RW + .3 && Math.sign(a) !== Math.sign(pa) && cwBusy(cw)) viol('ped');
+    cw._pa = a;
+  }
+  // とうちゃく
+  const p = g.dest, L = leftOf(p.d), dx = c.x - p.spot.x, dz = c.z - p.spot.z, along = dx * DIRS[p.d][0] + dz * DIRS[p.d][1], side = dx * L[0] + dz * L[1];
+  const head = Math.abs(lerpAng(0, c.h - headOf(p.d), 1));
+  if (Math.abs(along) < 4.5 && side > -1.1 && side < 1.6 && head < .6 && Math.abs(c.v) < .15) { g.arrT += dt; if (g.arrT > .8) arrive(); } else g.arrT = 0;
+  g.near = Math.hypot(dx, dz) < 30;
+}
+// 人が わたって いる／しんごうの ない 横断歩道で まって いる
+const cwBusy = cw => cw.peds.some(p => !p.hit && (p.st === 'walk' && Math.abs(p.t) < RW + .8 || !cw.sig && p.st === 'wait'));
+
+/* ---------- まわりの 車 ---------- */
+function spawnNpc(tries = 30) {
+  for (let k = 0; k < tries; k++) {
+    const a = Kit.pick(nodes), d = Kit.pick(a.dirs), s = 10 + Math.random() * (B - 26), L = leftOf(d);
+    const x = a.x + DIRS[d][0] * s + L[0] * LANE, z = a.z + DIRS[d][1] * s + L[1] * LANE;
+    if (Math.hypot(x - G.car.x, z - G.car.z) < 25) continue;
+    if (G.npc.some(n => Math.hypot(n.pose.x - x, n.pose.z - z) < 9)) continue;
+    const kind = Math.random() < .15 ? 1 : 0, m = makeCar(Kit.pick(CARCOL), kind);
+    const n = { a, d, s, mode: 'seg', v: 4, m, pose: { x, z, h: headOf(d) }, stopped: false, nd: null, pause: 0, kind };
+    G.npc.push(n); return n;
+  }
+}
+const bez = (p0, p1, p2, u) => { const v = 1 - u; return [v * v * p0[0] + 2 * v * u * p1[0] + u * u * p2[0], v * v * p0[1] + 2 * v * u * p1[1] + u * u * p2[1]]; };
+function stepNpc(n, dt) {
+  const g = G;
+  if (n.pause > 0) { n.pause -= dt; n.v = 0; return; }
+  let vT = 0, stopAt = 1e9;   // stopAt：とまる ところまでの きょり
+  const lim = (n.mode === 'seg' ? limitOf(n.d % 2, n.d % 2 ? n.a.i : n.a.j) : 30) / KMH * .85;
+  vT = lim;
+  if (n.mode === 'seg') {
+    const b = nb(n.a, n.d), entry = B - BOXE;
+    if (!n.nd && n.s > B - 34) { const opts = b.dirs.filter(d => d !== (n.d + 2) % 4); n.nd = Kit.pick(opts.length ? opts : b.dirs); }
+    if (n.nd != null && n.nd !== n.d) vT = Math.min(vT, Math.sqrt(5 * 5 + 2 * 2.2 * Math.max(0, entry - n.s)));
+    const stopS = B - SLD(b) - 2.3;
+    if (n.s < stopS + .6) {
+      if (b.ctl === 'sig') { const st = sigState(b, n.d % 2, g.t + g.sigT); if (st === 'R' || st === 'Y' && stopS - n.s > n.v * n.v / 7 + .5) stopAt = Math.min(stopAt, stopS - n.s); }
+      if (mustStopSign(b, n.d)) {
+        if (!n.stopped) { stopAt = Math.min(stopAt, stopS - n.s); if (n.v < .2 && stopS - n.s < 1.2) { n.waitT = (n.waitT || 0) + dt; if (n.waitT > 1.1) n.stopped = true; } }
+        else if (crossBusy(b, n)) stopAt = Math.min(stopAt, stopS - n.s);
+      }
+    }
+    // 横断歩道（この 道の 上）
+    for (const cw of CWS) {
+      if (cw.axis !== n.d % 2) continue; const ln = n.d % 2 ? n.a.x : n.a.z; if (Math.abs((cw.axis ? cw.x : cw.z) - ln) > .5) continue;
+      const ds = (cw.x - n.a.x) * DIRS[n.d][0] + (cw.z - n.a.z) * DIRS[n.d][1] - n.s;
+      if (ds > 0 && ds < 30 && cwBusy(cw)) stopAt = Math.min(stopAt, ds - 4);
+    }
+  }
+  // まえの 車・人・じぶんの 車
+  const P = n.pose, s = Math.sin(P.h), co = Math.cos(P.h);
+  const ahead = (x, z, w, gap) => { const dx = x - P.x, dz = z - P.z, f = dx * s + dz * co, l = dx * co - dz * s; if (f > 0 && f < 22 && Math.abs(l) < w) stopAt = Math.min(stopAt, f - gap); };
+  for (const o of g.npc) if (o !== n) ahead(o.pose.x, o.pose.z, 1.5, 5.6);
+  ahead(g.car.x, g.car.z, 1.6, 5.8);
+  for (const cw of CWS) for (const p of cw.peds) if (p.st === 'walk' || p.hit) ahead(p.x, p.z, 1.8, 3.2);
+  const vAllow = Math.min(vT, Math.sqrt(2 * 3.5 * Math.max(0, stopAt - .3)));
+  n.v += clamp(vAllow - n.v, -7 * dt, 2.4 * dt); if (n.v < .02) n.v = 0;
+  // すすむ
+  if (n.mode === 'seg') {
+    n.s += n.v * dt;
+    const L = leftOf(n.d); P.x = n.a.x + DIRS[n.d][0] * n.s + L[0] * LANE; P.z = n.a.z + DIRS[n.d][1] * n.s + L[1] * LANE; P.h = headOf(n.d);
+    if (n.s >= B - BOXE) {
+      const b = nb(n.a, n.d), nd = n.nd != null ? n.nd : n.d, L2 = leftOf(nd);
+      const p0 = [P.x, P.z], p2 = [b.x + DIRS[nd][0] * BOXE + L2[0] * LANE, b.z + DIRS[nd][1] * BOXE + L2[1] * LANE];
+      const p1 = nd === n.d ? [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2] : [b.x + L[0] * LANE + L2[0] * LANE, b.z + L[1] * LANE + L2[1] * LANE];
+      let len = 0, q = p0; for (let k = 1; k <= 8; k++) { const r = bez(p0, p1, p2, k / 8); len += Math.hypot(r[0] - q[0], r[1] - q[1]); q = r; }
+      Object.assign(n, { mode: 'turn', b, curve: [p0, p1, p2], len, u: 0, nd });
+    }
+  } else {
+    n.u += n.v * dt / n.len;
+    const [p0, p1, p2] = n.curve, r = bez(p0, p1, p2, Math.min(1, n.u)), r2 = bez(p0, p1, p2, Math.min(1, n.u + .02));
+    P.x = r[0]; P.z = r[1]; if (Math.hypot(r2[0] - r[0], r2[1] - r[1]) > 1e-4) P.h = Math.atan2(r2[0] - r[0], r2[1] - r[1]);
+    if (n.u >= 1) Object.assign(n, { mode: 'seg', a: n.b, d: n.nd, s: BOXE, nd: null, stopped: false, waitT: 0 });
+  }
+}
+// 止まれ の あと：よこから 車が きて いないか
+function crossBusy(b, me) {
+  const near = o => o !== me && Math.hypot(o.x - b.x, o.z - b.z) < 16 && cardinal(o.h) % 2 !== me.d % 2;
+  return G.npc.some(o => near(o.pose) && o.v > .3) || near(G.car) && Math.abs(G.car.v) > .3;
+}
+
+/* ---------- 歩行者 ---------- */
+function stepPeds(dt) {
+  const g = G;
+  for (const cw of CWS) {
+    // あらわれる
+    cw.spawn -= dt;
+    const mx = cw.sig ? 2 : 1;
+    if (cw.spawn <= 0 && cw.peds.length < mx && Math.hypot(cw.x - g.car.x, cw.z - g.car.z) < 70) {
+      cw.spawn = (cw.sig ? 5 : 9) + Math.random() * 10 / g.L.peds;
+      const side = Math.random() < .5 ? -1 : 1, p = { cw, side, t: side * (RW + 1.4), off: (Math.random() - .5) * 1.4, st: 'wait', wt: 0, hit: 0, sp: 1.1 + Math.random() * .4 };
+      p.root = new THREE.Group(); scene.add(p.root);
+      if (CH.ok) { p.M = makeChar(Kit.pick(TEAM_MODELS), { height: 1.05 + Math.random() * .3, tint: Kit.pick(['#ff7a1a', '#2f8cf0', '#16a34a', '#b06cff', '#ff4a8a', '#ffc93d']) }); p.root.add(p.M.root); }
+      else { p.root.add(mesh(new THREE.CapsuleGeometry(.25, .8, 4, 8), STD(Kit.pick(CARCOL)), 0, .7, 0)); }
+      cw.peds.push(p);
+    }
+    else if (cw.spawn <= 0) cw.spawn = 2;
+    for (const p of cw.peds) {
+      if (p.hit > 0) { p.hit -= dt; if (p.hit <= 0 && p.M) p.M.stopOnce(); }
+      else if (p.st === 'wait') {
+        p.wt += dt;
+        let go;
+        if (cw.sig) { const crossAxis = cw.axis; go = sigState(cw.node, crossAxis, g.t + g.sigT) === 'R' && sigState(cw.node, 1 - crossAxis, g.t + g.sigT) === 'G' && p.wt > .6; }
+        else go = p.wt > 1.8 + (Math.hypot(cw.x - g.car.x, cw.z - g.car.z) < 9 && Math.abs(g.car.v) > 2 ? 3 : 0);
+        if (go) p.st = 'walk';
+      } else if (p.st === 'walk') { p.t -= p.side * p.sp * dt; if (Math.abs(p.t) > RW + 1.4 && Math.sign(p.t) === -p.side) { p.st = 'leave'; p.lt = 0; } }
+      else if (p.st === 'leave') { p.lt += dt; }
+      const along = p.st === 'leave' ? p.lt * p.sp : 0;
+      if (cw.axis === 0) { p.x = cw.x + p.off + along; p.z = cw.z + p.t; } else { p.x = cw.x + p.t; p.z = cw.z + p.off + along; }
+      const face = p.st === 'leave' ? (cw.axis === 0 ? Math.PI / 2 : 0) : (cw.axis === 0 ? (p.side > 0 ? Math.PI : 0) : (p.side > 0 ? -Math.PI / 2 : Math.PI / 2));
+      p.root.position.set(p.x, 0, p.z); p.root.rotation.y = lerpAng(p.root.rotation.y, face, Math.min(1, dt * 8));
+      if (p.M) { if (!p.hit) p.M.loco(p.st === 'wait' ? 0 : .45); p.M.update(dt); }
+    }
+    for (let k = cw.peds.length - 1; k >= 0; k--) if (cw.peds[k].st === 'leave' && cw.peds[k].lt > 4) { scene.remove(cw.peds[k].root); cw.peds.splice(k, 1); }
+  }
+}
+
+/* ---------- まいフレーム ---------- */
+function tick(dt) {
+  const g = G; g.t += dt;
+  stepCar(dt);
+  for (const n of g.npc) stepNpc(n, dt);
+  stepPeds(dt);
+  rules(dt);
+}
+function arrive() {
+  const g = G; if (g.over) return; g.over = true; Kit.busy(false); engStop();
+  const sc = g.score, stars = sc >= 90 ? 3 : sc >= 70 ? 2 : sc > 0 ? 1 : 0, key = 'drive:best:' + g.lv, best = Math.max(Kit.store.get(key, 0), sc); Kit.store.set(key, best);
+  const cnt = {}; g.viols.forEach(k => cnt[k] = (cnt[k] || 0) + 1);
+  const rows = Object.keys(cnt).map(k => `<div>${VIO[k].n}${cnt[k] > 1 ? ` ×${cnt[k]}` : ''}<i>−${VIO[k].p * cnt[k]}</i><small>${VIO[k].e}</small></div>`).join('');
+  const m = Math.floor(g.t / 60), s = Math.floor(g.t % 60);
+  $('resCard').innerHTML = `<div class="ttl">${g.dest.i} ${g.dest.n}に とうちゃく！</div>
+    <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+    <div class="big">${sc}<small> てん</small></div>
+    <p style="text-align:center;font-size:.85rem">かかった じかん ${m}ふん ${s}びょう　じこベスト ${best}てん</p>
+    <div class="vl">${rows || '<div class="ok">🎉 ルール いはん なし！ かんぺきな うんてん</div>'}</div>
+    <div class="row"><button class="btn main" id="rNext">つぎの もくてきちへ</button><button class="btn" id="rMenu">もどる</button></div>`;
+  if (stars >= 2) { Kit.sfx('win'); Kit.confetti(); } else Kit.sfx('good');
+  setTimeout(() => { $('resOv').hidden = false; }, 700);
+  $('rNext').onclick = () => { Kit.sfx('tap'); newGame(); };
+  $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
+}
+
+/* ---------- がめんの もじ ---------- */
+const ARROW = { 0: '⬆️', 1: '➡️', '-1': '⬅️' }, TURNW = { 0: 'まっすぐ', 1: '右へ', '-1': '左へ' };
+function hud() {
+  const g = G; if (!g) return; const c = g.car;
+  $('score').innerHTML = `<b>${g.score}</b> てん`;
+  const kmh = Math.round(Math.abs(c.v) * KMH), lim = g.limit || 30;
+  $('kmh').textContent = kmh; $('kmh').classList.toggle('over', kmh > lim + 5); $('lim').textContent = lim;
+  $('gear').textContent = c.gear > 0 ? 'D' : 'R'; $('gear').classList.toggle('r', c.gear < 0);
+  // みちあんない
+  const ri = g.ri, r = g.route;
+  let ar = '⬆️', t = '', sub = `${g.dest.i} ${g.dest.n}`;
+  if (g.near && (!r || r.length <= 1 && (!ri || ri.n === g.dest.bnode || ri.n === g.dest.a && false))) { }
+  if (r && r.length) {
+    const n = r[0], cur = g.routeFrom.prev ? dirBetween(g.routeFrom.prev, n) : null;
+    if (r.length === 1 && n === g.dest.a) {
+      const nd = g.dest.d, tr = cur == null ? 0 : nd === cur ? 0 : nd === (cur + 1) % 4 ? 1 : -1;
+      if (g.box === n || g.routeFrom.prev === n) { ar = '🅿️'; t = 'もくてきちは すぐ そこ！'; sub = 'ピンクの ところに 左に よせて とめよう'; }
+      else { ar = ARROW[tr]; t = `つぎの 交差点を ${TURNW[tr]}`; sub = `そのさきが ${g.dest.i} ${g.dest.n}`; }
+    } else if (r.length >= 2) {
+      const nd = dirBetween(n, r[1]), tr = cur == null ? 0 : nd === cur ? 0 : nd === (cur + 1) % 4 ? 1 : -1;
+      ar = ARROW[tr]; t = `つぎの 交差点を ${TURNW[tr]}`;
+      if (ri && ri.n === n) sub = `あと ${Math.max(0, Math.round(ri.dist - RW))}m　・ ${g.dest.i} ${g.dest.n}`;
+    }
+    if (r.length === 0) { ar = '🅿️'; t = 'もくてきちは すぐ そこ！'; sub = 'ピンクの ところに 左に よせて とめよう'; }
+  } else if (g.routeFrom.prev === g.dest.a && g.routeFrom.next === g.dest.bnode) { ar = '🅿️'; t = 'もくてきちは すぐ そこ！'; sub = 'ピンクの ところに 左に よせて とめよう'; }
+  else { ar = '🔄'; t = 'みちを さがしているよ…'; }
+  $('navAr').textContent = ar; $('navT').textContent = t; $('navS').textContent = sub; $('score').style.top = ($('nav').offsetHeight + 14) + 'px';
+}
+let tipT = 0;
+function tip(s, ms = 2000) { const e = $('tip'); e.textContent = s; e.classList.toggle('off', !s); clearTimeout(tipT); if (s) tipT = setTimeout(() => e.classList.add('off'), ms); }
+// ちず（すすむ むきが 上）
+const mctx = $('mini').getContext('2d');
+function drawMini() {
+  const g = G; if (!g) return; const c = g.car, W = 300, sc = 1.15;
+  mctx.save(); mctx.clearRect(0, 0, W, W); mctx.beginPath(); mctx.arc(W / 2, W / 2, W / 2, 0, TAU); mctx.clip();
+  mctx.fillStyle = '#86bf6a'; mctx.fillRect(0, 0, W, W);
+  mctx.translate(W / 2, W / 2 + 40); mctx.rotate(Math.PI + c.h); mctx.scale(sc, sc); mctx.translate(-c.x, -c.z);
+  mctx.strokeStyle = '#f2efe8'; mctx.lineWidth = 2 * (RW + SW); mctx.lineCap = 'square';
+  for (let k = 0; k < N; k++) { mctx.beginPath(); mctx.moveTo(-OFF, NX(k)); mctx.lineTo(OFF, NX(k)); mctx.moveTo(NX(k), -OFF); mctx.lineTo(NX(k), OFF); mctx.stroke(); }
+  mctx.strokeStyle = '#5a5f66'; mctx.lineWidth = 2 * RW;
+  for (let k = 0; k < N; k++) { mctx.beginPath(); mctx.moveTo(-OFF, NX(k)); mctx.lineTo(OFF, NX(k)); mctx.moveTo(NX(k), -OFF); mctx.lineTo(NX(k), OFF); mctx.stroke(); }
+  // ルート
+  if (g.route) {
+    mctx.strokeStyle = '#2f9cff'; mctx.lineWidth = 3.4; mctx.lineCap = 'round'; mctx.lineJoin = 'round'; mctx.beginPath(); mctx.moveTo(c.x, c.z);
+    for (const n of g.route) mctx.lineTo(n.x, n.z); mctx.lineTo(g.dest.spot.x, g.dest.spot.z); mctx.stroke();
+  }
+  // しんごう
+  for (const n of nodes) if (n.ctl === 'sig') { const st = sigState(n, cardinal(c.h) % 2, g.t + g.sigT); mctx.fillStyle = LAMPC[st]; mctx.beginPath(); mctx.arc(n.x, n.z, 2.4, 0, TAU); mctx.fill(); }
+  mctx.fillStyle = '#ff3d8a'; mctx.beginPath(); mctx.arc(g.dest.spot.x, g.dest.spot.z, 5, 0, TAU); mctx.fill(); mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.stroke();
+  for (const n of g.npc) { mctx.fillStyle = '#fff'; mctx.fillRect(n.pose.x - 1.5, n.pose.z - 1.5, 3, 3); }
+  mctx.restore();
+  // じぶん
+  mctx.save(); mctx.translate(W / 2, W / 2 + 40); mctx.fillStyle = '#2f6cf0'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 3; mctx.beginPath(); mctx.moveTo(0, -14); mctx.lineTo(10, 10); mctx.lineTo(0, 5); mctx.lineTo(-10, 10); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
+  mctx.save(); mctx.font = '900 30px sans-serif'; mctx.textAlign = 'center'; mctx.fillText(g.dest.i, W / 2, 34); mctx.restore();
+}
+
+/* ---------- エンジンの おと ---------- */
+const ENG = {};
+function engStart() {
+  const a = Kit.audio(); if (!a || ENG.o || !snd()) return;
+  const o = a.createOscillator(), o2 = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain();
+  o.type = 'sawtooth'; o2.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 2; g.gain.value = 0;
+  o.connect(f); o2.connect(f); f.connect(g); g.connect(a.destination); o.frequency.value = 40; o2.frequency.value = 20; o.start(); o2.start();
+  Object.assign(ENG, { a, o, o2, f, g });
+}
+function engUpdate(v, thr) { if (!ENG.o) { if (G && !G.over && snd()) engStart(); return; } const t = ENG.a.currentTime, fr = 34 + Math.abs(v) * 4.2 + thr * 16; ENG.o.frequency.setTargetAtTime(fr, t, .12); ENG.o2.frequency.setTargetAtTime(fr / 2, t, .12); ENG.f.frequency.setTargetAtTime(300 + thr * 500 + Math.abs(v) * 20, t, .1); ENG.g.gain.setTargetAtTime(snd() ? .045 + thr * .035 : 0, t, .1); }
+function engStop() { if (!ENG.o) return; const { o, o2, g, a } = ENG; g.gain.setTargetAtTime(0, a.currentTime, .08); setTimeout(() => { try { o.stop(); o2.stop(); } catch (e) { /* */ } }, 400); ENG.o = null; }
+
+/* ---------- がめん ---------- */
+let VIEW = Kit.store.get('drive:view', 0);
+function layout() { if (!RD) return; const r = stage.getBoundingClientRect(); RD.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); RD.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.fov = r.width < r.height ? 68 : 52; cam.updateProjectionMatrix(); placeCtl(r); const ms = Math.min(150, r.width * .32); $('mini').style.width = $('mini').style.height = ms + 'px'; }
+addEventListener('resize', layout);
+let lastT = performance.now(), hudT = 0, miniT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  if (G && !G.over) { G.acc += dt; let n = 0; while (G.acc >= STEP && n < 10) { G.acc -= STEP; tick(STEP); n++; } hudT += dt; miniT += dt; if (hudT > .12) { hudT = 0; hud(); } if (miniT > .1) { miniT = 0; drawMini(); } engUpdate(G.car.v, G.car.thr); }
+  render(now / 1000, dt);
+}
+const _lk = new THREE.Vector3();
+function render(t, dt) {
+  if (!RD) return;
+  const st = G ? G.t + G.sigT : t;
+  for (const s of SIGS) { const v = sigState(s.n, s.axis, st); for (const c of ['G', 'Y', 'R']) s.lamps[c].material.color.set(c === v ? LAMPC[c] : DIM); }
+  if (G) {
+    const c = G.car, M = c.mesh;
+    M.g.position.set(c.x, 0, c.z); M.g.rotation.y = c.h;
+    M.wheels[0].rotation.y = M.wheels[1].rotation.y = c.steer; c.roll = (c.roll || 0) + c.v * dt / .34; M.wheels.forEach(w => { w.children[0].rotation.x = c.roll; });
+    M.blink.forEach((b, k) => b.material.color.set(c.blinkOn && (c.blink === -1 ? k % 2 === 1 : k % 2 === 0) ? '#ffb000' : '#6a4a10'));
+    for (const n of G.npc) { n.m.g.position.set(n.pose.x, 0, n.pose.z); n.m.g.rotation.y = n.pose.h; n.roll = (n.roll || 0) + n.v * dt / .34; n.m.wheels.forEach(w => { w.children[0].rotation.x = n.roll; }); }
+    if (G.marks) { G.marks[1].position.y = 6 + Math.sin(t * 3) * .4; G.marks[1].rotation.y = t * 2; }
+    // カメラ：くるまの うしろ（前後は ずれない。むきだけ なめらかに）
+    G.camH = lerpAng(G.camH, c.h + (c.v < -.3 ? 0 : 0), Math.min(1, dt * 3.2));
+    const sh = G.shake || 0; G.shake = Math.max(0, sh - dt);
+    if (VIEW === 0) { const back = 8.5, up = 3.6; cam.position.set(c.x - Math.sin(G.camH) * back, up, c.z - Math.cos(G.camH) * back); _lk.set(c.x + Math.sin(G.camH) * 6, 1.1, c.z + Math.cos(G.camH) * 6); }
+    else { const s = Math.sin(c.h), co = Math.cos(c.h), rx = -co * .38, rz = s * .38; cam.position.set(c.x + s * .1 + rx, 1.32, c.z + co * .1 + rz); _lk.set(c.x + s * 20 + rx, 1.0, c.z + co * 20 + rz); }
+    cam.position.x += (Math.random() - .5) * sh; cam.position.y += (Math.random() - .5) * sh;
+    cam.lookAt(_lk);
+    sun.position.set(c.x - 25, 50, c.z + 18); sun.target.position.set(c.x, 0, c.z);
+  } else {
+    const a = t * .08; cam.position.set(Math.sin(a) * 70, 45, Math.cos(a) * 70); cam.lookAt(0, 0, 0); sun.position.set(-25, 60, 18); sun.target.position.set(0, 0, 0);
+  }
+  RD.render(scene, cam);
+}
+
+/* ---------- メニュー ---------- */
+function showMenu() {
+  disposeGame(); G = null; engStop(); Kit.busy(false); $('ctl').innerHTML = ''; CTL.wheel = null;
+  ['nav', 'score', 'mini', 'meter'].forEach(id => $(id).hidden = true); $('resOv').hidden = true; tip('');
+  renderMenu(); $('menuOv').hidden = false; layout();
+}
+function renderMenu() {
+  $('lvChips').innerHTML = [1, 2, 3].map(l => `<button data-l="${l}" class="${l === LV ? 'on' : ''}"><big>${LEVELS[l].i}</big>${LEVELS[l].n}</button>`).join('');
+  $('lvChips').querySelectorAll('button').forEach(b => b.onclick = () => { LV = +b.dataset.l; Kit.store.set('drive:lv', LV); Kit.sfx('tap'); renderMenu(); });
+  const bs = [1, 2, 3].map(l => Kit.store.get('drive:best:' + l, 0));
+  $('mBest').textContent = bs.some(x => x) ? 'じこベスト：' + [1, 2, 3].map(l => `${LEVELS[l].n} ${bs[l - 1]}てん`).join('・') : '';
+}
+$('mStart').onclick = async () => { Kit.sfx('tap'); Kit.audio(); if (!CH.ok) { const e = $('mStart'), t0 = e.textContent; e.textContent = 'よみこみ中…'; e.disabled = true; await loadChars().catch(() => {}); e.textContent = t0; e.disabled = false; } newGame(); };
+Kit.bar({ id: 'drive', title: '🚗 あんぜん ドライブ', help: `
+  <p>町の 中を うんてんして、もくてきちまで とどける ゲーム。はやさは きそわないよ。ルールいはんを すると 点が へる。</p>
+  <ul>
+    <li>🟢アクセル：すすむ／🔴ブレーキ：とまる。ハンドルは ゆびで くるっと まわす（はなすと まっすぐに もどる）</li>
+    <li>D／R：まえ／うしろ（とまって いる ときに きりかえ）</li>
+    <li>⬅💡／💡➡：ウインカー。交差点で まがる まえに 出そう。まがりおわると きえる</li>
+    <li>🚦しんごう：あお＝すすめる、きいろ＝とまれる なら とまる、あか＝停止線で とまる</li>
+    <li>🛑「止まれ」：停止線で いちど ぴたっと とまる（0km/h）</li>
+    <li>🚶横断歩道：わたって いる 人、わたろうと まって いる 人が いたら とまる</li>
+    <li>スピードは ひょうしきの 数字まで（30km/h、大通りは 40km/h）。車は 道の 左がわ</li>
+    <li>右上の ちずの 青い 線が みちじゅん。左上に つぎに まがる ほうこうが 出るよ</li>
+    <li>もくてきちの まえの ピンクの ところに、左に よせて とまったら とうちゃく</li>
+    <li>キーボード：やじるし／WASD、Q・E＝ウインカー、R＝D/R</li>
+    <li>🎥：カメラを きりかえ（車の うしろ／うんてんせき）</li>
+    <li style="list-style:none;font-size:.8em;opacity:.7">人の キャラクター：KayKit Adventurers（Kay Lousberg・CC0）</li>
+  </ul>` });
+showMenu(); requestAnimationFrame(frame);
+if (!RD) { $('noGL').hidden = false; $('mStart').disabled = true; }
+if (location.hash === '#debug') window.__t = { get G() { return G; }, newGame, tick, nodes, PLACES, CWS, IN, route, sigState, setBlink, boxAt, roadInfo };
+</script>
+</body>
+</html>
