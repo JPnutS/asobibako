@@ -117,6 +117,7 @@
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
 import * as BU from '../../common/vendor/BufferGeometryUtils.js';
+import { loadChars, makeChar, TEAM_MODELS, CH } from '../../common/chars3d.js';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv = $('cv');
 const snd = () => Kit.settings.sound;
@@ -623,7 +624,7 @@ function stepCar(dt) {
   // まわりの 車
   for (const n of G.npc) if (rectHit(c, n.pose, 0)) { const sp = Math.abs(c.v); c.x = x0; c.z = z0; c.v = 0; n.pause = 2.5; if (sp > .8 || n.v > .8) { viol('crash'); bump(4); } n.v = 0; }
   // 人
-  for (const cw of CWS) for (const p of cw.peds) if (!p.hit && pointInCar(c, p.x, p.z, .35)) { p.hit = 2.2; c.v = 0; c.x = x0; c.z = z0; viol('hitp'); bump(3); }
+  for (const cw of CWS) for (const p of cw.peds) if (!p.hit && pointInCar(c, p.x, p.z, .35)) { p.hit = 2.2; c.v = 0; c.x = x0; c.z = z0; viol('hitp'); bump(3); if (p.K) p.M.once('down', { ts: 1.4, hold: true }); }
   // ウインカー
   if (c.blink) { c.bt = (c.bt || 0) + dt; const on = (c.bt % .8) < .4; if (on !== !!c.blinkOn) { c.blinkOn = on; updBtns(); wkUpd(); if (snd()) Kit.tone(on ? 1900 : 1500, .02, { type: 'square', vol: .04 }); } }
   else if (c.blinkOn) { c.blinkOn = 0; updBtns(); wkUpd(); }
@@ -816,12 +817,13 @@ function stepPeds(dt) {
       cw.spawn = (cw.sig ? 5 : 9) + Math.random() * 10 / g.L.peds;
       const side = Math.random() < .5 ? -1 : 1, p = { cw, side, t: side * (RW + 1.4), off: (Math.random() - .5) * 1.4, st: 'wait', wt: 0, hit: 0, sp: 1.1 + Math.random() * .4 };
       p.root = new THREE.Group(); scene.add(p.root);
-      p.M = makePerson(.85 + Math.random() * .35); p.root.add(p.M.root);
+      if (CH.ok) { p.M = makeChar(Kit.pick(TEAM_MODELS), { height: 1.05 + Math.random() * .3, tint: Kit.pick(['#ff7a1a', '#2f8cf0', '#16a34a', '#b06cff', '#ff4a8a', '#ffc93d']) }); p.root.add(p.M.root); p.K = 1; }
+      else { p.M = makePerson(.85 + Math.random() * .35); p.root.add(p.M.root); }
       cw.peds.push(p);
     }
     else if (cw.spawn <= 0) cw.spawn = 2;
     for (const p of cw.peds) {
-      if (p.hit > 0) { p.hit -= dt; }
+      if (p.hit > 0) { p.hit -= dt; if (p.hit <= 0 && p.K) p.M.stopOnce(); }
       else if (p.st === 'wait') {
         p.wt += dt;
         let go;
@@ -834,7 +836,7 @@ function stepPeds(dt) {
       if (cw.axis === 0) { p.x = cw.x + p.off + along; p.z = cw.z + p.t; } else { p.x = cw.x + p.t; p.z = cw.z + p.off + along; }
       const face = p.st === 'leave' ? (cw.axis === 0 ? Math.PI / 2 : 0) : (cw.axis === 0 ? (p.side > 0 ? Math.PI : 0) : (p.side > 0 ? -Math.PI / 2 : Math.PI / 2));
       p.root.position.set(p.x, 0, p.z); p.root.rotation.y = lerpAng(p.root.rotation.y, face, Math.min(1, dt * 8));
-      p.M.update(dt, p.hit > 0 || p.st === 'wait' ? 0 : p.sp / 1.3, p.hit > 0);
+      if (p.K) { if (!p.hit) p.M.loco(p.st === 'wait' ? 0 : .45); p.M.update(dt); } else p.M.update(dt, p.hit > 0 || p.st === 'wait' ? 0 : p.sp / 1.3, p.hit > 0);
     }
     for (let k = cw.peds.length - 1; k >= 0; k--) if (cw.peds[k].st === 'leave' && cw.peds[k].lt > 4) { scene.remove(cw.peds[k].root); cw.peds.splice(k, 1); }
   }
@@ -987,7 +989,7 @@ function renderMenu() {
   const bs = [1, 2, 3].map(l => Kit.store.get('drive:best:' + l, 0));
   $('mBest').textContent = bs.some(x => x) ? 'じこベスト：' + [1, 2, 3].map(l => `${LEVELS[l].n} ${bs[l - 1]}てん`).join('・') : '';
 }
-$('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); newGame(); };
+$('mStart').onclick = async () => { Kit.sfx('tap'); Kit.audio(); if (!CH.ok) { const e = $('mStart'), t0 = e.textContent; e.textContent = 'よみこみ中…'; e.disabled = true; await loadChars().catch(() => {}); e.textContent = t0; e.disabled = false; } newGame(); };
 Kit.bar({ id: 'drive', title: '🚗 あんぜん ドライブ', help: `
   <p>町の 中を うんてんして、もくてきちまで とどける ゲーム。はやさは きそわないよ。ルールいはんを すると 点が へる。</p>
   <ul>
