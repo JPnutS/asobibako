@@ -28,6 +28,8 @@
   .meter .lim { width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 5px solid #e8262a; color: #1f3a8a; display: grid; place-items: center; font: 400 1rem 'Dela Gothic One', sans-serif; }
   .meter .gear { font: 400 1.2rem 'Dela Gothic One', sans-serif; color: #7dffb0; }
   .meter .gear.r { color: #ffb13d; }
+  .meter .wk { font-size: 1.5rem; line-height: 1; color: rgba(255,255,255,.18); transition: color .05s; }
+  .meter .wk.on { color: #3dff8a; text-shadow: 0 0 10px #3dff8a; }
   @keyframes blink { to { opacity: .5; } }
   .viol { left: 50%; top: 30%; transform: translate(-50%, 0) scale(.7); background: #fff; border: 4px solid #e8262a; border-radius: 18px; padding: 8px 16px; text-align: center; opacity: 0; transition: opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); max-width: 88%; }
   .viol.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
@@ -88,7 +90,7 @@
   <div class="hud nav" id="nav" hidden><div class="ar" id="navAr">⬆️</div><div><b id="navT"></b><small id="navS"></small></div></div>
   <div class="hud score" id="score" hidden></div>
   <canvas class="hud" id="mini" width="300" height="300" hidden></canvas>
-  <div class="hud meter" id="meter" hidden><span class="gear" id="gear">D</span><span class="kmh" id="kmh">0</span><small>km/h</small><span class="lim" id="lim">30</span></div>
+  <div class="hud meter" id="meter" hidden><span class="wk" id="wkL">◀</span><span class="gear" id="gear">D</span><span class="kmh" id="kmh">0</span><small>km/h</small><span class="lim" id="lim">30</span><span class="wk" id="wkR">▶</span></div>
   <div class="hud viol" id="viol"><b id="violB"></b><small id="violS"></small></div>
   <div class="hud tip off" id="tip"></div>
   <div id="ctl"></div>
@@ -551,6 +553,7 @@ function buildCtl() {
   tap(CTL.cam, () => { VIEW = 1 - VIEW; Kit.store.set('drive:view', VIEW); Kit.sfx('tap'); });
   updBtns();
 }
+function wkUpd() { const c = G.car; $('wkL').classList.toggle('on', c.blink === -1 && !!c.blinkOn); $('wkR').classList.toggle('on', c.blink === 1 && !!c.blinkOn); }
 function updBtns() {
   if (!CTL.rev || !G) return; const c = G.car, show = c.gear < 0 || Math.abs(c.v) < .3;
   if (CTL.rev._s !== show) { CTL.rev._s = show; CTL.rev.classList.toggle('hide', !show); }
@@ -607,7 +610,10 @@ function stepCar(dt) {
     c.steer += (want - c.steer) * Math.min(1, dt * 8); IN.wheelA = -c.steer / sMax * 2.6;
   }
   // らくらく：ナビの とおりに ウインカー
-  if (G.navN && G.navTurn && G.ri && G.ri.n === G.navN && G.ri.dist < 42 && !boxAt(c.x, c.z) && c.blink !== G.navTurn) { c.blink = G.navTurn; c.blinkAt = G.t; updBtns(); }
+  if (!boxAt(c.x, c.z)) {
+    const want = G.navN && G.navTurn && G.ri && G.ri.n === G.navN && G.ri.dist < 42 ? G.navTurn : 0;
+    if (c.blink !== want) { c.blink = want; c.blinkAt = G.t; c.bt = 0; updBtns(); }
+  }
   const x0 = c.x, z0 = c.z, h0 = c.h;
   c.h += c.v / WB * Math.tan(c.steer) * dt;
   c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt;
@@ -619,8 +625,8 @@ function stepCar(dt) {
   // 人
   for (const cw of CWS) for (const p of cw.peds) if (!p.hit && pointInCar(c, p.x, p.z, .35)) { p.hit = 2.2; c.v = 0; c.x = x0; c.z = z0; viol('hitp'); bump(3); }
   // ウインカー
-  if (c.blink) { c.bt = (c.bt || 0) + dt; const on = (c.bt % .8) < .4; if (on !== !!c.blinkOn) { c.blinkOn = on; updBtns(); if (snd()) Kit.tone(on ? 1900 : 1500, .02, { type: 'square', vol: .04 }); } }
-  else if (c.blinkOn) { c.blinkOn = 0; updBtns(); }
+  if (c.blink) { c.bt = (c.bt || 0) + dt; const on = (c.bt % .8) < .4; if (on !== !!c.blinkOn) { c.blinkOn = on; updBtns(); wkUpd(); if (snd()) Kit.tone(on ? 1900 : 1500, .02, { type: 'square', vol: .04 }); } }
+  else if (c.blinkOn) { c.blinkOn = 0; updBtns(); wkUpd(); }
 }
 const carCorners = (c, m = 0) => { const s = Math.sin(c.h), co = Math.cos(c.h), hw = .9 + m, hl = 2.05 + m; return [[hw, hl], [-hw, hl], [hw, -hl], [-hw, -hl], [0, hl], [0, -hl]].map(([a, b]) => [c.x + co * a + s * b, c.z - s * a + co * b]); };
 function carHitsSolid(c) {
@@ -677,8 +683,7 @@ function rules(dt) {
     } else if (g.entry) {
       const n = g.entry.n, dx = c.x - n.x, dz = c.z - n.z, ex = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 0 : 2) : (dz > 0 ? 1 : 3);
       const turn = ex === g.entry.d ? 0 : ex === (g.entry.d + 1) % 4 ? 1 : ex === (g.entry.d + 3) % 4 ? -1 : 9;
-      if ((turn === 1 || turn === -1) && n.dirs.length > 2 && g.entry.blink !== turn) viol('blink');
-      if ((turn === 1 || turn === -1) && c.blink === turn) { c.blink = 0; updBtns(); }   // まがったら きえる
+      if (c.blink) { c.blink = 0; updBtns(); }   // 交差点を 出たら きえる（コースと ちがっても）
       // みちあんない を こうしん
       const next = nb(n, ex);
       if (next) { const was = g.route && g.route[0] === n && g.route[1] === next; g.routeFrom = { next, prev: n }; if (was) g.route.shift(); else reroute(); }
@@ -958,7 +963,7 @@ function render(t, dt) {
     // カメラ：くるまの うしろ（前後は ずれない。むきだけ なめらかに）
     G.camH = lerpAng(G.camH, c.h + (c.v < -.3 ? 0 : 0), Math.min(1, dt * 3.2));
     const sh = G.shake || 0; G.shake = Math.max(0, sh - dt);
-    if (VIEW === 0) { const back = 8.5, up = 3.6; cam.position.set(c.x - Math.sin(G.camH) * back, up, c.z - Math.cos(G.camH) * back); _lk.set(c.x + Math.sin(G.camH) * 6, 1.1, c.z + Math.cos(G.camH) * 6); }
+    if (VIEW === 0) { const back = 8.2, up = 4.2; cam.position.set(c.x - Math.sin(G.camH) * back, up, c.z - Math.cos(G.camH) * back); _lk.set(c.x + Math.sin(G.camH) * 7, -.6, c.z + Math.cos(G.camH) * 7); }
     else { const s = Math.sin(c.h), co = Math.cos(c.h), rx = -co * .38, rz = s * .38; cam.position.set(c.x + s * .1 + rx, 1.32, c.z + co * .1 + rz); _lk.set(c.x + s * 20 + rx, 1.0, c.z + co * 20 + rz); }
     cam.position.x += (Math.random() - .5) * sh; cam.position.y += (Math.random() - .5) * sh;
     cam.lookAt(_lk);
