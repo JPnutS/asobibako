@@ -107,7 +107,7 @@ function tile(g) {
   const stat = Kit.store.get('stat:' + g.id, '');
   return `<a class="item ${g.kind}" href="games/${g.id}/index.html">
     <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${g.icon}</svg></span>
-    <span class="txt"><b>${g.name}</b><p>${g.desc}</p>${g.who || stat ? `<span class="who">${[g.who, stat].filter(Boolean).map(Kit.esc).join('　')}</span>` : ''}</span>
+    <span class="txt"><b>${g.name}</b><p>${g.desc}</p>${g.who || g.online || stat ? `<span class="who">${[g.who, g.online && 'オンライン ' + g.online, stat].filter(Boolean).map(Kit.esc).join('　')}</span>` : ''}</span>
     <span class="arr" aria-hidden="true">›</span></a>`;
 }
 function render() {
