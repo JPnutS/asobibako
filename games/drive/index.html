@@ -64,6 +64,8 @@
   .sbtn.gr { font: 400 1.1rem 'Dela Gothic One', sans-serif; }
   .nogl { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); z-index: 7; background: #fff; color: #c0392b; font-weight: 900; padding: 10px 16px; border-radius: 14px; }
   .over { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 14px; overflow: auto; background: rgba(31,74,106,.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .over .ld { display: none; color: #fff; font: 900 1.2rem 'Zen Maru Gothic', sans-serif; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+  .over.wait { background: #9fd8ff; } .over.wait .ld { display: block; } .over.wait .card { display: none; }
   .card { width: min(440px, 100%); background: #f6fbff; color: #1f4a6a; border-radius: 26px; padding: 18px 16px; display: grid; gap: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
   .card h2 { margin: 0; text-align: center; font: 400 1.9rem 'Dela Gothic One', sans-serif; color: #2f8cf0; -webkit-text-stroke: 1.5px #0a3a7a; }
   .card p { margin: 0; line-height: 1.7; font-weight: 700; font-size: .95rem; }
@@ -104,7 +106,7 @@
   <div class="hud tip off" id="tip"></div>
   <div id="ctl"></div>
   <div class="nogl" id="noGL" hidden>3Dが うごかないよ。アプリを とじて ひらきなおしてね</div>
-  <div class="over" id="menuOv"><div class="card">
+  <div class="over wait" id="menuOv"><div class="ld">🚗 じゅんび ちゅう…</div><div class="card">
     <h2>あんぜん ドライブ</h2>
     <p>町の 中を 車で うんてんしよう。こうつう ルールを まもって、ていねいに はしるほど 点が のこる！ バスの おしごと や レースも あるよ。</p>
     <ul class="how">
@@ -116,7 +118,7 @@
       <li>スピードは 30km/h（大通りは 40km/h）まで</li>
       <li>もくてきちに ついたら、ピンクの ところに 左に よせて とまる</li>
     </ul>
-        <div class="lbl">あそびかた</div><div class="chips two" id="mdChips"></div>
+        <div class="lbl">あそびかた</div><div class="chips" id="mdChips"></div>
     <div class="lbl" id="lvLbl">町の ようす</div><div class="chips" id="lvChips"></div>
     <div class="best" id="mBest"></div>
     <button class="btn main" id="mStart">しゅっぱつ！</button>
@@ -1348,7 +1350,7 @@ function render(t, dt) {
 function showMenu() {
   disposeGame(); G = null; engStop(); Kit.busy(false); $('ctl').innerHTML = ''; CTL.wheel = null;
   ['nav', 'score', 'mini', 'meter'].forEach(id => $(id).hidden = true); $('resOv').hidden = true; tip('');
-  renderMenu(); $('menuOv').hidden = false; layout();
+  renderMenu(); $('menuOv').hidden = false; $('menuOv').classList.remove('wait'); layout();
 }
 function renderMenu() {
   $('mdChips').innerHTML = MODES.map(([m, i, n]) => `<button data-m="${m}" class="${m === MODE ? 'on' : ''}"><big>${i}</big>${n}</button>`).join('');
