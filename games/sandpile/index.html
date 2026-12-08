@@ -23,24 +23,69 @@
   .qbar i { display: block; height: 100%; width: 0; background: var(--orange); }
   .qbar.full i { background: var(--grass); }
   .stage { flex: 1; position: relative; min-height: 220px; border: 3px solid var(--line); border-radius: 20px; overflow: hidden; touch-action: none; cursor: crosshair; }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* さいしょの せってい */
+  .intro { display: flex; align-items: center; gap: 14px; }
+  .intro .art { font-size: 2.6rem; line-height: 1; flex: none; }
+  .intro p { margin: 0; font-weight: 700; line-height: 1.6; word-break: keep-all; }
+  .tile, .hint { word-break: keep-all; }
+  .step { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.2rem; }
+  .step i { font-style: normal; width: 32px; height: 32px; border-radius: 50%; background: var(--orange); color: var(--on-color); border: 3px solid var(--line); display: grid; place-items: center; font-size: 1rem; flex: none; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { font: inherit; color: var(--ink); background: var(--card); border: 3px solid var(--line); border-radius: 16px; box-shadow: 0 4px 0 var(--line); padding: 10px 8px; display: grid; gap: 4px; justify-items: center; text-align: center; cursor: pointer; touch-action: manipulation; font-weight: 900; font-size: 1.05rem; }
+  .tile[aria-pressed="true"] { background: var(--sun); color: var(--on-color); outline: 3px solid var(--orange); outline-offset: 2px; }
+  .tile big { font-size: 2rem; line-height: 1.1; }
+  .tile small { font-weight: 700; font-size: .8rem; opacity: .8; }
+  .tile .pv { width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; border: 2px solid var(--line); display: block; background: #cdeeff; }
+  .cnt { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 1.15rem; }
+  .cnt .nm { flex: 1; }
+  .cnt b { min-width: 2ch; text-align: center; font-size: 1.5rem; }
+  .cnt button { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 1.5rem; font-weight: 900; box-shadow: 0 3px 0 var(--line); cursor: pointer; touch-action: manipulation; }
+  .cnt button:disabled { opacity: .3; cursor: default; }
+  .members { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px; border-radius: 14px; background: var(--soft); }
+  .members .who { opacity: 1; }
+  .hint { margin: 0; font-size: .85rem; color: var(--muted); text-align: center; font-weight: 700; }
+  details.rules summary { cursor: pointer; font-weight: 900; list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  details.rules summary::-webkit-details-marker { display: none; }
+  details.rules summary .sum { order: 3; flex-basis: 100%; font-size: .85rem; color: var(--muted); }
+  details.rules summary::after { content: '▾'; order: 2; margin-left: auto; }
+  details.rules[open] summary::after { content: '▴'; }
+  details.rules .k-stack { margin-top: 12px; }
   .msg { text-align: center; font-weight: 900; min-height: 1.6em; }
 </style>
 </head>
 <body>
 <main class="k-wrap" id="menu">
-  <div class="k-card k-stack">
-    <h2>だれがあそぶ？</h2>
-    <div class="k-chips" id="optWhere"></div>
-    <div class="k-stack" id="slots"></div>
+  <div class="k-card intro">
+    <div class="art">⛰️🚩</div>
+    <p>じゅんばんに 砂を けずろう。<br><b>はたを たおした人の まけ！</b></p>
   </div>
   <div class="k-card k-stack">
-    <span class="k-label">1回にけずる量</span>
-    <div class="k-chips" id="optQuota"></div>
-    <span class="k-label">山の大きさ</span>
-    <div class="k-chips" id="optSize"></div>
+    <h3 class="step"><i>1</i>どこで あそぶ？</h3>
+    <div class="tiles" id="optWhere"></div>
   </div>
-  <button class="k-btn is-sun is-big" id="go">スタート</button>
+  <div class="k-card k-stack" id="whoCard">
+    <h3 class="step"><i>2</i>だれと あそぶ？</h3>
+    <div class="cnt"><span class="nm">🧒 ひと</span><button id="hMinus" aria-label="へらす">−</button><b id="hNum">1</b><button id="hPlus" aria-label="ふやす">＋</button></div>
+    <div class="cnt"><span class="nm">🤖 CPU</span><button id="cMinus" aria-label="へらす">−</button><b id="cNum">1</b><button id="cPlus" aria-label="ふやす">＋</button></div>
+    <div class="members" id="members"></div>
+    <div class="k-stack" id="cpuLvBox" style="gap:6px"><span class="k-label">CPUの つよさ</span><div class="k-chips" id="optCpu"></div></div>
+    <p class="hint">ぜんぶで 2〜4人で あそべるよ</p>
+  </div>
+  <div class="k-card k-stack">
+    <h3 class="step"><i id="gfxNo">3</i>え の しゅるい</h3>
+    <div class="tiles" id="optGfx"></div>
+  </div>
+  <details class="k-card rules" id="rules">
+    <summary>⚙️ ルールを かえる <span class="sum" id="ruleSum"></span></summary>
+    <div class="k-stack">
+      <span class="k-label">1回に けずる りょう</span>
+      <div class="k-chips" id="optQuota"></div>
+      <span class="k-label">山の たかさ</span>
+      <div class="k-chips" id="optSize"></div>
+    </div>
+  </details>
+  <button class="k-btn is-sun is-big" id="go">スタート！</button>
 </main>
 
 <section id="game" hidden>
@@ -50,6 +95,7 @@
   <div class="msg" id="msg"></div>
   <div class="k-row" style="justify-content:center">
     <button class="k-btn is-small" id="toMenu">せってい</button>
+    <button class="k-btn is-small" id="gfxBtn"></button>
   </div>
 </section>
 
@@ -60,36 +106,57 @@
 const $ = id => document.getElementById(id);
 const FACES = ['🦊', '🐧', '🐯', '🐙'];
 const COLS = ['#ff8a3d', '#3d8bff', '#ffc93c', '#9b6bff'];
-const KINDS = [['off', 'なし'], ['human', 'ひと'], ['cpu1', 'CPU よわい'], ['cpu2', 'CPU ふつう'], ['cpu3', 'CPU つよい']];
-const O = Object.assign({ slots: ['human', 'cpu2', 'off', 'off'], quota: 2, size: 2, where: 'local' }, Kit.store.get('sand:opts', {}));
+const CPU_LV = [[1, '🐣', 'よわい'], [2, '🙂', 'ふつう'], [3, '🔥', 'つよい']];
+const O = Object.assign({ humans: 1, cpus: 1, cpuLv: 2, quota: 2, size: 2, where: 'local', gfx: 'hd' }, Kit.store.get('sand:opts', {}));
+// まえの せってい（ひとりずつ えらぶ形）から うつす
+if (Array.isArray(O.slots)) {
+  O.humans = Math.max(1, O.slots.filter(k => k === 'human').length);
+  const cs = O.slots.filter(k => /^cpu/.test(k));
+  O.cpus = cs.length; O.cpuLv = cs.length ? +cs[0].slice(3) : 2;
+  delete O.slots;
+}
+const fixCount = () => {
+  O.humans = Kit.clamp(O.humans, 1, 4); O.cpus = Kit.clamp(O.cpus, 0, 4 - O.humans);
+  if (O.humans + O.cpus < 2) O.cpus = 1;
+};
+fixCount();
+const localPlayers = () => Array.from({ length: O.humans + O.cpus }, (_, i) => ({ k: i < O.humans ? 'human' : 'cpu' + O.cpuLv, i }));
 let wins = [0, 0, 0, 0];
 
 function renderMenu() {
-  const where = $('optWhere'); where.innerHTML = '';
-  [['local', '📱 この端末で'], ['net', '📡 オンライン']].forEach(([v, l]) => {
-    const b = Kit.el(`<button class="k-chip" aria-pressed="${O.where === v}">${l}</button>`);
-    b.onclick = () => { O.where = v; Kit.sfx('select'); renderMenu(); }; where.appendChild(b);
-  });
-  const wrap = $('slots'); wrap.innerHTML = ''; wrap.hidden = O.where === 'net';
-  O.slots.forEach((k, i) => {
-    const row = Kit.el(`<div class="slot"><span class="mark" style="background:${COLS[i]}">${FACES[i]}</span><div class="k-chips"></div></div>`);
-    KINDS.forEach(([v, l]) => {
-      if (i < 2 && v === 'off') return;
-      const b = Kit.el(`<button class="k-chip" aria-pressed="${k === v}">${l}</button>`);
-      b.onclick = () => { O.slots[i] = v; Kit.sfx('select'); renderMenu(); };
-      row.lastChild.appendChild(b);
+  fixCount();
+  const tiles = (root, list, key) => {
+    root.innerHTML = '';
+    list.forEach(([v, html]) => {
+      const b = Kit.el(`<button class="tile" aria-pressed="${O[key] === v}">${html}</button>`);
+      b.onclick = () => { O[key] = v; Kit.sfx('select'); renderMenu(); };
+      root.appendChild(b);
     });
-    wrap.appendChild(row);
-  });
+  };
+  tiles($('optWhere'), [['local', '<big>📱</big>この スマホで<small>1だいを じゅんばんに</small>'], ['net', '<big>📡</big>オンライン<small>べつの スマホと 2〜4人</small>']], 'where');
+  const net = O.where === 'net';
+  $('whoCard').hidden = net; $('gfxNo').textContent = net ? 2 : 3;
+  $('hNum').textContent = O.humans; $('cNum').textContent = O.cpus;
+  $('hMinus').disabled = O.humans <= 1; $('hPlus').disabled = O.humans >= 4 || (O.humans + O.cpus >= 4 && O.cpus === 0);
+  $('cMinus').disabled = O.cpus <= 0 || O.humans + O.cpus <= 2; $('cPlus').disabled = O.humans + O.cpus >= 4;
+  $('members').innerHTML = localPlayers().map(p => `<div class="who"><span class="mark" style="background:${COLS[p.i]}">${FACES[p.i]}</span>${p.k === 'human' ? (O.humans > 1 ? `ひと${p.i + 1}` : 'あなた') : (O.cpus > 1 ? `CPU${p.i - O.humans + 1}` : 'CPU')}</div>`).join('');
+  $('cpuLvBox').hidden = O.cpus === 0;
   const chips = (root, list, key) => { root.innerHTML = ''; list.forEach(([v, l]) => { const b = Kit.el(`<button class="k-chip" aria-pressed="${O[key] === v}">${l}</button>`); b.onclick = () => { O[key] = v; Kit.sfx('select'); renderMenu(); }; root.appendChild(b); }); };
-  chips($('optQuota'), [[1, 'すこし'], [2, 'ふつう'], [3, 'たくさん']], 'quota');
-  chips($('optSize'), [[1, 'ひくい'], [2, 'ふつう'], [3, 'たかい']], 'size');
+  chips($('optCpu'), CPU_LV.map(([v, i, l]) => [v, `${i} ${l}`]), 'cpuLv');
+  tiles($('optGfx'), [['classic', '<canvas class="pv" data-g="classic"></canvas>🖍️ いまの え<small>シンプル・かるい</small>'], ['hd', '<canvas class="pv" data-g="hd"></canvas>✨ きれいな え<small>うみべの すなば</small>']], 'gfx');
+  const QL = [[1, '🥄 すこし'], [2, '🍴 ふつう'], [3, '🧹 たくさん']], SL = [[1, '🏕️ ひくい'], [2, '⛰️ ふつう'], [3, '🗻 たかい']];
+  chips($('optQuota'), QL, 'quota'); chips($('optSize'), SL, 'size');
+  $('ruleSum').textContent = `けずる ${QL[O.quota - 1][1].split(' ')[1]}・山 ${SL[O.size - 1][1].split(' ')[1]}`;
+  drawPreviews();
 }
+const step = (k, d) => { O[k] += d; if (k === 'humans' && O.humans + O.cpus > 4) O.cpus--; Kit.sfx('select'); renderMenu(); };
+$('hMinus').onclick = () => step('humans', -1); $('hPlus').onclick = () => step('humans', 1);
+$('cMinus').onclick = () => step('cpus', -1); $('cPlus').onclick = () => step('cpus', 1);
 
 /* ---------- 砂のしくみ ---------- */
 const CW = 3;              // 1列のはば(px)
 let W, H, g, ground, h = [], n, flagC, flagStart, P, cur, removed, quota, over, gen = 0, cpuPos = null, pointer = null, flagTilt = 0, flagFall = 0, grains = [];
-let FALL = 30;             // はたの下がこれだけへったらたおれる
+let FALL = 30, flow = new Float32Array(0), puffs = [];             // はたの下がこれだけへったらたおれる
 /* オンライン：山の大きさを全員そろえる（480×360 を画面に合わせて拡大）。けずっている人の端末が、山のようすを送る */
 let room = null, view = { s: 1, ox: 0, oy: 0, cw: 0, ch: 0 }, remotePos = null, sendT = 0;
 const mine = p => p.k === 'human' || (p.k === 'net' && p.i === room.me);
@@ -99,8 +166,12 @@ const unpack = a => a.map(v => v / 10);
 function setupWorld() {
   const fit = Kit.fitCanvas($('cv'));
   g = fit.g; view.cw = fit.w; view.ch = fit.h;
-  if (room) { W = 480; H = 360; view.s = Math.min(fit.w / W, fit.h / H); view.ox = (fit.w - W * view.s) / 2; view.oy = fit.h - H * view.s; }
-  else { W = fit.w; H = fit.h; view.s = 1; view.ox = view.oy = 0; }
+  if (room) { view.s = Math.min(fit.w / 480, fit.h / 360); view.ox = (fit.w - 480 * view.s) / 2; view.oy = fit.h - 360 * view.s; }
+  else { view.s = 1; view.ox = view.oy = 0; }
+  makeWorld(room ? 480 : fit.w, room ? 360 : fit.h, Math.min(2, devicePixelRatio || 1) * view.s);
+}
+function makeWorld(w, hh, res) {
+  W = w; H = hh;
   ground = H - 18;
   n = Math.ceil(W / CW);
   // 安息角より少しゆるい円すい形にして、はじめは自然にくずれないようにする
@@ -112,12 +183,15 @@ function setupWorld() {
     const round = d < 8 ? -(d * d) * 0.06 : -3.84 - (d - 8) * 0;
     return Math.max(6, cone + (d < 8 ? round + 3.84 : 0));
   });
+  flow = new Float32Array(n);
   for (let k = 0; k < 500 && settle() > 0.01; k++);
+  flow.fill(0);
   flagC = Math.floor(n / 2);
   flagStart = h[flagC];
   FALL = Math.max(30, flagStart * 0.28);
   quota = [0, 380, 650, 1000][O.quota] * (W / 400);
-  flagTilt = 0; flagFall = 0; grains = [];
+  flagTilt = 0; flagFall = 0; grains = []; puffs = [];
+  HD.tex = null; HD.res = res || 1;
 }
 function settle() {
   const maxD = 3.3;
@@ -125,8 +199,8 @@ function settle() {
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < n - 1; i++) {
       const d = h[i] - h[i + 1];
-      if (d > maxD) { const m = (d - maxD) * 0.45; h[i] -= m; h[i + 1] += m; moved += m; }
-      else if (-d > maxD) { const m = (-d - maxD) * 0.45; h[i + 1] -= m; h[i] += m; moved += m; }
+      if (d > maxD) { const m = (d - maxD) * 0.45; h[i] -= m; h[i + 1] += m; moved += m; flow[i] += m; }
+      else if (-d > maxD) { const m = (-d - maxD) * 0.45; h[i + 1] -= m; h[i] += m; moved += m; flow[i + 1] -= m; }
     }
   }
   return moved;
@@ -144,22 +218,23 @@ function eraseAt(x, y, dt) {
     if (b <= a) continue;
     const take = Math.min(b - a, rate, h[i]);
     h[i] -= take; total += take;
-    if (take > 0.5 && Math.random() < 0.15) grains.push({ x: i * CW, y: top, vx: Kit.rand(-40, 40), vy: Kit.rand(-120, -20), life: .6 });
+    if (take > 0.5 && Math.random() < (O.gfx === 'hd' ? 0.3 : 0.15)) grains.push({ x: i * CW, y: top, vx: Kit.rand(-40, 40), vy: Kit.rand(-120, -20), life: .6, c: Kit.randInt(0, 3) });
   }
+  if (O.gfx === 'hd' && total > 1 && Math.random() < 0.25) puffs.push({ x: x + Kit.rand(-10, 10), y: y + Kit.rand(-6, 6), r: Kit.rand(6, 12), life: 1 });
   return total * CW / 3;
 }
 
 /* ---------- ゲーム ---------- */
 function start() {
   gen++; over = false; cpuPos = null; pointer = null; remotePos = null;
-  P = room ? room.players.map((_, i) => ({ k: 'net', i })) : O.slots.map((k, i) => ({ k, i })).filter(p => p.k !== 'off');
+  P = room ? room.players.map((_, i) => ({ k: 'net', i })) : localPlayers();
   $('menu').hidden = true; $('game').hidden = false;
   setupWorld();
   cur = room ? (room.round - 1) % P.length : Kit.randInt(0, P.length - 1);
   loop.start();
   beginTurn();
 }
-const label = p => p.k === 'net' ? (p.i === room.me ? 'あなた' : Kit.esc(room.name(p.i))) : p.k === 'human' ? (P.filter(x => x.k === 'human').length > 1 ? `ひと${p.i + 1}` : 'あなた') : `CPU${p.i + 1}`;
+const label = p => { if (p.k === 'net') return p.i === room.me ? 'あなた' : Kit.esc(room.name(p.i)); const same = P.filter(x => (x.k === 'human') === (p.k === 'human')); return p.k === 'human' ? (same.length > 1 ? `ひと${same.indexOf(p) + 1}` : 'あなた') : (same.length > 1 ? `CPU${same.indexOf(p) + 1}` : 'CPU'); };
 function paintBar() {
   $('turnbar').innerHTML = P.map((p, j) => `<div class="who ${j === cur && !over ? 'now' : ''}"><span class="mark" style="background:${COLS[p.i]}">${FACES[p.i]}</span>${label(p)} <small>${wins[p.i]}勝</small></div>`).join('');
 }
@@ -210,7 +285,7 @@ function openNet(joinCode) {
   });
 }
 function leaveNet() { if (room) room.close(); room = null; gen++; loop.stop(); $('game').hidden = true; $('menu').hidden = false; renderMenu(); }
-function fall() { over = true; Kit.sfx('boom'); Kit.vibrate([120, 60, 120]); setTimeout(lose, 1300); }
+function fall() { over = true; if (O.gfx === 'hd') for (let k = 0; k < 18; k++) puffs.push({ x: flagC * CW + Kit.rand(-30, 30), y: ground - h[flagC] + Kit.rand(-10, 10), r: Kit.rand(8, 18), life: 1.3 }); Kit.sfx('boom'); Kit.vibrate([120, 60, 120]); setTimeout(lose, 1300); }
 
 function cpuTurn(level) {
   const my = gen;
@@ -254,8 +329,23 @@ function update(dt) {
     sendT = 0;
     room.send({ t: 'h', r: room.round, h: pack(h), pos: pointer ? { x: Math.round(pointer.x), y: Math.round(pointer.y) } : null, rm: removed });
   }
+  if (O.gfx === 'hd') {
+    // さらさら くずれる ところから つぶを ながす
+    for (let i = 1; i < n - 1; i++) {
+      const f = flow[i];
+      if (Math.abs(f) > 0.25 && grains.length < 220 && Math.random() < Math.min(0.5, Math.abs(f) * 0.25)) {
+        const dir = Math.sign(f);
+        grains.push({ x: i * CW, y: ground - h[i] - 1, vx: dir * Kit.rand(30, 70), vy: Kit.rand(-10, 20), life: Kit.rand(.25, .5), c: Kit.randInt(0, 3), roll: 1 });
+      }
+    }
+    puffs.forEach(q => { q.life -= dt * 1.6; q.r += dt * 22; q.y -= dt * 8; });
+    puffs = puffs.filter(q => q.life > 0);
+  }
+  flow.fill(0);
   grains.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 600 * dt; q.life -= dt; });
   grains = grains.filter(q => q.life > 0);
+  // ころがる つぶは 山の 表面に そう
+  grains.forEach(q => { if (!q.roll) return; const i = Kit.clamp(Math.round(q.x / CW), 0, n - 1), top = ground - h[i] - 1.5; if (q.y > top) { q.y = top; q.vy = 0; } });
   // はた
   if (!over) {
     const base = Math.min(h[flagC - 2], h[flagC], h[flagC + 2]);
@@ -286,15 +376,30 @@ function lose() {
 /* ---------- 絵 ---------- */
 const BANDS = ['#f2c27b', '#e9ad62', '#f6d39a', '#d9964f', '#f0bb72'];
 function draw() {
+  const hd = O.gfx === 'hd';
   g.save();
   if (room) {
     // まわりの余白も空と地面でうめてから、480×360 の世界を拡大してかく
-    g.fillStyle = '#e6f6ff'; g.fillRect(0, 0, view.cw, view.ch);
-    g.fillStyle = '#7a4a1e'; g.fillRect(0, view.oy + ground * view.s, view.cw, view.ch);
+    g.fillStyle = hd ? '#8fd0ff' : '#e6f6ff'; g.fillRect(0, 0, view.cw, view.ch);
+    g.fillStyle = hd ? '#8a5a2b' : '#7a4a1e'; g.fillRect(0, view.oy + ground * view.s, view.cw, view.ch);
     g.translate(view.ox, view.oy); g.scale(view.s, view.s);
   }
-  drawWorld();
+  hd ? drawWorldHD() : drawWorld();
   g.restore();
+}
+/* メニューの 見本の え */
+function drawPreviews() {
+  document.querySelectorAll('canvas.pv').forEach(c => {
+    if (!c.getBoundingClientRect().width) return;
+    const fit = Kit.fitCanvas(c), keep = O.gfx, keepSize = O.size, sc = fit.w / 384;
+    g = fit.g; O.gfx = c.dataset.g; O.size = 2; P = null; over = false;
+    g.scale(sc, sc);
+    makeWorld(384, fit.h / sc, Math.min(2, devicePixelRatio || 1) * sc);
+    O.size = keepSize;
+    if (O.gfx === 'hd') { for (let k = 0; k < 40; k++) grains.push({ x: (flagC + Kit.rand(8, 26) * (k % 2 ? 1 : -1)) * CW, y: 0, vx: 0, vy: 0, life: 1, c: k % 4, roll: 1 }); grains.forEach(q => { const i = Kit.clamp(Math.round(q.x / CW), 0, n - 1); q.y = ground - h[i] - 1.5; }); }
+    O.gfx === 'hd' ? drawWorldHD(0) : drawWorld();
+    O.gfx = keep; grains = [];
+  });
 }
 function drawWorld() {
   const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#9fd8ff'); sky.addColorStop(1, '#e6f6ff');
@@ -320,8 +425,153 @@ function drawWorld() {
   g.lineWidth = 3; g.stroke();
   g.restore();
   // ゆび／CPUの位置
-  const pos = P && P[cur] && (mine(P[cur]) ? pointer : P[cur].k === 'net' ? remotePos : cpuPos);
+  const pos = curPos();
   if (pos && !over) { g.strokeStyle = 'rgba(42,34,56,.6)'; g.lineWidth = 3; g.setLineDash([5, 5]); g.beginPath(); g.arc(pos.x, pos.y, 22, 0, 6.28); g.stroke(); g.setLineDash([]); }
+}
+const curPos = () => P && P[cur] && (mine(P[cur]) ? pointer : P[cur].k === 'net' ? remotePos : cpuPos);
+
+/* ---------- きれいな え（うみべの すなば） ---------- */
+const HD = { tex: null, bg: null, res: 1 };
+const GRAIN_C = ['#f7d79b', '#e7b56f', '#fff0c8', '#c98d4a'];
+function offscreen(w, hh, res) {
+  const c = document.createElement('canvas'); c.width = Math.ceil(w * res); c.height = Math.ceil(hh * res);
+  const x = c.getContext('2d'); x.scale(res, res); return [c, x];
+}
+function buildHD() {
+  const res = HD.res, horizon = H * 0.5;
+  // そら・たいよう・うみ・とおくの しま
+  const [bg, b] = offscreen(W, H, res);
+  let gr = b.createLinearGradient(0, 0, 0, horizon); gr.addColorStop(0, '#3fa4ff'); gr.addColorStop(.7, '#8fd0ff'); gr.addColorStop(1, '#dff3ff');
+  b.fillStyle = gr; b.fillRect(0, 0, W, horizon + 1);
+  const sx = W * 0.16, sy = H * 0.15, sr = Math.max(14, H * 0.06);
+  gr = b.createRadialGradient(sx, sy, 0, sx, sy, sr * 4); gr.addColorStop(0, 'rgba(255,250,210,.9)'); gr.addColorStop(.25, 'rgba(255,240,170,.35)'); gr.addColorStop(1, 'rgba(255,240,170,0)');
+  b.fillStyle = gr; b.fillRect(0, 0, W, horizon);
+  b.fillStyle = '#fff7cf'; b.beginPath(); b.arc(sx, sy, sr, 0, 7); b.fill();
+  b.fillStyle = '#5f9fb8'; b.beginPath(); b.moveTo(W * .68, horizon); b.quadraticCurveTo(W * .78, horizon - H * .07, W * .9, horizon); b.fill();
+  b.fillStyle = '#7bb3c4'; b.beginPath(); b.moveTo(W * .82, horizon); b.quadraticCurveTo(W * .9, horizon - H * .035, W, horizon - 2); b.lineTo(W, horizon); b.fill();
+  gr = b.createLinearGradient(0, horizon, 0, H * .72); gr.addColorStop(0, '#2b8fd6'); gr.addColorStop(1, '#5fd0e0');
+  b.fillStyle = gr; b.fillRect(0, horizon, W, H * .22 + 1);
+  // なみうちぎわ と すなはま
+  gr = b.createLinearGradient(0, H * .7, 0, ground); gr.addColorStop(0, '#fbf0d6'); gr.addColorStop(1, '#eedcb4');
+  b.fillStyle = gr; b.beginPath(); b.moveTo(0, H * .72);
+  for (let x = 0; x <= W; x += 20) b.lineTo(x, H * .72 + Math.sin(x * .03) * 3);
+  b.lineTo(W, ground); b.lineTo(0, ground); b.fill();
+  b.strokeStyle = 'rgba(255,255,255,.8)'; b.lineWidth = 2; b.beginPath();
+  for (let x = 0; x <= W; x += 20) b[x ? 'lineTo' : 'moveTo'](x, H * .72 + Math.sin(x * .03) * 3);
+  b.stroke();
+  for (let k = 0; k < W * H / 300; k++) { b.fillStyle = `rgba(150,100,50,${Math.random() * .2})`; b.fillRect(Math.random() * W, H * .72 + Math.random() * (ground - H * .72), 1.5, 1.5); }
+  // すなばの わく（木の いた）
+  gr = b.createLinearGradient(0, ground, 0, H); gr.addColorStop(0, '#b77a3e'); gr.addColorStop(1, '#7a4a1e');
+  b.fillStyle = gr; b.fillRect(0, ground, W, H - ground);
+  b.fillStyle = 'rgba(255,230,190,.55)'; b.fillRect(0, ground, W, 2);
+  b.strokeStyle = 'rgba(70,40,15,.35)'; b.lineWidth = 1;
+  for (let x = 60; x < W; x += 120) { b.beginPath(); b.moveTo(x, ground); b.lineTo(x, H); b.stroke(); }
+  for (let k = 0; k < 8; k++) { const y = ground + 4 + k * 2; b.beginPath(); b.moveTo(0, y); for (let x = 0; x <= W; x += 30) b.lineTo(x, y + Math.sin(x * .05 + k) * 1.2); b.globalAlpha = .25; b.stroke(); b.globalAlpha = 1; }
+  HD.bg = bg;
+  // 山の なかみ：なみなみの しま もよう＋つぶつぶ
+  const [tx, t] = offscreen(W, H, res);
+  const L = ['#f0ae58', '#e29640', '#f5c272', '#d68535', '#eca650', '#de9244'];
+  for (let k = 0, y = ground; y > -20; k++, y -= 15) {
+    t.fillStyle = L[k % L.length]; t.beginPath(); t.moveTo(0, H);
+    const ph = k * 1.7, amp = 2.5 + (k % 3);
+    for (let x = 0; x <= W + 10; x += 10) t.lineTo(x, y - Math.sin(x * .021 + ph) * amp - Math.sin(x * .053 + ph * 2) * 1.5);
+    t.lineTo(W, H); t.fill();
+  }
+  for (let k = 0; k < W * H / 14; k++) {
+    const r = Math.random();
+    t.fillStyle = r < .45 ? `rgba(255,248,225,${.2 + Math.random() * .4})` : r < .9 ? `rgba(150,90,35,${.12 + Math.random() * .25})` : 'rgba(255,255,255,.7)';
+    t.fillRect(Math.random() * W, Math.random() * H, r < .9 ? 1.4 : 1, r < .9 ? 1.4 : 1);
+  }
+  gr = t.createLinearGradient(0, 0, 0, ground); gr.addColorStop(0, 'rgba(255,240,200,.15)'); gr.addColorStop(1, 'rgba(120,70,25,.28)');
+  t.fillStyle = gr; t.fillRect(0, 0, W, ground);
+  HD.tex = tx;
+}
+function surfacePath() {
+  g.beginPath(); g.moveTo(-2, ground);
+  for (let i = 0; i < n; i++) g.lineTo(i * CW + CW / 2, ground - h[i]);
+  g.lineTo(W + 2, ground); g.closePath();
+}
+function drawWorldHD(time = performance.now()) {
+  if (!HD.tex) buildHD();
+  const t = time / 1000;
+  g.drawImage(HD.bg, 0, 0, W, H);
+  // うごく くも と うみの きらきら
+  g.fillStyle = 'rgba(255,255,255,.85)';
+  [[.2, .12, 1], [.55, .22, .7], [.85, .08, .85]].forEach(([fx, fy, s], k) => {
+    const x = ((fx * W + t * (6 + k * 3)) % (W + 160)) - 80, y = fy * H, r = Math.max(10, H * .035) * s;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.arc(x + r * 1.1, y - r * .5, r * 1.2, 0, 7); g.arc(x + r * 2.2, y, r * .9, 0, 7); g.rect(x, y, r * 2.2, r * .9); g.fill();
+  });
+  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5;
+  for (let k = 0; k < 14; k++) {
+    const y = H * .52 + (k * 37 % 19) / 19 * H * .18, x = ((k * 97) % W) + Math.sin(t * .8 + k) * 12, w = 6 + (k % 4) * 4;
+    g.globalAlpha = .3 + .4 * (0.5 + 0.5 * Math.sin(t * 2 + k * 1.3)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke();
+  }
+  g.globalAlpha = 1;
+  // 山の かげ（わくの うえ）
+  let x0 = 0, x1 = W; for (let i = 0; i < n; i++) if (h[i] > 3) { x0 = i * CW; break; } for (let i = n - 1; i >= 0; i--) if (h[i] > 3) { x1 = i * CW; break; }
+  g.fillStyle = 'rgba(60,30,5,.25)'; g.beginPath(); g.ellipse((x0 + x1) / 2 + 10, ground + 3, (x1 - x0) / 2 + 12, 5, 0, 0, 7); g.fill();
+  // 山
+  g.save(); surfacePath(); g.clip();
+  g.drawImage(HD.tex, 0, 0, W, H);
+  // ひかり（左上の たいようの ほうを むいた ところは あかるく、うらは くらく）
+  for (let i = 1; i < n - 1; i++) {
+    const s = (h[i + 1] - h[i - 1]) / (2 * CW), top = ground - h[i];
+    const L = Kit.clamp(s * 0.45, -0.42, 0.38);
+    if (Math.abs(L) < 0.02) continue;
+    g.fillStyle = L > 0 ? `rgba(255,246,215,${L})` : `rgba(110,55,15,${-L})`;
+    g.fillRect(i * CW, top, CW + .6, 9); g.globalAlpha = .5; g.fillRect(i * CW, top + 9, CW + .6, 16); g.globalAlpha = 1;
+  }
+  const amb = g.createLinearGradient(0, ground - 30, 0, ground); amb.addColorStop(0, 'rgba(90,50,15,0)'); amb.addColorStop(1, 'rgba(90,50,15,.25)');
+  g.fillStyle = amb; g.fillRect(0, ground - 30, W, 30);
+  g.restore();
+  // ふちの ハイライト
+  g.beginPath(); for (let i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](i * CW + CW / 2, ground - h[i] + 1);
+  g.strokeStyle = 'rgba(255,248,220,.9)'; g.lineWidth = 1.6; g.stroke();
+  g.beginPath(); for (let i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](i * CW + CW / 2, ground - h[i]);
+  g.strokeStyle = 'rgba(125,65,20,.75)'; g.lineWidth = 1.4; g.stroke();
+  // つぶ と けむり
+  grains.forEach(q => { g.fillStyle = GRAIN_C[q.c || 0]; g.beginPath(); g.arc(q.x, q.y, 1.4, 0, 7); g.fill(); });
+  puffs.forEach(q => { g.fillStyle = `rgba(245,215,160,${q.life * .35})`; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); });
+  drawFlagHD(t);
+  // ゆび／CPUの ばしょ
+  const pos = curPos();
+  if (pos && !over) {
+    const rg = g.createRadialGradient(pos.x, pos.y, 4, pos.x, pos.y, 24); rg.addColorStop(0, 'rgba(255,255,255,.0)'); rg.addColorStop(.8, 'rgba(255,255,255,.25)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(pos.x, pos.y, 24, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2.5; g.setLineDash([6, 5]); g.lineDashOffset = -t * 20;
+    g.beginPath(); g.arc(pos.x, pos.y, 22, 0, 6.29); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = 'rgba(42,34,56,.35)'; g.lineWidth = 1; g.beginPath(); g.arc(pos.x, pos.y, 23.5, 0, 6.29); g.stroke();
+  }
+}
+function drawFlagHD(t) {
+  const bx = flagC * CW + CW / 2, by = ground - Math.min(h[flagC - 2], h[flagC], h[flagC + 2]);
+  const danger = over ? 0 : Kit.clamp((flagStart - Math.min(h[flagC - 2], h[flagC], h[flagC + 2])) / FALL, 0, 1);
+  const shake = danger > 0.45 ? Math.sin(t * 28) * (danger - 0.45) * 0.08 : 0;
+  const ang = (over ? flagTilt + Math.sign(flagTilt || 1) * flagFall * 1.3 : flagTilt) + shake;
+  const PH = 74;
+  g.save(); g.translate(bx, by);
+  // じめんの かげ
+  g.fillStyle = 'rgba(80,40,10,.25)'; g.beginPath(); g.ellipse(0, 1, 7, 2.5, 0, 0, 7); g.fill();
+  g.rotate(ang);
+  // ぬの（なみうつ）
+  const N = 10, FW = 38, FH = 24, top = -PH + 2;
+  const yo = k => Math.sin(t * 6 - k * .7) * 3 * (k / N);
+  g.beginPath(); g.moveTo(0, top);
+  for (let k = 1; k <= N; k++) g.lineTo(FW * k / N, top + yo(k) + k * .4);
+  for (let k = N; k >= 0; k--) g.lineTo(FW * k / N, top + FH + yo(k) - k * .4);
+  g.closePath();
+  const fg = g.createLinearGradient(0, top, FW, top);
+  for (let k = 0; k <= 4; k++) { const sh = Math.sin(t * 6 - k * 1.75); fg.addColorStop(k / 4, sh > 0 ? '#ff5a74' : '#d9284a'); }
+  g.fillStyle = fg; g.fill();
+  g.strokeStyle = 'rgba(120,10,30,.6)'; g.lineWidth = 1.2; g.stroke();
+  // ぬのの ほし
+  g.fillStyle = '#fff3b0'; g.font = `bold 12px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', FW * .45, top + FH / 2 + yo(4));
+  // ぼう（ぎんいろ）
+  const pg = g.createLinearGradient(-3, 0, 3, 0); pg.addColorStop(0, '#6d7280'); pg.addColorStop(.4, '#f4f6fb'); pg.addColorStop(1, '#7d8290');
+  g.fillStyle = pg; g.fillRect(-2.5, -PH, 5, PH + 6);
+  const bg = g.createRadialGradient(-1.5, -PH - 6, 1, 0, -PH - 4, 6); bg.addColorStop(0, '#fff6c0'); bg.addColorStop(1, '#e0a400');
+  g.fillStyle = bg; g.beginPath(); g.arc(0, -PH - 3, 5, 0, 7); g.fill();
+  g.restore();
 }
 const loop = Kit.loop(update);
 
@@ -343,12 +593,16 @@ const up = e => {
 };
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
 $('toMenu').onclick = leaveNet;
+const paintGfxBtn = () => { $('gfxBtn').textContent = O.gfx === 'hd' ? '🖍️ いまの えに' : '✨ きれいな えに'; };
+$('gfxBtn').onclick = () => { O.gfx = O.gfx === 'hd' ? 'classic' : 'hd'; grains = []; puffs = []; Kit.store.set('sand:opts', O); Kit.sfx('select'); paintGfxBtn(); if (!loop.running) draw(); };
+paintGfxBtn();
 $('go').onclick = () => { Kit.store.set('sand:opts', O); wins = [0, 0, 0, 0]; Kit.sfx('select'); if (O.where === 'net') openNet(); else start(); };
 
 Kit.bar({ id: 'sandpile', title: '⛰️ やまくずし', help: `
   <p>砂の山のてっぺんに はたが立っています。じゅんばんに ゆびでなぞって砂をけずります。</p>
   <p>上のメーターがいっぱいになるまでけずったら、ゆびをはなすと交代。</p>
   <p>けずると、まわりの砂がサラサラくずれてきます。<b>はたをたおした人の負け！</b> はたから遠いところをけずるのがコツ。</p>
+  <p>🖍️ <b>いまの え</b> と ✨ <b>きれいな え</b> は、せってい か あそんでいる とちゅうの ボタンで かえられます。</p>
   <p>📡 <b>オンライン</b>：べつのスマホやタブレットで2〜4人。ひとりが「へやをつくる」、ほかの人は そのばんごうで「へやにはいる」。</p>` });
 renderMenu();
 { const jc = Net.joinCode(); if (jc) { O.where = 'net'; renderMenu(); openNet(jc); } }
