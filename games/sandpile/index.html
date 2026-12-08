@@ -91,11 +91,10 @@
 <section id="game" hidden>
   <div class="turnbar" id="turnbar"></div>
   <div class="quota"><span id="qLabel">けずった量</span><div class="qbar" id="qbar"><i id="qfill"></i></div><button class="k-btn is-small is-grass" id="endTurn" disabled>おわり</button></div>
-  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  <div class="stage" id="stage"><canvas id="cv"></canvas><canvas id="cv3" hidden></canvas></div>
   <div class="msg" id="msg"></div>
   <div class="k-row" style="justify-content:center">
     <button class="k-btn is-small" id="toMenu">せってい</button>
-    <button class="k-btn is-small" id="gfxBtn"></button>
   </div>
 </section>
 
@@ -143,7 +142,7 @@ function renderMenu() {
   $('cpuLvBox').hidden = O.cpus === 0;
   const chips = (root, list, key) => { root.innerHTML = ''; list.forEach(([v, l]) => { const b = Kit.el(`<button class="k-chip" aria-pressed="${O[key] === v}">${l}</button>`); b.onclick = () => { O[key] = v; Kit.sfx('select'); renderMenu(); }; root.appendChild(b); }); };
   chips($('optCpu'), CPU_LV.map(([v, i, l]) => [v, `${i} ${l}`]), 'cpuLv');
-  tiles($('optGfx'), [['classic', '<canvas class="pv" data-g="classic"></canvas>🖍️ いまの え<small>シンプル・かるい</small>'], ['hd', '<canvas class="pv" data-g="hd"></canvas>✨ きれいな え<small>うみべの すなば</small>']], 'gfx');
+  tiles($('optGfx'), [['classic', '<canvas class="pv" data-g="classic"></canvas>🖍️ いまの え<small>シンプル・かるい</small>'], ['hd', '<canvas class="pv" data-g="hd"></canvas>🏖️ 3Dの すなば<small>うみべで りったいに</small>']], 'gfx');
   const QL = [[1, '🥄 すこし'], [2, '🍴 ふつう'], [3, '🧹 たくさん']], SL = [[1, '🏕️ ひくい'], [2, '⛰️ ふつう'], [3, '🗻 たかい']];
   chips($('optQuota'), QL, 'quota'); chips($('optSize'), SL, 'size');
   $('ruleSum').textContent = `けずる ${QL[O.quota - 1][1].split(' ')[1]}・山 ${SL[O.size - 1][1].split(' ')[1]}`;
@@ -164,6 +163,9 @@ const pack = a => a.map(v => Math.round(v * 10));
 const unpack = a => a.map(v => v / 10);
 
 function setupWorld() {
+  const hd = O.gfx === 'hd' && S3;
+  $('cv').hidden = !!hd; $('cv3').hidden = !hd;
+  if (hd) { S3.resize(); makeWorld(480, 360); return; }
   const fit = Kit.fitCanvas($('cv'));
   g = fit.g; view.cw = fit.w; view.ch = fit.h;
   if (room) { view.s = Math.min(fit.w / 480, fit.h / 360); view.ox = (fit.w - 480 * view.s) / 2; view.oy = fit.h - 360 * view.s; }
@@ -191,7 +193,6 @@ function makeWorld(w, hh, res) {
   FALL = Math.max(30, flagStart * 0.28);
   quota = [0, 380, 650, 1000][O.quota] * (W / 400);
   flagTilt = 0; flagFall = 0; grains = []; puffs = [];
-  HD.tex = null; HD.res = res || 1;
 }
 function settle() {
   const maxD = 3.3;
@@ -218,15 +219,22 @@ function eraseAt(x, y, dt) {
     if (b <= a) continue;
     const take = Math.min(b - a, rate, h[i]);
     h[i] -= take; total += take;
-    if (take > 0.5 && Math.random() < (O.gfx === 'hd' ? 0.3 : 0.15)) grains.push({ x: i * CW, y: top, vx: Kit.rand(-40, 40), vy: Kit.rand(-120, -20), life: .6, c: Kit.randInt(0, 3) });
+    if (take > 0.5 && Math.random() < (O.gfx === 'hd' ? 0.3 : 0.15)) grains.push({ x: i * CW, y: top, vx: Kit.rand(-40, 40), vy: Kit.rand(-120, -20), life: .6, c: Kit.randInt(0, 3), z: Kit.rand(.6, 2.2) });
   }
-  if (O.gfx === 'hd' && total > 1 && Math.random() < 0.25) puffs.push({ x: x + Kit.rand(-10, 10), y: y + Kit.rand(-6, 6), r: Kit.rand(6, 12), life: 1 });
+  if (O.gfx === 'hd' && total > 1 && Math.random() < 0.25) puffs.push({ x: x + Kit.rand(-10, 10), y: y + Kit.rand(-6, 6), r: Kit.rand(6, 12), life: 1, z: Kit.rand(1, 2) });
   return total * CW / 3;
 }
 
 /* ---------- ゲーム ---------- */
-function start() {
+async function start() {
+  if (O.gfx === 'hd' && !S3) {
+    $('go').disabled = true; $('go').textContent = 'よみこみ中…';
+    await load3D();
+    $('go').disabled = false; $('go').textContent = 'スタート！';
+    if (!S3) { O.gfx = 'classic'; Kit.toast('3Dが うごかないので いまの えで あそぶよ'); }
+  }
   gen++; over = false; cpuPos = null; pointer = null; remotePos = null;
+  if (O.gfx === 'hd') ambStart(); else ambStop();
   P = room ? room.players.map((_, i) => ({ k: 'net', i })) : localPlayers();
   $('menu').hidden = true; $('game').hidden = false;
   setupWorld();
@@ -242,11 +250,13 @@ function paintQuota() {
   const r = Math.min(1, removed / quota);
   $('qfill').style.width = (r * 100) + '%';
   $('qbar').classList.toggle('full', r >= 1);
+  if (r >= 1 && !AU.full) { AU.full = true; if (O.gfx === 'hd' && !over) chime([1319, 1568, 2093], .1); }
   $('endTurn').disabled = !(r >= 1 && mine(P[cur]) && !over);
 }
 function beginTurn() {
-  removed = 0; remotePos = null; paintBar(); paintQuota();
+  removed = 0; remotePos = null; AU.lastRm = 0; AU.full = false; paintBar(); paintQuota();
   const p = P[cur];
+  if (O.gfx === 'hd') chime(mine(p) ? [784, 1047] : [659, 784], mine(p) ? .14 : .07);
   $('msg').textContent = mine(p) ? `${label(p)}のばん：ゆびでなぞって砂をけずろう` : `${label(p)}がけずっています…`;
   if (p.k === 'net') { if (!mine(p)) netWait(); }
   else if (p.k !== 'human') cpuTurn(+p.k.slice(3));
@@ -284,8 +294,8 @@ function openNet(joinCode) {
     onLeave: leaveNet,
   });
 }
-function leaveNet() { if (room) room.close(); room = null; gen++; loop.stop(); $('game').hidden = true; $('menu').hidden = false; renderMenu(); }
-function fall() { over = true; if (O.gfx === 'hd') for (let k = 0; k < 18; k++) puffs.push({ x: flagC * CW + Kit.rand(-30, 30), y: ground - h[flagC] + Kit.rand(-10, 10), r: Kit.rand(8, 18), life: 1.3 }); Kit.sfx('boom'); Kit.vibrate([120, 60, 120]); setTimeout(lose, 1300); }
+function leaveNet() { ambStop(); if (room) room.close(); room = null; gen++; loop.stop(); $('game').hidden = true; $('menu').hidden = false; renderMenu(); }
+function fall() { over = true; if (O.gfx === 'hd') { collapseSnd(); for (let k = 0; k < 18; k++) puffs.push({ x: flagC * CW + Kit.rand(-30, 30), y: ground - h[flagC] + Kit.rand(-10, 10), r: Kit.rand(8, 18), life: 1.3, z: Kit.rand(-1, 1.5) }); } Kit.sfx('boom'); Kit.vibrate([120, 60, 120]); setTimeout(lose, 1300); }
 
 function cpuTurn(level) {
   const my = gen;
@@ -314,14 +324,14 @@ function cpuTurn(level) {
 }
 
 function update(dt) {
-  if (over && flagFall >= 1) { draw(); return; }
+  if (over && flagFall >= 1 && O.gfx !== 'hd') { draw(); return; }
   const p = P[cur];
   let pos = null;
   if (!over && mine(p) && pointer) pos = pointer;
   if (!over && !mine(p) && p.k !== 'net' && cpuPos) pos = cpuPos;
   if (pos) {
     const got = eraseAt(pos.x, pos.y, dt);
-    if (got > 0) { removed += got; if (Math.random() < 0.3) Kit.tone(Kit.rand(180, 320), 0.05, { type: 'triangle', vol: 0.05 }); }
+    if (got > 0) { removed += got; if (O.gfx !== 'hd' && Math.random() < 0.3) Kit.tone(Kit.rand(180, 320), 0.05, { type: 'triangle', vol: 0.05 }); }
     paintQuota();
   }
   for (let k = 0; k < 3; k++) settle();
@@ -330,12 +340,17 @@ function update(dt) {
     room.send({ t: 'h', r: room.round, h: pack(h), pos: pointer ? { x: Math.round(pointer.x), y: Math.round(pointer.y) } : null, rm: removed });
   }
   if (O.gfx === 'hd') {
+    let fs = 0; for (let i = 0; i < n; i++) fs += Math.abs(flow[i]);
+    const rate = Math.max(0, removed - (AU.lastRm ?? removed)) / Math.max(dt, .001);
+    AU.digS = (AU.digS || 0) * .7 + rate * .3; AU.lastRm = removed;
+    const base = Math.min(h[flagC - 2], h[flagC], h[flagC + 2]);
+    ambUpdate(dt, AU.digS, fs, Kit.clamp((flagStart - base) / FALL, 0, 1));
     // さらさら くずれる ところから つぶを ながす
     for (let i = 1; i < n - 1; i++) {
       const f = flow[i];
       if (Math.abs(f) > 0.25 && grains.length < 220 && Math.random() < Math.min(0.5, Math.abs(f) * 0.25)) {
         const dir = Math.sign(f);
-        grains.push({ x: i * CW, y: ground - h[i] - 1, vx: dir * Kit.rand(30, 70), vy: Kit.rand(-10, 20), life: Kit.rand(.25, .5), c: Kit.randInt(0, 3), roll: 1 });
+        grains.push({ x: i * CW, y: ground - h[i] - 1, vx: dir * Kit.rand(30, 70), vy: Kit.rand(-10, 20), life: Kit.rand(.35, .7), c: Kit.randInt(0, 3), roll: 1, z: Kit.rand(-2.5, 2.8) });
       }
     }
     puffs.forEach(q => { q.life -= dt * 1.6; q.r += dt * 22; q.y -= dt * 8; });
@@ -375,29 +390,42 @@ function lose() {
 
 /* ---------- 絵 ---------- */
 const BANDS = ['#f2c27b', '#e9ad62', '#f6d39a', '#d9964f', '#f0bb72'];
+const state3 = () => ({ W, H, ground, n, CW, h, flagC, flagStart, FALL, flagTilt, flagFall, over, grains, puffs, pos: curPos() });
 function draw() {
-  const hd = O.gfx === 'hd';
+  if (O.gfx === 'hd' && S3) { S3.render(state3(), performance.now()); return; }
   g.save();
   if (room) {
     // まわりの余白も空と地面でうめてから、480×360 の世界を拡大してかく
-    g.fillStyle = hd ? '#8fd0ff' : '#e6f6ff'; g.fillRect(0, 0, view.cw, view.ch);
-    g.fillStyle = hd ? '#8a5a2b' : '#7a4a1e'; g.fillRect(0, view.oy + ground * view.s, view.cw, view.ch);
+    g.fillStyle = '#e6f6ff'; g.fillRect(0, 0, view.cw, view.ch);
+    g.fillStyle = '#7a4a1e'; g.fillRect(0, view.oy + ground * view.s, view.cw, view.ch);
     g.translate(view.ox, view.oy); g.scale(view.s, view.s);
   }
-  hd ? drawWorldHD() : drawWorld();
+  drawWorld();
   g.restore();
 }
+/* 3D（きれいな え）は べつファイル。はじめて つかう ときに よみこむ */
+let S3 = null, S3p = null;
+function load3D() {
+  if (!S3p) S3p = import('./sand3d.js').then(m => { S3 = m.create($('cv3')); return S3; }).catch(() => null);
+  return S3p;
+}
+addEventListener('resize', () => { if (S3 && !$('game').hidden && O.gfx === 'hd') S3.resize(); });
 /* メニューの 見本の え */
 function drawPreviews() {
   document.querySelectorAll('canvas.pv').forEach(c => {
     if (!c.getBoundingClientRect().width) return;
+    if (c.dataset.g === 'hd') {
+      if (!S3) { load3D().then(x => x && drawPreviews()); return; }
+      const keepSize = O.size; O.size = 2; P = null; over = false; makeWorld(480, 360); O.size = keepSize;
+      const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
+      S3.snapshot(state3(), c); return;
+    }
     const fit = Kit.fitCanvas(c), keep = O.gfx, keepSize = O.size, sc = fit.w / 384;
     g = fit.g; O.gfx = c.dataset.g; O.size = 2; P = null; over = false;
     g.scale(sc, sc);
     makeWorld(384, fit.h / sc, Math.min(2, devicePixelRatio || 1) * sc);
     O.size = keepSize;
-    if (O.gfx === 'hd') { for (let k = 0; k < 40; k++) grains.push({ x: (flagC + Kit.rand(8, 26) * (k % 2 ? 1 : -1)) * CW, y: 0, vx: 0, vy: 0, life: 1, c: k % 4, roll: 1 }); grains.forEach(q => { const i = Kit.clamp(Math.round(q.x / CW), 0, n - 1); q.y = ground - h[i] - 1.5; }); }
-    O.gfx === 'hd' ? drawWorldHD(0) : drawWorld();
+    drawWorld();
     O.gfx = keep; grains = [];
   });
 }
@@ -430,154 +458,77 @@ function drawWorld() {
 }
 const curPos = () => P && P[cur] && (mine(P[cur]) ? pointer : P[cur].k === 'net' ? remotePos : cpuPos);
 
-/* ---------- きれいな え（うみべの すなば） ---------- */
-const HD = { tex: null, bg: null, res: 1 };
-const GRAIN_C = ['#f7d79b', '#e7b56f', '#fff0c8', '#c98d4a'];
-function offscreen(w, hh, res) {
-  const c = document.createElement('canvas'); c.width = Math.ceil(w * res); c.height = Math.ceil(hh * res);
-  const x = c.getContext('2d'); x.scale(res, res); return [c, x];
-}
-function buildHD() {
-  const res = HD.res, horizon = H * 0.5;
-  // そら・たいよう・うみ・とおくの しま
-  const [bg, b] = offscreen(W, H, res);
-  let gr = b.createLinearGradient(0, 0, 0, horizon); gr.addColorStop(0, '#3fa4ff'); gr.addColorStop(.7, '#8fd0ff'); gr.addColorStop(1, '#dff3ff');
-  b.fillStyle = gr; b.fillRect(0, 0, W, horizon + 1);
-  const sx = W * 0.16, sy = H * 0.15, sr = Math.max(14, H * 0.06);
-  gr = b.createRadialGradient(sx, sy, 0, sx, sy, sr * 4); gr.addColorStop(0, 'rgba(255,250,210,.9)'); gr.addColorStop(.25, 'rgba(255,240,170,.35)'); gr.addColorStop(1, 'rgba(255,240,170,0)');
-  b.fillStyle = gr; b.fillRect(0, 0, W, horizon);
-  b.fillStyle = '#fff7cf'; b.beginPath(); b.arc(sx, sy, sr, 0, 7); b.fill();
-  b.fillStyle = '#5f9fb8'; b.beginPath(); b.moveTo(W * .68, horizon); b.quadraticCurveTo(W * .78, horizon - H * .07, W * .9, horizon); b.fill();
-  b.fillStyle = '#7bb3c4'; b.beginPath(); b.moveTo(W * .82, horizon); b.quadraticCurveTo(W * .9, horizon - H * .035, W, horizon - 2); b.lineTo(W, horizon); b.fill();
-  gr = b.createLinearGradient(0, horizon, 0, H * .72); gr.addColorStop(0, '#2b8fd6'); gr.addColorStop(1, '#5fd0e0');
-  b.fillStyle = gr; b.fillRect(0, horizon, W, H * .22 + 1);
-  // なみうちぎわ と すなはま
-  gr = b.createLinearGradient(0, H * .7, 0, ground); gr.addColorStop(0, '#fbf0d6'); gr.addColorStop(1, '#eedcb4');
-  b.fillStyle = gr; b.beginPath(); b.moveTo(0, H * .72);
-  for (let x = 0; x <= W; x += 20) b.lineTo(x, H * .72 + Math.sin(x * .03) * 3);
-  b.lineTo(W, ground); b.lineTo(0, ground); b.fill();
-  b.strokeStyle = 'rgba(255,255,255,.8)'; b.lineWidth = 2; b.beginPath();
-  for (let x = 0; x <= W; x += 20) b[x ? 'lineTo' : 'moveTo'](x, H * .72 + Math.sin(x * .03) * 3);
-  b.stroke();
-  for (let k = 0; k < W * H / 300; k++) { b.fillStyle = `rgba(150,100,50,${Math.random() * .2})`; b.fillRect(Math.random() * W, H * .72 + Math.random() * (ground - H * .72), 1.5, 1.5); }
-  // すなばの わく（木の いた）
-  gr = b.createLinearGradient(0, ground, 0, H); gr.addColorStop(0, '#b77a3e'); gr.addColorStop(1, '#7a4a1e');
-  b.fillStyle = gr; b.fillRect(0, ground, W, H - ground);
-  b.fillStyle = 'rgba(255,230,190,.55)'; b.fillRect(0, ground, W, 2);
-  b.strokeStyle = 'rgba(70,40,15,.35)'; b.lineWidth = 1;
-  for (let x = 60; x < W; x += 120) { b.beginPath(); b.moveTo(x, ground); b.lineTo(x, H); b.stroke(); }
-  for (let k = 0; k < 8; k++) { const y = ground + 4 + k * 2; b.beginPath(); b.moveTo(0, y); for (let x = 0; x <= W; x += 30) b.lineTo(x, y + Math.sin(x * .05 + k) * 1.2); b.globalAlpha = .25; b.stroke(); b.globalAlpha = 1; }
-  HD.bg = bg;
-  // 山の なかみ：なみなみの しま もよう＋つぶつぶ
-  const [tx, t] = offscreen(W, H, res);
-  const L = ['#f0ae58', '#e29640', '#f5c272', '#d68535', '#eca650', '#de9244'];
-  for (let k = 0, y = ground; y > -20; k++, y -= 15) {
-    t.fillStyle = L[k % L.length]; t.beginPath(); t.moveTo(0, H);
-    const ph = k * 1.7, amp = 2.5 + (k % 3);
-    for (let x = 0; x <= W + 10; x += 10) t.lineTo(x, y - Math.sin(x * .021 + ph) * amp - Math.sin(x * .053 + ph * 2) * 1.5);
-    t.lineTo(W, H); t.fill();
-  }
-  for (let k = 0; k < W * H / 14; k++) {
-    const r = Math.random();
-    t.fillStyle = r < .45 ? `rgba(255,248,225,${.2 + Math.random() * .4})` : r < .9 ? `rgba(150,90,35,${.12 + Math.random() * .25})` : 'rgba(255,255,255,.7)';
-    t.fillRect(Math.random() * W, Math.random() * H, r < .9 ? 1.4 : 1, r < .9 ? 1.4 : 1);
-  }
-  gr = t.createLinearGradient(0, 0, 0, ground); gr.addColorStop(0, 'rgba(255,240,200,.15)'); gr.addColorStop(1, 'rgba(120,70,25,.28)');
-  t.fillStyle = gr; t.fillRect(0, 0, W, ground);
-  HD.tex = tx;
-}
-function surfacePath() {
-  g.beginPath(); g.moveTo(-2, ground);
-  for (let i = 0; i < n; i++) g.lineTo(i * CW + CW / 2, ground - h[i]);
-  g.lineTo(W + 2, ground); g.closePath();
-}
-function drawWorldHD(time = performance.now()) {
-  if (!HD.tex) buildHD();
-  const t = time / 1000;
-  g.drawImage(HD.bg, 0, 0, W, H);
-  // うごく くも と うみの きらきら
-  g.fillStyle = 'rgba(255,255,255,.85)';
-  [[.2, .12, 1], [.55, .22, .7], [.85, .08, .85]].forEach(([fx, fy, s], k) => {
-    const x = ((fx * W + t * (6 + k * 3)) % (W + 160)) - 80, y = fy * H, r = Math.max(10, H * .035) * s;
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.arc(x + r * 1.1, y - r * .5, r * 1.2, 0, 7); g.arc(x + r * 2.2, y, r * .9, 0, 7); g.rect(x, y, r * 2.2, r * .9); g.fill();
-  });
-  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5;
-  for (let k = 0; k < 14; k++) {
-    const y = H * .52 + (k * 37 % 19) / 19 * H * .18, x = ((k * 97) % W) + Math.sin(t * .8 + k) * 12, w = 6 + (k % 4) * 4;
-    g.globalAlpha = .3 + .4 * (0.5 + 0.5 * Math.sin(t * 2 + k * 1.3)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke();
-  }
-  g.globalAlpha = 1;
-  // 山の かげ（わくの うえ）
-  let x0 = 0, x1 = W; for (let i = 0; i < n; i++) if (h[i] > 3) { x0 = i * CW; break; } for (let i = n - 1; i >= 0; i--) if (h[i] > 3) { x1 = i * CW; break; }
-  g.fillStyle = 'rgba(60,30,5,.25)'; g.beginPath(); g.ellipse((x0 + x1) / 2 + 10, ground + 3, (x1 - x0) / 2 + 12, 5, 0, 0, 7); g.fill();
-  // 山
-  g.save(); surfacePath(); g.clip();
-  g.drawImage(HD.tex, 0, 0, W, H);
-  // ひかり（左上の たいようの ほうを むいた ところは あかるく、うらは くらく）
-  for (let i = 1; i < n - 1; i++) {
-    const s = (h[i + 1] - h[i - 1]) / (2 * CW), top = ground - h[i];
-    const L = Kit.clamp(s * 0.45, -0.42, 0.38);
-    if (Math.abs(L) < 0.02) continue;
-    g.fillStyle = L > 0 ? `rgba(255,246,215,${L})` : `rgba(110,55,15,${-L})`;
-    g.fillRect(i * CW, top, CW + .6, 9); g.globalAlpha = .5; g.fillRect(i * CW, top + 9, CW + .6, 16); g.globalAlpha = 1;
-  }
-  const amb = g.createLinearGradient(0, ground - 30, 0, ground); amb.addColorStop(0, 'rgba(90,50,15,0)'); amb.addColorStop(1, 'rgba(90,50,15,.25)');
-  g.fillStyle = amb; g.fillRect(0, ground - 30, W, 30);
-  g.restore();
-  // ふちの ハイライト
-  g.beginPath(); for (let i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](i * CW + CW / 2, ground - h[i] + 1);
-  g.strokeStyle = 'rgba(255,248,220,.9)'; g.lineWidth = 1.6; g.stroke();
-  g.beginPath(); for (let i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](i * CW + CW / 2, ground - h[i]);
-  g.strokeStyle = 'rgba(125,65,20,.75)'; g.lineWidth = 1.4; g.stroke();
-  // つぶ と けむり
-  grains.forEach(q => { g.fillStyle = GRAIN_C[q.c || 0]; g.beginPath(); g.arc(q.x, q.y, 1.4, 0, 7); g.fill(); });
-  puffs.forEach(q => { g.fillStyle = `rgba(245,215,160,${q.life * .35})`; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); });
-  drawFlagHD(t);
-  // ゆび／CPUの ばしょ
-  const pos = curPos();
-  if (pos && !over) {
-    const rg = g.createRadialGradient(pos.x, pos.y, 4, pos.x, pos.y, 24); rg.addColorStop(0, 'rgba(255,255,255,.0)'); rg.addColorStop(.8, 'rgba(255,255,255,.25)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = rg; g.beginPath(); g.arc(pos.x, pos.y, 24, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2.5; g.setLineDash([6, 5]); g.lineDashOffset = -t * 20;
-    g.beginPath(); g.arc(pos.x, pos.y, 22, 0, 6.29); g.stroke(); g.setLineDash([]);
-    g.strokeStyle = 'rgba(42,34,56,.35)'; g.lineWidth = 1; g.beginPath(); g.arc(pos.x, pos.y, 23.5, 0, 6.29); g.stroke();
-  }
-}
-function drawFlagHD(t) {
-  const bx = flagC * CW + CW / 2, by = ground - Math.min(h[flagC - 2], h[flagC], h[flagC + 2]);
-  const danger = over ? 0 : Kit.clamp((flagStart - Math.min(h[flagC - 2], h[flagC], h[flagC + 2])) / FALL, 0, 1);
-  const shake = danger > 0.45 ? Math.sin(t * 28) * (danger - 0.45) * 0.08 : 0;
-  const ang = (over ? flagTilt + Math.sign(flagTilt || 1) * flagFall * 1.3 : flagTilt) + shake;
-  const PH = 74;
-  g.save(); g.translate(bx, by);
-  // じめんの かげ
-  g.fillStyle = 'rgba(80,40,10,.25)'; g.beginPath(); g.ellipse(0, 1, 7, 2.5, 0, 0, 7); g.fill();
-  g.rotate(ang);
-  // ぬの（なみうつ）
-  const N = 10, FW = 38, FH = 24, top = -PH + 2;
-  const yo = k => Math.sin(t * 6 - k * .7) * 3 * (k / N);
-  g.beginPath(); g.moveTo(0, top);
-  for (let k = 1; k <= N; k++) g.lineTo(FW * k / N, top + yo(k) + k * .4);
-  for (let k = N; k >= 0; k--) g.lineTo(FW * k / N, top + FH + yo(k) - k * .4);
-  g.closePath();
-  const fg = g.createLinearGradient(0, top, FW, top);
-  for (let k = 0; k <= 4; k++) { const sh = Math.sin(t * 6 - k * 1.75); fg.addColorStop(k / 4, sh > 0 ? '#ff5a74' : '#d9284a'); }
-  g.fillStyle = fg; g.fill();
-  g.strokeStyle = 'rgba(120,10,30,.6)'; g.lineWidth = 1.2; g.stroke();
-  // ぬのの ほし
-  g.fillStyle = '#fff3b0'; g.font = `bold 12px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', FW * .45, top + FH / 2 + yo(4));
-  // ぼう（ぎんいろ）
-  const pg = g.createLinearGradient(-3, 0, 3, 0); pg.addColorStop(0, '#6d7280'); pg.addColorStop(.4, '#f4f6fb'); pg.addColorStop(1, '#7d8290');
-  g.fillStyle = pg; g.fillRect(-2.5, -PH, 5, PH + 6);
-  const bg = g.createRadialGradient(-1.5, -PH - 6, 1, 0, -PH - 4, 6); bg.addColorStop(0, '#fff6c0'); bg.addColorStop(1, '#e0a400');
-  g.fillStyle = bg; g.beginPath(); g.arc(0, -PH - 3, 5, 0, 7); g.fill();
-  g.restore();
-}
 const loop = Kit.loop(update);
+
+/* ---------- 3Dの ときの 音：けずる ザリザリ・さらさら・なみ・どきどき ---------- */
+const AU = { amb: false, gull: 8, beat: 0 };
+const sndOn = () => Kit.settings.sound;
+function auInit() {
+  const a = Kit.audio(); if (!a) return null;
+  if (!AU.out) {
+    AU.out = a.createGain(); AU.out.gain.value = .55; AU.out.connect(a.destination);
+    const len = a.sampleRate * 3;
+    AU.white = a.createBuffer(1, len, a.sampleRate); AU.brown = a.createBuffer(1, len, a.sampleRate);
+    const w = AU.white.getChannelData(0), b = AU.brown.getChannelData(0); let last = 0;
+    for (let i = 0; i < len; i++) { w[i] = Math.random() * 2 - 1; last = (last + .02 * w[i]) / 1.02; b[i] = last * 3.5; }
+  }
+  return a;
+}
+function loopNoise(a, buf, type, freq, q) {
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; s.loop = true; s.loopStart = Math.random(); f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+  s.connect(f); f.connect(g); g.connect(AU.out); s.start(0, Math.random() * 2); return { s, f, g };
+}
+function ambStart() {
+  const a = auInit(); if (!a || AU.amb) return;
+  AU.dig = loopNoise(a, AU.white, 'bandpass', 2400, 1.1);
+  AU.dig2 = loopNoise(a, AU.brown, 'lowpass', 500, .7);
+  AU.slide = loopNoise(a, AU.white, 'lowpass', 1100, .6);
+  AU.wave = loopNoise(a, AU.brown, 'lowpass', 380, .4);
+  AU.wave2 = loopNoise(a, AU.white, 'bandpass', 900, .5);
+  AU.amb = true;
+}
+function ambStop() {
+  if (!AU.amb) return; AU.amb = false;
+  ['dig', 'dig2', 'slide', 'wave', 'wave2'].forEach(k => { try { AU[k].s.stop(); AU[k].g.disconnect(); } catch (e) {} });
+}
+function ambQuiet() { if (AU.amb) ['dig', 'dig2', 'slide', 'wave', 'wave2'].forEach(k => AU[k].g.gain.setTargetAtTime(0, Kit.audio().currentTime, .05)); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) ambQuiet(); });
+function ambUpdate(dt, dig, flowSum, danger) {
+  if (!AU.amb) return;
+  const a = Kit.audio(), now = a.currentTime, on = sndOn() ? 1 : 0, t = performance.now() / 1000;
+  const d = Math.min(1, dig / 500);
+  AU.dig.g.gain.setTargetAtTime(on * d * .5, now, .03);
+  AU.dig.f.frequency.setTargetAtTime(1700 + Math.random() * 1800, now, .015);
+  AU.dig2.g.gain.setTargetAtTime(on * d * .5, now, .04);
+  AU.slide.g.gain.setTargetAtTime(on * Math.min(.32, flowSum * .012), now, .08);
+  AU.slide.f.frequency.setTargetAtTime(800 + Math.min(1400, flowSum * 40), now, .1);
+  // よせては かえす なみ
+  const sw = .5 + .5 * Math.sin(t * .7);
+  AU.wave.g.gain.setTargetAtTime(on * (.16 + .22 * sw), now, .4);
+  AU.wave2.g.gain.setTargetAtTime(on * .05 * sw * sw, now, .4);
+  // ザクザク つぶの 音
+  if (on && d > .05 && Math.random() < d * .6) Kit.noise(.025, { filter: 'highpass', freq: 3000 + Math.random() * 3000, vol: .05 + d * .06 });
+  // カモメ（ときどき）
+  if ((AU.gull -= dt) < 0) { AU.gull = Kit.rand(14, 26); if (on) { const f0 = Kit.rand(1300, 1600); [0, .22, .5].forEach((dl, k) => Kit.tone(f0 - k * 60, .18, { type: 'triangle', slide: -420, vol: .025, delay: dl })); } }
+  // はたが あぶない ときの どきどき
+  if (danger > .5 && !over) {
+    if ((AU.beat -= dt) < 0) { AU.beat = .95 - (danger - .5) * 1.2; if (on) { Kit.tone(62, .16, { slide: -18, vol: .32 }); Kit.tone(55, .2, { slide: -15, vol: .26, delay: .16 }); } }
+  } else AU.beat = 0;
+}
+const chime = (notes, vol = .14) => { if (!sndOn()) return; notes.forEach((f, k) => { Kit.tone(f, .5, { vol, delay: k * .11 }); Kit.tone(f * 4, .09, { vol: vol * .3, delay: k * .11 }); }); };
+function collapseSnd() {
+  if (!sndOn()) return;
+  Kit.noise(1.6, { filter: 'lowpass', freq: 700, vol: .55 });
+  Kit.noise(.9, { filter: 'bandpass', freq: 1800, vol: .25, delay: .05 });
+  Kit.tone(110, .6, { slide: -70, vol: .35, type: 'triangle' });
+  Kit.tone(1200, .35, { slide: -900, vol: .05, type: 'sine', delay: .1 });
+}
 
 /* ---------- そうさ ---------- */
 const stage = $('stage');
 function local(e) {
+  if (O.gfx === 'hd' && S3) { const q = S3.pick(e.clientX, e.clientY, { W, ground }) || { x: -999, y: -999 }; q.id = e.pointerId; return q; }
   const r = $('cv').getBoundingClientRect();
   return { x: (e.clientX - r.left - view.ox) / view.s, y: (e.clientY - r.top - view.oy) / view.s, id: e.pointerId };
 }
@@ -593,16 +544,14 @@ const up = e => {
 };
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
 $('toMenu').onclick = leaveNet;
-const paintGfxBtn = () => { $('gfxBtn').textContent = O.gfx === 'hd' ? '🖍️ いまの えに' : '✨ きれいな えに'; };
-$('gfxBtn').onclick = () => { O.gfx = O.gfx === 'hd' ? 'classic' : 'hd'; grains = []; puffs = []; Kit.store.set('sand:opts', O); Kit.sfx('select'); paintGfxBtn(); if (!loop.running) draw(); };
-paintGfxBtn();
+
 $('go').onclick = () => { Kit.store.set('sand:opts', O); wins = [0, 0, 0, 0]; Kit.sfx('select'); if (O.where === 'net') openNet(); else start(); };
 
 Kit.bar({ id: 'sandpile', title: '⛰️ やまくずし', help: `
   <p>砂の山のてっぺんに はたが立っています。じゅんばんに ゆびでなぞって砂をけずります。</p>
   <p>上のメーターがいっぱいになるまでけずったら、ゆびをはなすと交代。</p>
   <p>けずると、まわりの砂がサラサラくずれてきます。<b>はたをたおした人の負け！</b> はたから遠いところをけずるのがコツ。</p>
-  <p>🖍️ <b>いまの え</b> と ✨ <b>きれいな え</b> は、せってい か あそんでいる とちゅうの ボタンで かえられます。</p>
+  <p>🖍️ <b>いまの え</b>（シンプル）と 🏖️ <b>3Dの すなば</b>（うみべで りったい・音も たっぷり）を「せってい」で えらべます。</p>
   <p>📡 <b>オンライン</b>：べつのスマホやタブレットで2〜4人。ひとりが「へやをつくる」、ほかの人は そのばんごうで「へやにはいる」。</p>` });
 renderMenu();
 { const jc = Net.joinCode(); if (jc) { O.where = 'net'; renderMenu(); openNet(jc); } }

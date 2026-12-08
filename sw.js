@@ -1,9 +1,9 @@
 /* オフライン用：はじめに全部をキャッシュし、その後は「キャッシュ→裏で更新」 */
-const VERSION = 'asobibako-v200';
+const VERSION = 'asobibako-v201';
 importScripts('common/games.js', 'tools/items.js');
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'common/kit.css', 'common/kit.js', 'common/net.js', 'common/vendor/peerjs.min.js', 'common/games.js', 'common/vendor/three.module.min.js', 'common/vendor/GLTFLoader.js', 'common/vendor/BufferGeometryUtils.js', 'common/chars3d.js', 'common/tilt.js', 'common/vendor/matter.min.js',
-  ...self.ASOBI_GAMES.map(g => `games/${g.id}/index.html`),
+  ...self.ASOBI_GAMES.map(g => `games/${g.id}/index.html`), 'games/sandpile/sand3d.js',
   // 道具と遊び（背景削除のAIは大きいので、初めて使った時にだけ保存する）
   'tools/', 'tools/index.html', 'tools/style.css', 'tools/items.js', 'tools/manifest.webmanifest', 'tools/icon.svg', 'tools/icon-192.png', 'tools/icon-512.png',
   'tools/vendor/qrcode.js',
