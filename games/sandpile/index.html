@@ -167,7 +167,7 @@ function setupWorld() {
   $('cv').hidden = HD; $('cv3').hidden = !HD; $('camBtn').hidden = !HD;
   if (HD) {
     S3.resize(); S3.resetView(); sim3.reset(O.size);
-    quota = sim3.V0 * [0, .010, .018, .028][O.quota];
+    quota = sim3.V0 * [0, .05, .09, .14][O.quota];
     tilt3 = { dx: 0, dz: 0, ang: 0 }; flagFall = 0; puffs = [];
     return;
   }
@@ -239,7 +239,7 @@ async function start() {
   }
   HD = O.gfx === 'hd' && !!S3;
   gen++; over = false; cpuPos = null; pointer = null; remotePos = null;
-  if (HD) ambStart(); else ambStop();
+  ambStart();
   P = room ? room.players.map((_, i) => ({ k: 'net', i })) : localPlayers();
   $('menu').hidden = true; $('game').hidden = false;
   setupWorld();
@@ -358,6 +358,10 @@ function update(dt) {
     sendT = 0;
     room.send({ t: 'h', r: room.round, h: pack(h), pos: pointer ? { x: Math.round(pointer.x), y: Math.round(pointer.y) } : null, rm: removed });
   }
+  { const rate = Math.max(0, removed - (AU.lastRm ?? removed)) / Math.max(dt, .001);
+    AU.digS = (AU.digS || 0) * .7 + rate * .3; AU.lastRm = removed;
+    let fs = 0; for (let i = 0; i < n; i++) fs += Math.abs(flow[i]);
+    ambUpdate(dt, AU.digS / quota, fs * .01, 0); }
   flow.fill(0);
   grains.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 600 * dt; q.life -= dt; });
   grains = grains.filter(q => q.life > 0);
@@ -400,7 +404,7 @@ function update3(dt) {
   const rate = Math.max(0, removed - (AU.lastRm ?? removed)) / Math.max(dt, .001);
   AU.digS = (AU.digS || 0) * .7 + rate * .3; AU.lastRm = removed;
   const base = sim3.flagBase(), drop = sim3.flagStart - base;
-  ambUpdate(dt, AU.digS, sim3.flow, Kit.clamp(drop / sim3.FALL, 0, 1));
+  ambUpdate(dt, AU.digS / quota, sim3.flow, Kit.clamp(drop / sim3.FALL, 0, 1));
   // はた：ひくい ほうへ かたむく
   if (!over) {
     const [lx, lz] = sim3.lean(), len = Math.hypot(lx, lz);
@@ -532,7 +536,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ambQu
 function ambUpdate(dt, dig, flowSum, danger) {
   if (!AU.amb) return;
   const a = Kit.audio(), now = a.currentTime, on = sndOn() ? 1 : 0, t = performance.now() / 1000;
-  const d = Math.min(1, dig / 1.2);
+  const d = Math.min(1, dig * 1.4);
   AU.dig.g.gain.setTargetAtTime(on * d * .5, now, .03);
   AU.dig.f.frequency.setTargetAtTime(1700 + Math.random() * 1800, now, .015);
   AU.dig2.g.gain.setTargetAtTime(on * d * .5, now, .04);

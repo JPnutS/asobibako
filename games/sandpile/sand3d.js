@@ -16,7 +16,7 @@ export class Sim3 {
     }
     for (let k = 0; k < 400 && this.settle() > 1e-4; k++);
     this.flagStart = this.flagBase();
-    this.FALL = Math.max(0.7, this.flagStart * 0.28);
+    this.FALL = Math.max(0.55, this.flagStart * 0.22);
     let v = 0; for (let i = 0; i < h.length; i++) v += h[i]; this.V0 = v * C * C;
     this.flow = 0; this.dirty = true;
   }
@@ -39,7 +39,7 @@ export class Sim3 {
   H(wx, wz) { const [x, z] = this.cell(wx, wz); return this.h[z * NX + x]; }
   /* (wx,wz) の 表面を まるく けずる。もどりちは けずった かさ */
   dig(wx, wz, dt) {
-    const R = 0.6, rate = 2.2, h = this.h, y0 = this.H(wx, wz) + 0.08, k = Math.ceil(R / C);
+    const R = 0.6, rate = 3.4, h = this.h, y0 = this.H(wx, wz) + 0.08, k = Math.ceil(R / C);
     const [cx, cz] = this.cell(wx, wz); let vol = 0;
     for (let z = Math.max(0, cz - k); z <= Math.min(NZ - 1, cz + k); z++) for (let x = Math.max(0, cx - k); x <= Math.min(NX - 1, cx + k); x++) {
       const dx = (x + .5) * C - HX - wx, dz = (z + .5) * C - HZ - wz, d = Math.hypot(dx, dz);
