@@ -350,7 +350,7 @@ function update(dt) {
   if (!over && !mine(p) && p.k !== 'net' && cpuPos) pos = cpuPos;
   if (pos) {
     const got = eraseAt(pos.x, pos.y, dt);
-    if (got > 0) { removed += got; if (Math.random() < 0.3) Kit.tone(Kit.rand(180, 320), 0.05, { type: 'triangle', vol: 0.05 }); }
+    if (got > 0) { removed += got; if (Math.random() < 0.3) Kit.tone(Kit.rand(260, 460), 0.06, { type: 'triangle', vol: 0.22 }); }
     paintQuota();
   }
   for (let k = 0; k < 3; k++) settle();
