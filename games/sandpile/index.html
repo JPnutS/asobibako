@@ -312,7 +312,7 @@ function cpuTurn(level) {
       t += 0.05;
       if (removed >= quota * (level === 1 ? Kit.rand(1, 1.4) : 1.02)) { cpuPos = null; return endTurn(); }
       if (sim3.H(tg.x, tg.z) < .15) tg = sim3.cpuTarget(level);
-      cpuPos = { x: tg.x + Math.sin(t * 3) * .55, z: tg.z + Math.cos(t * 2.3) * .45 };
+      { const x = tg.x + Math.sin(t * 3) * .55, z = tg.z + Math.cos(t * 2.3) * .45; cpuPos = { x, z, y: sim3.H(x, z) - .25 }; }
       setTimeout(step3, 50);
     }, 700);
     return;
@@ -385,18 +385,25 @@ function update3(dt) {
   const p = P[cur];
   if (!over) {
     let w = null;
-    if (mine(p) && pointer && !gest) w = pointer.w = S3.pick(pointer.cx, pointer.cy);
+    if (mine(p) && pointer && !gest) {
+      // ゆびを おいた まま だと、さわった むきに まっすぐ ほりすすむ（トンネル）。ゆびを うごかすと そこから ほりなおす
+      const dr = pointer.dr;
+      if (!dr || Math.hypot(pointer.cx - dr.cx, pointer.cy - dr.cy) > 10) { const h0 = S3.pick(pointer.cx, pointer.cy); pointer.w = h0; pointer.dr = h0 && { cx: pointer.cx, cy: pointer.cy, o: h0, depth: .25 }; }
+      const d = pointer.dr;
+      if (d) w = { x: d.o.x + d.o.dx * d.depth, y: d.o.y + d.o.dy * d.depth, z: d.o.z + d.o.dz * d.depth };
+    }
     else if (!mine(p) && p.k !== 'net' && cpuPos) w = cpuPos;
     if (w) {
-      const got = sim3.dig(w.x, w.z, dt);
+      const got = sim3.dig(w, dt);
+      if (pointer && pointer.dr && sim3.budget > -.05) pointer.dr.depth = Math.min(6, pointer.dr.depth + (got < .002 ? 2.5 : .9) * dt);
       if (got > 0) { removed += got; paintQuota(); if (puffs.length < 20 && Math.random() < .2) puffs.push({ x: w.x + Kit.rand(-.3, .3), y: sim3.H(w.x, w.z) + .2, z: w.z + Kit.rand(-.3, .3), r: Kit.rand(.4, .8), life: 1 }); }
     }
   }
   sim3.flow = 0;
   for (let k = 0; k < 2; k++) sim3.settle();
-  if (room && mine(p) && !over && (sentT += dt) > 0.2) {
+  if (room && mine(p) && !over && (sentT += dt) > 0.3) {
     sentT = 0;
-    room.send({ t: 'h3', r: room.round, d: sim3.pack(), pos: pointer && pointer.w ? { x: +pointer.w.x.toFixed(2), z: +pointer.w.z.toFixed(2) } : null, rm: removed });
+    room.send({ t: 'h3', r: room.round, d: sim3.pack(), pos: pointer && pointer.w ? { x: +pointer.w.x.toFixed(2), y: +pointer.w.y.toFixed(2), z: +pointer.w.z.toFixed(2) } : null, rm: removed });
   }
   puffs.forEach(q => { q.life -= dt * 1.4; q.r += dt * .8; q.y += dt * .3; });
   puffs = puffs.filter(q => q.life > 0);
@@ -447,7 +454,7 @@ function draw() {
 /* 3D（きれいな え）は べつファイル。はじめて つかう ときに よみこむ */
 let S3 = null, S3p = null, M3 = null;
 function load3D() {
-  if (!S3p) S3p = import('./sand3d.js').then(m => { M3 = m; S3 = m.create($('cv3')); if (S3) sim3 = new m.Sim3(); return S3; }).catch(() => null);
+  if (!S3p) S3p = import('./sandvox.js').then(m => { M3 = m; S3 = m.create($('cv3')); if (S3) sim3 = new m.Sim3(); return S3; }).catch(() => null);
   return S3p;
 }
 addEventListener('resize', () => { if (HD && !$('game').hidden) S3.resize(); });
@@ -604,7 +611,7 @@ Kit.bar({ id: 'sandpile', title: '⛰️ やまくずし', help: `
   <p>上のメーターがいっぱいになるまでけずったら、ゆびをはなすと交代。</p>
   <p>けずると、まわりの砂がサラサラくずれてきます。<b>はたをたおした人の負け！</b> はたから遠いところをけずるのがコツ。</p>
   <p>🖍️ <b>いまの え</b>（シンプル）と 🏖️ <b>3Dの すなば</b> を「せってい」で えらべます。</p>
-  <p>🏖️ <b>3Dの すなば</b>：1本ゆびで さわった ところを ほります。じっと おさえると 穴が ふかく なるよ。<b>2本ゆび</b>で よこに うごかすと まわりこみ、たてに うごかすと うえから、ひろげると ちかくで 見られます（PC は 右ドラッグと ホイール）。🎥で もとの むきに もどります。</p>
+  <p>🏖️ <b>3Dの すなば</b>：1本ゆびで さわった ところを ほります。ゆびを おいた ままに すると、その むきに まっすぐ ほりすすんで <b>トンネル</b>が できるよ（てんじょうが ひろすぎると くずれる）。<b>2本ゆび</b>で よこに うごかすと まわりこみ、たてに うごかすと うえから、ひろげると ちかくで 見られます（PC は 右ドラッグと ホイール）。🎥で もとの むきに もどります。</p>
   <p>📡 <b>オンライン</b>：べつのスマホやタブレットで2〜4人。ひとりが「へやをつくる」、ほかの人は そのばんごうで「へやにはいる」。</p>` });
 renderMenu();
 { const jc = Net.joinCode(); if (jc) { O.where = 'net'; renderMenu(); openNet(jc); } }
