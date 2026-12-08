@@ -22,7 +22,7 @@ self.ASOBI_GAMES = [
   { id: 'dodge', cat: 'play', name: 'ドッジボール たいけつ', icon: '🏐', color: 'orange', tag: '対戦', who: '1人＋CPU', online: '2人', desc: 'あかチームで ドッジボール。CPUとも、オンラインで ともだちとも たいせん。ジョイスティックで はしって、なげる・キャッチ・ジャンプ。ダッシュして なげると ひっさつ シュート！' },
   { id: 'suisou', cat: 'play', name: '小さな 水そう', icon: '🐠', color: 'sky', tag: '一人で', who: '1人', desc: '水草や 石を かざって 自分だけの 水そうを つくろう。メダカや エビが すみつくよ' },
   { id: 'tennis', cat: 'play', name: 'テニス たいけつ', icon: '🎾', color: 'grass', tag: '対戦', who: '1人＋CPU', online: '2人', desc: 'てまえの じぶんと おくの あいてで テニス。CPUとも、オンラインで ともだちとも たいせん。ボールが くる まえに ボタンを おして うちかえそう。ためると スーパー ショット！' },
-  { id: 'kart', cat: 'play', name: 'ブンブン カートGP', icon: '🏎️', color: 'orange', tag: '一人で', who: '1人＋CPU', desc: 'カートで 3しゅう レース！ スタートダッシュ・ドリフトの ターボ・アイテムを つかって 1いを めざそう' },
+  { id: 'kart', cat: 'play', name: 'ブンブン カートGP', icon: '🏎️', color: 'orange', tag: '一人で', who: '1人＋CPU', online: '2〜6人', desc: 'カートで 3しゅう レース！ スタートダッシュ・ドリフトの ターボ・アイテムを つかって 1いを めざそう' },
   { id: 'drive', cat: 'play', name: 'あんぜん ドライブ', icon: '🚗', color: 'sky', tag: '一人で', who: '1人', desc: '町を うんてんして もくてきちへ。しんごう・止まれ・おうだんほどう…こうつうルールを まもって とうちゃくしよう' },
   { id: 'kendo', cat: 'play', name: 'メン！コテ！ドウ！', icon: '🥋', color: 'berry', tag: '一人で', who: '1人', desc: 'とんでくる ものを メン・コテ・ドウで うちおとせ！ English どうじょうで 英語の 4たくも' },
   { id: 'bath', cat: 'play', name: 'おふろピカピカ大作戦', icon: '🛁', color: 'sky', tag: '一人で', who: '1人', desc: '3Dの おふろばを あわで シュー、スポンジで ゴシゴシ、シャワーで ザー！ どうぐを つかいわけて おふろの よごれ「ヨゴレン」を やっつけよう' },

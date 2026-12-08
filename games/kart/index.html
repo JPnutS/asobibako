@@ -90,16 +90,19 @@
   <div class="over wait" id="menuOv"><div class="ld">🏎️ じゅんび ちゅう…</div><div class="card">
     <h2>ブンブン カートGP</h2>
     <p>カートで 3しゅう レース！ スタートダッシュ・ドリフトの ターボ・アイテムを つかって 1いを めざそう。</p>
+    <div class="lbl">だれと</div><div class="chips two" id="wChips"></div>
     <div class="lbl">コース</div><div class="chips" id="cChips"></div>
     <div class="lbl">ドライバー</div><div class="chips four" id="pChips"></div>
     <div class="lbl">はやさ</div><div class="chips" id="lChips"></div>
     <div class="lbl">ハンドル おたすけ（ハンドルを はなすと 道に そって まがる）</div><div class="chips two" id="aChips"></div>
+    <div class="lbl" id="cpuLbl">CPUも いっしょに はしる（6だいまで）</div><div class="chips two" id="cpuChips"></div>
     <div class="best" id="mBest"></div>
     <button class="btn main" id="mStart">スタート！</button>
   </div></div>
   <div class="over" id="resOv" hidden><div class="card" id="resCard"></div></div>
 </div>
 <script src="../../common/kit.js"></script>
+<script src="../../common/net.js"></script>
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
 import * as BU from '../../common/vendor/BufferGeometryUtils.js';
@@ -133,6 +136,7 @@ const DRIVERS = [
   { n: 'ポン', m: 'rogue', col: '#ffb51a', tint: '#ffb51a' },
 ];
 const LAPS = 3, HW = 8;          // HW：みちの はんぶんの はば
+let WHO = Kit.store.get('kart:who', 0), CPUON = Kit.store.get('kart:cpu', 1);
 let CI = Kit.store.get('kart:course', 0), PI_ = Kit.store.get('kart:driver', 0), LV = Kit.store.get('kart:lv', 1), ASSIST = Kit.store.get('kart:assist', 1);
 if (!COURSES[CI]) CI = 0; if (!DRIVERS[PI_] || PI_ > 4) PI_ = 0; if (!LEVELS[LV]) LV = 1;
 
@@ -426,18 +430,20 @@ function rollItem(rank, n) {
   let s = 0; for (const k in w) s += w[k]; let r = Math.random() * s; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return 'jet';
 }
 const bubG = new THREE.SphereGeometry(.85, 18, 12);
-function dropTrap(k) {
-  const x = k.x - Math.sin(k.h) * 2.6, z = k.z - Math.cos(k.h) * 2.6;
+function dropTrap(k, d) {
+  const x = d ? d.x : k.x - Math.sin(k.h) * 2.6, z = d ? d.z : k.z - Math.cos(k.h) * 2.6, id = d ? d.id : k.slot + ':' + (G.idc++);
+  if (!d) nsend({ k: 'trap', s: k.slot, id, x: +x.toFixed(2), z: +z.toFixed(2) });
   const m = new THREE.Mesh(bubG, new THREE.MeshPhongMaterial({ color: '#c8f0ff', transparent: true, opacity: .55, shininess: 120, specular: '#ffffff', emissive: '#4a3a8a', emissiveIntensity: .35, depthWrite: false })); m.position.set(x, .85, z); scene.add(m);
-  TRAPS.push({ x, z, m, owner: k, t: 0 }); if (TRAPS.length > 10) { const o = TRAPS.shift(); scene.remove(o.m); o.m.material.dispose(); }
+  TRAPS.push({ x, z, m, owner: k, t: 0, id }); if (TRAPS.length > 10) { const o = TRAPS.shift(); scene.remove(o.m); o.m.material.dispose(); }
 }
 // ボール
 let PROJ = [];
 const ballG = new THREE.SphereGeometry(.55, 16, 12), ballM = { ball: new THREE.MeshPhongMaterial({ color: '#3ad17a', emissive: '#0a5a2a', shininess: 100, specular: '#ffffff' }), hom: new THREE.MeshPhongMaterial({ color: '#ff3d3d', emissive: '#6a0a0a', shininess: 100, specular: '#ffffff' }) };
-function shoot(k, type) {
+function shoot(k, type, d) {
   const m = new THREE.Mesh(ballG, ballM[type]); scene.add(m);
-  const tg = type === 'hom' ? G.ks.filter(o => o !== k && !o.done && o.prog > k.prog).sort((a, b) => a.prog - b.prog)[0] || null : null;
-  const P = { type, x: k.x + Math.sin(k.h) * 2.2, z: k.z + Math.cos(k.h) * 2.2, h: k.h, v: Math.max(k.v + 14, type === 'ball' ? 34 : 30), owner: k, tg, t: 0, i: k.i, lat: k.lat, m };
+  const tg = d ? (d.tg >= 0 ? G.ks.find(o => o.slot === d.tg) || null : null) : type === 'hom' ? G.ks.filter(o => o !== k && !o.done && o.prog > k.prog).sort((a, b) => a.prog - b.prog)[0] || null : null;
+  const P = d ? { type, x: d.x, z: d.z, h: d.h, v: d.v, owner: k, tg, t: 0, i: k.i, lat: k.lat, m, id: d.id } : { type, x: k.x + Math.sin(k.h) * 2.2, z: k.z + Math.cos(k.h) * 2.2, h: k.h, v: Math.max(k.v + 14, type === 'ball' ? 34 : 30), owner: k, tg, t: 0, i: k.i, lat: k.lat, m, id: k.slot + ':' + (G.idc++) };
+  if (!d) nsend({ k: 'shot', s: k.slot, ty: type, id: P.id, x: +P.x.toFixed(2), z: +P.z.toFixed(2), h: +P.h.toFixed(3), v: +P.v.toFixed(1), tg: tg ? tg.slot : -1 });
   PROJ.push(P); if (tg && tg.me) { G.warnT = 3; tip('⚠️ おいかけ ボールが くるよ！', 1500); if (snd()) Kit.tone(1500, .1, { type: 'square', vol: .06 }); }
   if (snd() && (k.me || Math.hypot(k.x - G.me.x, k.z - G.me.z) < 40)) Kit.tone(type === 'ball' ? 500 : 700, .15, { type: 'square', slide: 300, vol: .06 });
 }
@@ -459,7 +465,7 @@ function stepProj(dt) {
     if (p.lat > wl || p.lat < -wr) { const th = Math.atan2(Pa.tx[p.i], Pa.tz[p.i]); p.h = wrapA(2 * th - p.h); const lim = p.lat > wl ? wl : -wr, push = p.lat - lim; p.x -= Pa.tz[p.i] * push; p.z += Pa.tx[p.i] * push; p.bnc = (p.bnc || 0) + 1; }
     p.m.position.set(p.x, .6 + Math.abs(Math.sin(p.t * 9)) * .25, p.z); p.m.rotation.x += p.v * dt / .55;
     let gone = p.t > (p.type === 'ball' ? 6 : 12) || (p.bnc || 0) > 8;
-    for (const k of G.ks) { if (k === p.owner && p.t < .5) continue; if ((k.x - p.x) ** 2 + (k.z - p.z) ** 2 < 2.6) { hitKart(k); gone = true; if (snd() && (k.me || Math.hypot(k.x - G.me.x, k.z - G.me.z) < 40)) Kit.noise(.25, { vol: .14, freq: 1200 }); break; } }
+    for (const k of G.ks) { if (k.ctl === 'net' || (k === p.owner && p.t < .5)) continue; if ((k.x - p.x) ** 2 + (k.z - p.z) ** 2 < 2.6) { hitKart(k); nsend({ k: 'pop', id: p.id }); gone = true; if (snd() && (k.me || Math.hypot(k.x - G.me.x, k.z - G.me.z) < 40)) Kit.noise(.25, { vol: .14, freq: 1200 }); break; } }
     if (!gone) for (let i = TRAPS.length - 1; i >= 0; i--) { const t = TRAPS[i]; if ((t.x - p.x) ** 2 + (t.z - p.z) ** 2 < 2) { scene.remove(t.m); t.m.material.dispose(); TRAPS.splice(i, 1); gone = true; break; } }
     if (gone) killProj(n);
   }
@@ -484,20 +490,25 @@ function hitKart(k, why) {
 let G = null;
 const IN = { l: 0, r: 0, acc: 0, dr: 0, it: 0, wheelA: 0, wheelId: null };
 const WMAX = 2.4;
-function newGame() {
+function newGame(net) {
   disposeGame(); buildCourse();
   const L = LEVELS[LV], P = PATH, N = P.N;
-  const order = [PI_, ...[0, 1, 2, 3, 4, 5].filter(i => i !== PI_)];
-  const ks = order.map((di, k) => {
-    const D = DRIVERS[di], row = Math.floor(k / 2), col = k % 2;
-    const grid = 5 - k;                                // うしろから スタート（じぶんは いちばん うしろ）
+  let ents;
+  if (net) {
+    const r = net.room, nh = r.players.length, tot = r.opts.cpu ? 6 : nh;
+    const free = [0, 1, 2, 3, 4, 5].filter(i => i !== PI_);
+    ents = Array.from({ length: tot }, (_, s2) => s2 < nh ? { slot: s2, d: s2 === r.me ? PI_ : free[s2 % free.length], ctl: s2 === r.me ? 'me' : 'net', human: 1, name: r.name(s2) || 'あいて' } : { slot: s2, d: free[(s2 + 2) % free.length], ctl: r.isHost ? 'cpu' : 'net' });
+  } else ents = [PI_, ...[0, 1, 2, 3, 4, 5].filter(i => i !== PI_)].map((d, s2) => ({ slot: s2, d, ctl: s2 ? 'cpu' : 'me', human: !s2 }));
+  const ks = ents.map(e => {
+    const D = DRIVERS[e.d], k = e.slot, grid = 5 - k;   // うしろから スタート（ひとが うしろ）
     const gi = N - 8 - Math.floor(grid / 2) * 6, lat = (grid % 2 ? 3 : -3);
     const q = posAt(gi, lat);
-    return { D, me: k === 0, x: q.x, z: q.z, h: q.h, mh: q.h, v: 0, y: 0, vy: 0, i: gi, lat, lap: -1, prog: gi - N, steer: 0, drift: 0, dc: 0, ddir: 0, boost: 0, blv: 0, star: 0, shield: 0, spin: 0, spinA: 0, item: null, roll: 0, done: 0, fin: 0, off: 0,
-      skill: k === 0 ? 1 : [0, .97, .99, 1.0, 1.01, 1.02][k] * R(.985, 1.015), pers: R(-.5, .5), dash: null, stall: 0, mesh: makeKart(D, k + 1), cpuDr: 0, aiLat: lat };
+    return { D, di: e.d, slot: k, ctl: e.ctl, me: e.ctl === 'me', human: !!e.human, name: e.name, x: q.x, z: q.z, h: q.h, mh: q.h, v: 0, y: 0, vy: 0, i: gi, lat, lap: -1, prog: gi - N, steer: 0, drift: 0, dc: 0, ddir: 0, boost: 0, blv: 0, star: 0, shield: 0, spin: 0, spinA: 0, item: null, roll: 0, done: 0, fin: 0, off: 0,
+      skill: e.ctl === 'me' ? 1 : [.97, .97, .99, 1.0, 1.01, 1.02][k] * R(.985, 1.015), pers: R(-.5, .5), dash: null, stall: 0, mesh: makeKart(D, k + 1), cpuDr: 0, aiLat: lat, rub: 1 };
   });
-  lamps(0);
-  G = { ks, me: ks[0], t: 0, cd: 3.6, acc: 0, over: false, shake: 0, camH: ks[0].h, lapShown: 0, finT: 0, bigT: 0 };
+  lamps(0); ks.forEach(nameTag);
+  const me = ks.find(k => k.me);
+  G = { ks, me, t: 0, cd: 3.6, acc: 0, over: false, shake: 0, camH: me.h, lapShown: 0, finT: 0, bigT: 0, net: net || null, idc: 0, sendT: 0 };
   Kit.busy(true); buildCtl(); layout(); drawMiniBase();
   ['rank', 'lap', 'item', 'mini'].forEach(id => $(id).hidden = false);
   $('menuOv').hidden = true; $('resOv').hidden = true;
@@ -509,6 +520,7 @@ function disposeGame() {
 }
 
 function stepKart(k, dt) {
+  if (k.ctl === 'net') return netStep(k, dt);
   const L = LEVELS[LV], P = PATH, N = P.N;
   let steer = 0, acc = 0, drB = 0;
   if (k.me && !k.done) {
@@ -598,8 +610,9 @@ function cpu(k, dt) {
   k.aiLat += clamp(tl - k.aiLat, -dt * 5, dt * 5); k.aiLat = clamp(k.aiLat, -HW + 1.4, HW - 1.4);
   const steer = aiSteer(k, k.aiLat, 1);
   // ゴムひも（はなれすぎない）
-  const gap = (k.prog - me.prog) / N;   // ＋＝まえ
-  k.rub = k.done ? .8 : me.done ? 1 : clamp(1 - gap * .55, .86, 1.1);
+  let ref = me; if (G.net) { let bd = 1e9; for (const o of G.ks) if (o.human && !o.done && Math.abs(o.prog - k.prog) < bd) { bd = Math.abs(o.prog - k.prog); ref = o; } }
+  const gap = (k.prog - ref.prog) / N;   // ＋＝まえ
+  k.rub = k.done ? .8 : ref.done ? 1 : clamp(1 - gap * .55, .86, 1.1);
   if (Math.abs(ks) > .03) k.rub *= .965;
   // CPUの ドリフト（みため＋すこし ターボ）
   const sharp = Math.abs(P.k[P.at(k.i + 4)]) > .028 && k.v > 12;
@@ -630,7 +643,7 @@ function stepRace(dt) {
         const d = g.me.dash;
         if (d != null && d <= 1.0) { g.me.boost = 1.1; g.me.blv = 2; tip('🚀 スタートダッシュ！', 1300); sfxBoost(2); }
         else if (d != null && d > 1.7) { g.me.stall = 1.2; tip('💦 はやすぎて エンスト…', 1300); if (snd()) Kit.noise(.5, { vol: .1, freq: 300 }); }
-        for (const k of g.ks) if (!k.me && Math.random() < .55) { k.boost = R(.4, .9); k.blv = 1; }
+        for (const k of g.ks) if (k.ctl === 'cpu' && Math.random() < .55) { k.boost = R(.4, .9); k.blv = 1; }
       }
     }
   }
@@ -642,10 +655,11 @@ function stepRace(dt) {
     const A = ks[a], B = ks[b], dx = B.x - A.x, dz = B.z - A.z, d2 = dx * dx + dz * dz;
     if (d2 < 3.0 && d2 > 1e-6) {
       const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, push = (1.75 - d) / 2;
-      if (A.star > 0 && B.star <= 0) hitKart(B); else if (B.star > 0 && A.star <= 0) hitKart(A);
-      const wa = A.shield > 0 ? .3 : 1, wb = B.shield > 0 ? .3 : 1;
+      if (A.ctl === 'net' && B.ctl === 'net') continue;
+      if (A.star > 0 && B.star <= 0 && B.ctl !== 'net') hitKart(B); else if (B.star > 0 && A.star <= 0 && A.ctl !== 'net') hitKart(A);
+      const wa = A.ctl === 'net' ? 0 : (A.shield > 0 ? .3 : 1) * (B.ctl === 'net' ? 2 : 1), wb = B.ctl === 'net' ? 0 : (B.shield > 0 ? .3 : 1) * (A.ctl === 'net' ? 2 : 1);
       A.x -= nx * push * wa * 1.4; A.z -= nz * push * wa * 1.4; B.x += nx * push * wb * 1.4; B.z += nz * push * wb * 1.4;
-      const dv = (A.v - B.v) * .15; A.v -= dv; B.v += dv;
+      const dv = (A.v - B.v) * .15; if (A.ctl !== 'net') A.v -= dv; if (B.ctl !== 'net') B.v += dv;
       if ((A.me || B.me) && snd() && (g.bumpT || 0) < g.t) { g.bumpT = g.t + .3; Kit.noise(.1, { vol: .1, freq: 600 }); }
     }
   }
@@ -653,22 +667,23 @@ function stepRace(dt) {
   // アイテムボックス
   for (const b of BOXES) {
     if (b.t > 0) { b.t -= dt; if (b.t <= 0) b.m.visible = true; continue; }
-    for (const k of ks) { if ((b.x - k.x) ** 2 + (b.z - k.z) ** 2 < 3.2 && k.y < 1.5) { b.t = 2.5; b.m.visible = false; FX.sparks(b.x, 1.1, b.z, '#c8a0ff', 8); if (!k.item && k.roll <= 0) { k.item = rollItem(rankOf(k), ks.length); k.roll = k.me ? 1.1 : .5; if (k.me && snd()) Kit.tone(1500, .1, { vol: .07 }); } break; } }
+    for (const k of ks) { if (k.ctl === 'net') continue; if ((b.x - k.x) ** 2 + (b.z - k.z) ** 2 < 3.2 && k.y < 1.5) { b.t = 2.5; b.m.visible = false; FX.sparks(b.x, 1.1, b.z, '#c8a0ff', 8); nsend({ k: 'box', b: BOXES.indexOf(b) }); if (!k.item && k.roll <= 0) { k.item = rollItem(rankOf(k), ks.length); k.roll = k.me ? 1.1 : .5; if (k.me && snd()) Kit.tone(1500, .1, { vol: .07 }); } break; } }
   }
   // シャボン
   for (let i = TRAPS.length - 1; i >= 0; i--) {
     const t = TRAPS[i]; t.t += dt;
-    for (const k of ks) { if (t.t < .4 && t.owner === k) continue; if ((t.x - k.x) ** 2 + (t.z - k.z) ** 2 < 2.4) { hitKart(k); FX.sparks(t.x, .9, t.z, '#c8f0ff', 10); if (snd() && (k.me || Math.hypot(k.x - g.me.x, k.z - g.me.z) < 30)) Kit.tone(1400, .12, { type: 'sine', slide: -800, vol: .06 }); scene.remove(t.m); t.m.material.dispose(); TRAPS.splice(i, 1); break; } }
+    for (const k of ks) { if (k.ctl === 'net' || (t.t < .4 && t.owner === k)) continue; if ((t.x - k.x) ** 2 + (t.z - k.z) ** 2 < 2.4) { hitKart(k); nsend({ k: 'pop', id: t.id }); FX.sparks(t.x, .9, t.z, '#c8f0ff', 10); if (snd() && (k.me || Math.hypot(k.x - g.me.x, k.z - g.me.z) < 30)) Kit.tone(1400, .12, { type: 'sine', slide: -800, vol: .06 }); scene.remove(t.m); t.m.material.dispose(); TRAPS.splice(i, 1); break; } }
   }
   // ラップと ゴール
   for (const k of ks) {
     if (k.done) continue;
-    if (k.lap >= LAPS) { k.done = 1; k.fin = g.rt; k.place = ks.filter(o => o.done).length;
+    if (k.ctl !== 'net' && k.lap >= LAPS) { k.done = 1; k.fin = g.rt; k.place = ks.filter(o => o.done).length; nsend({ k: 'fin', s: k.slot, t: k.fin });
       if (k.me) finish(); }
   }
   const me = g.me;
   if (!me.done && me.lap + 1 > g.lapShown && me.lap >= 0) { g.lapShown = me.lap + 1; if (g.lapShown === LAPS) { big('ファイナル ラップ！', 1400, 'gold'); if (snd()) [660, 880, 1100].forEach((f, i) => Kit.tone(f, .15, { vol: .08, delay: i * .12 })); bgm(true, 1.12); } else if (g.lapShown > 1) { big(g.lapShown + 'しゅうめ', 1000, 'gold'); } }
   if (me.done) { g.finT += dt; if (g.finT > 3.2 && !g.over) showResult(); }
+  if (g.net) { g.sendT -= dt; if (g.sendT <= 0) { g.sendT = 1 / 15; sendState(); } }
 }
 function lamps(n, col) { LAMPS.forEach((L, i) => { const on = i < n; L.m.material.color.set(on ? col : '#331111'); L.gl.visible = on; L.gl.material.color.set(col); }); }
 function rankOf(k) { return 1 + G.ks.filter(o => o !== k && (o.done && (!k.done || o.fin < k.fin) || !o.done && !k.done && o.prog > k.prog)).length; }
@@ -681,19 +696,77 @@ function finish() {
 }
 function showResult() {
   const g = G; g.over = true; Kit.busy(false); engStop();
-  const N = PATH.N, me = g.me;
-  // まだの CPUは いまの はやさで よそう
-  const rows = g.ks.map(k => ({ k, t: k.done ? k.fin : g.rt + (LAPS * N - k.prog) / Math.max(8, LEVELS[LV].v * LEVELS[LV].cpu) })).sort((a, b) => a.t - b.t);
-  const place = me.place, key = `kart:best:${COURSES[CI].id}:${LV}`, best = Kit.store.get(key, 0), nb = !best || me.fin < best; if (nb) Kit.store.set(key, me.fin);
-  const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
-  $('resCard').innerHTML = `<div class="bigr">${place === 1 ? '🏆 ' : ''}${place}い<small>${COURSES[CI].i} ${COURSES[CI].n}・${LEVELS[LV].n}　タイム ${fmt(me.fin)}${nb ? '　✨じこベスト！' : '　（ベスト ' + fmt(best) + '）'}</small></div>
-    <div class="res">${rows.map((r, i) => `<div class="${r.k.me ? 'me' : ''}"><b>${i + 1}</b><i style="background:${r.k.D.col}"></i><span>${r.k.D.n}${r.k.me ? '（きみ）' : ''}</span><small>${r.k.done ? fmt(r.t) : '—'}</small></div>`).join('')}</div>
-    <div class="row"><button class="btn" id="rMenu">メニュー</button><button class="btn main" id="rAgain">もういちど</button></div>`;
-  $('resOv').hidden = false; ['drift'].forEach(id => $(id).classList.remove('on'));
-  $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
-  $('rAgain').onclick = () => { Kit.sfx('tap'); newGame(); };
-  if (place <= 3) Kit.sfx('good');
+  const me = g.me, key = `kart:best:${COURSES[CI].id}:${LV}`, best = Kit.store.get(key, 0), nb = !best || me.fin < best; if (nb) Kit.store.set(key, me.fin);
+  g.res = { nb, best }; renderRes();
+  $('resOv').hidden = false; $('drift').classList.remove('on');
+  if (me.place <= 3) Kit.sfx('good');
 }
+const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
+function renderRes() {
+  const g = G, N = PATH.N, me = g.me, { nb, best } = g.res;
+  const rows = g.ks.map(k => ({ k, t: k.done ? k.fin : 1e5 + (LAPS * N - k.prog) })).sort((a, b) => a.t - b.t);
+  const place = 1 + rows.findIndex(r => r.k.me), nm = k => k.me ? k.D.n + '（きみ）' : k.human && k.name ? Kit.esc(k.name) : k.D.n + (g.net ? '（CPU）' : '');
+  $('resCard').innerHTML = `<div class="bigr">${place === 1 ? '🏆 ' : ''}${place}い<small>${COURSES[CI].i} ${COURSES[CI].n}・${LEVELS[LV].n}　タイム ${fmt(me.fin)}${nb ? '　✨じこベスト！' : '　（ベスト ' + fmt(best) + '）'}</small></div>
+    <div class="res">${rows.map((r, i) => `<div class="${r.k.me ? 'me' : ''}"><b>${i + 1}</b><i style="background:${r.k.D.col}"></i><span>${nm(r.k)}</span><small>${r.k.done ? fmt(r.t) : g.net && r.k.human ? 'はしってるよ…' : '—'}</small></div>`).join('')}</div>
+    <div class="row"><button class="btn" id="rMenu">メニュー</button><button class="btn main" id="rAgain">もういちど</button></div>`;
+  $('rMenu').onclick = () => { Kit.sfx('tap'); leaveNet(); showMenu(); };
+  $('rAgain').onclick = () => { Kit.sfx('tap'); if (g.net) { if (NET.room.closed) return showMenu(); const b = $('rAgain'); b.disabled = true; b.textContent = 'まってね…'; g.waitAgain = 1; NET.room.again(); } else newGame(); };
+  if (g.waitAgain) { const b = $('rAgain'); b.disabled = true; b.textContent = 'まってね…'; }
+}
+
+/* ---------- オンライン ---------- */
+let NET = null;
+function nsend(m) { if (G && G.net && NET && NET.room && !NET.room.closed) NET.room.send(Object.assign({ r: NET.room.round }, m)); }
+const r2 = v => Math.round(v * 100) / 100;
+function sendState() {
+  const a = G.ks.filter(k => k.ctl !== 'net').map(k => [k.slot, r2(k.x), r2(k.z), r2(k.h), r2(k.mh), r2(k.v), r2(k.y), r2(k.steer), k.drift ? k.ddir : (k.vdrift ? 9 * k.vdrift : 0), r2(k.drift ? k.dc : k.cpuDr), r2(k.boost), k.blv, r2(k.star), r2(k.shield), r2(k.spin), k.lap, k.i, k.di]);
+  nsend({ k: 's', a });
+}
+function nameTag(k) {
+  if (!k.human || k.me || !k.name) return;
+  const t = cTex(256, 64, g => { g.font = '900 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(250, g.measureText(k.name).width + 30); g.fillStyle = 'rgba(20,30,45,.8)'; g.beginPath(); g.roundRect(128 - w / 2, 6, w, 52, 26); g.fill(); g.fillStyle = k.D.col; g.fillRect(128 - w / 2 + 14, 26, 0, 0); g.fillStyle = '#fff'; g.fillText(k.name, 128, 34); });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); sp.scale.set(3.2, .8, 1); sp.position.y = 3.1; sp.renderOrder = 5; k.mesh.g.add(sp);
+}
+function netStep(k, dt) {
+  const n = k.nt; if (!n) return; const N = PATH.N;
+  n.x += Math.sin(n.mh) * n.v * dt; n.z += Math.cos(n.mh) * n.v * dt;
+  const a = 1 - Math.exp(-dt * 10), far = Math.hypot(n.x - k.x, n.z - k.z) > 12;
+  k.x = far ? n.x : k.x + (n.x - k.x) * a; k.z = far ? n.z : k.z + (n.z - k.z) * a; k.h = lerpAng(k.h, n.h, a); k.mh = lerpAng(k.mh, n.mh, a);
+  k.v = n.v; k.y += (n.y - k.y) * a; k.steer = n.st;
+  if (k.spin > 0) { k.spin -= dt; k.spinA += dt * 13; }
+  for (const t of ['boost', 'star', 'shield']) if (k[t] > 0) k[t] -= dt;
+  k.i = nearest(k.x, k.z, k.i); k.lat = latOf(k.i, k.x, k.z);
+  let lap = n.lap; if (k.i < 60 && n.i > N - 60) lap++; else if (k.i > N - 60 && n.i < 60) lap--;
+  k.prog = lap * N + k.i; k.lap = lap;
+}
+function onNet(m, from) {
+  if (!G || !G.net || !NET || m.r !== NET.room.round) return;
+  const bySlot = s2 => G.ks.find(k => k.slot === s2);
+  if (m.k === 's') {
+    for (const e of m.a) { const k = bySlot(e[0]); if (!k || k.ctl !== 'net') continue;
+      const [, x, z, h, mh, v, y, st, dd, dc, bo, blv, star, sh, spin, lap, i, di] = e;
+      if (!k.nt) { k.x = x; k.z = z; k.h = h; k.mh = mh; }
+      k.nt = { x, z, h, mh, v, y, st, lap, i };
+      if (Math.abs(dd) === 9) { k.drift = 0; k.vdrift = dd / 9; k.cpuDr = dc; } else { k.drift = dd ? 1 : 0; k.ddir = dd; k.dc = dc; k.vdrift = 0; }
+      k.boost = bo; k.blv = blv; k.star = star; k.shield = sh; if (spin > 0 && k.spin <= 0) FX.impact(k.x, 1, k.z, '#fff', 1); k.spin = spin;
+      if (di !== k.di && DRIVERS[di]) { const old = k.mesh; scene.remove(old.g); old.paint.dispose(); k.di = di; k.D = DRIVERS[di]; k.mesh = makeKart(k.D, k.slot + 1); nameTag(k); }
+    }
+  } else if (m.k === 'box') { const b = BOXES[m.b]; if (b && b.t <= 0) { b.t = 2.5; b.m.visible = false; FX.sparks(b.x, 1.1, b.z, '#c8a0ff', 8); } }
+  else if (m.k === 'trap') { const k = bySlot(m.s); if (k) dropTrap(k, m); }
+  else if (m.k === 'shot') { const k = bySlot(m.s); if (k) shoot(k, m.ty, m); }
+  else if (m.k === 'pop') {
+    let i = TRAPS.findIndex(t => t.id === m.id); if (i >= 0) { const t = TRAPS[i]; FX.sparks(t.x, .9, t.z, '#c8f0ff', 10); scene.remove(t.m); t.m.material.dispose(); TRAPS.splice(i, 1); }
+    i = PROJ.findIndex(p => p.id === m.id); if (i >= 0) killProj(i);
+  }
+  else if (m.k === 'fin') { const k = bySlot(m.s); if (k && !k.done) { k.done = 1; k.fin = m.t; k.place = G.ks.filter(o => o.done).length; if (G.over) renderRes(); } }
+}
+function openNet(code) {
+  if (!window.Net) { Kit.toast('オンラインが つかえないよ'); return; }
+  Net.open({ game: 'kart', min: 2, max: 6, joinCode: code, opts: () => ({ c: CI, lv: LV, cpu: CPUON }),
+    onStart: async r => { if (!CH.ok) await loadChars().catch(() => {}); NET = { room: r }; r.onMessage = onNet; CI = r.opts.c; LV = r.opts.lv; newGame({ room: r }); },
+    onLeave: name => { Kit.toast((name || 'だれか') + ' が ぬけたよ'); NET = null; showMenu(); } });
+}
+function leaveNet() { if (NET && NET.room && !NET.room.closed) NET.room.close(); NET = null; }
 
 /* ---------- おと ---------- */
 const ENG = {};
@@ -779,7 +852,7 @@ let lastT = performance.now(), hudT = 0, miniT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
-  if (G && !G.over) { G.acc += dt; let n = 0; while (G.acc >= STEP && n < 8) { G.acc -= STEP; stepRace(STEP); n++; } hudT += dt; miniT += dt; if (hudT > .1) { hudT = 0; hud(); } if (miniT > .1) { miniT = 0; drawMini(); } engUpdate(G.me); }
+  if (G && (!G.over || G.net)) { G.acc += dt; let n = 0; while (G.acc >= STEP && n < 8 && G) { G.acc -= STEP; stepRace(STEP); n++; } if (G && !G.over) { hudT += dt; miniT += dt; if (hudT > .1) { hudT = 0; hud(); } if (miniT > .1) { miniT = 0; drawMini(); } engUpdate(G.me); } }
   if (RD) render(now / 1000, dt);
 }
 const _lk = new THREE.Vector3();
@@ -851,6 +924,7 @@ function speedLines(k, col = '#fff') {
 
 /* ---------- メニュー ---------- */
 function showMenu() {
+  if (G && G.net) leaveNet();
   disposeGame(); engStop(); bgm(false); Kit.busy(false); $('ctl').innerHTML = '';
   ['rank', 'lap', 'item', 'mini'].forEach(id => $(id).hidden = true); $('resOv').hidden = true; tip(''); $('drift').classList.remove('on');
   buildCourse(); renderMenu(); $('menuOv').hidden = false; $('menuOv').classList.remove('wait'); layout();
@@ -860,11 +934,15 @@ function renderMenu() {
   chip('cChips', COURSES.map(c => `<button><big>${c.i}</big>${c.n}</button>`), CI, i => { CI = i; Kit.store.set('kart:course', i); buildCourse(); });
   chip('pChips', DRIVERS.slice(0, 5).map(d => `<button><i class="dot" style="background:${d.col}"></i>${d.n}</button>`), PI_, i => { PI_ = i; Kit.store.set('kart:driver', i); });
   chip('lChips', [1, 2, 3].map(l => `<button><big>${LEVELS[l].i}</big>${LEVELS[l].n}</button>`), LV - 1, i => { LV = i + 1; Kit.store.set('kart:lv', LV); });
+  chip('wChips', ['<button><big>🤖</big>ひとりで（CPU）</button>', '<button><big>🌐</big>オンライン</button>'], WHO, i => { WHO = i; Kit.store.set('kart:who', i); });
+  $('cpuLbl').hidden = $('cpuChips').hidden = !WHO;
+  chip('cpuChips', ['<button><big>🤖</big>あり</button>', '<button><big>🙅</big>なし</button>'], CPUON ? 0 : 1, i => { CPUON = i ? 0 : 1; Kit.store.set('kart:cpu', CPUON); });
+  $('mStart').textContent = WHO ? 'へやを つくる・はいる' : 'スタート！';
   chip('aChips', ['<button><big>🙌</big>あり</button>', '<button><big>💪</big>なし</button>'], ASSIST ? 0 : 1, i => { ASSIST = i ? 0 : 1; Kit.store.set('kart:assist', ASSIST); });
   const b = Kit.store.get(`kart:best:${COURSES[CI].id}:${LV}`, 0);
   $('mBest').textContent = b ? `ベストタイム（${COURSES[CI].n}・${LEVELS[LV].n}）：${Math.floor(b / 60)}:${(b % 60).toFixed(2).padStart(5, '0')}` : '';
 }
-$('mStart').onclick = async () => { Kit.sfx('tap'); Kit.audio(); if (!CH.ok) { const e = $('mStart'), t0 = e.textContent; e.textContent = 'よみこみ中…'; e.disabled = true; await loadChars().catch(() => {}); e.textContent = t0; e.disabled = false; } newGame(); };
+$('mStart').onclick = async () => { Kit.sfx('tap'); Kit.audio(); if (WHO) { openNet(); return; } if (!CH.ok) { const e = $('mStart'), t0 = e.textContent; e.textContent = 'よみこみ中…'; e.disabled = true; await loadChars().catch(() => {}); e.textContent = t0; e.disabled = false; } newGame(); };
 Kit.bar({ id: 'kart', title: '🏎️ ブンブン カートGP', guard: { active: () => !!G && !G.over }, help: `
   <p>6だいで コースを 3しゅう する カートレース。1いを めざそう！</p>
   <ul>
@@ -875,12 +953,14 @@ Kit.bar({ id: 'kart', title: '🏎️ ブンブン カートGP', guard: { active
       <br>🚀ジェット：ダッシュ／🫧シャボン：うしろに おく。さわった カートは くるくる／🛡️バリア：いちど まもって くれる／⭐スター：むてき＆はやい／🟢ころころ ボール：まっすぐ とんで かべで はねる／🔴おいかけ ボール：1つ まえの カートを おいかける（🛡️で まもれる）</li>
     <li>オレンジの やじるしの ばん に のると ダッシュ。くさや すなの 上は おそく なる</li>
     <li>ハンドル おたすけ「あり」：ハンドルを はなすと 道に そって まがって くれる</li>
+    <li>🌐オンライン：へやを つくって ばんごうを おしえると、2〜6人で いっしょに はしれるよ。コースと はやさは へやを つくった 人が きめる</li>
     <li>キーボード：←→（AD）まがる、↑（W）アクセル、Shift／Z／スペース ドリフト、X アイテム</li>
     <li style="list-style:none;font-size:.8em;opacity:.7">キャラクター：KayKit Adventurers（Kay Lousberg・CC0）</li>
   </ul>` });
 showMenu(); requestAnimationFrame(frame);
+{ const jc = window.Net && Net.joinCode && Net.joinCode(); if (jc) { WHO = 1; renderMenu(); openNet(jc); } }
 if (!RD) { $('noGL').hidden = false; $('mStart').disabled = true; }
-if (location.hash === '#debug') window.__k = { get G() { return G; }, newGame, stepRace, IN, get PATH() { return PATH; }, useItem, rankOf, showResult, set CI(v) { CI = v; }, set LV(v) { LV = v; } };
+if (location.hash === '#debug') window.__k = { get G() { return G; }, get TRAPS() { return TRAPS; }, get PROJ() { return PROJ; }, onNet, get NET() { return NET; }, newGame, stepRace, IN, get PATH() { return PATH; }, useItem, rankOf, showResult, set CI(v) { CI = v; }, set LV(v) { LV = v; } };
 </script>
 </body>
 </html>
