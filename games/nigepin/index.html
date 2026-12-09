@@ -46,6 +46,9 @@
   .wz kbd { position: absolute; top: 2px; right: 6px; font: 700 .6rem sans-serif; opacity: .6; }
   .throw { appearance: none; border: 4px solid #fff; border-radius: 99px; padding: 10px 34px; background: linear-gradient(160deg, #ffd23d, #f08a1a); color: #5a2a00; font: 400 1.5rem 'Dela Gothic One', sans-serif; box-shadow: 0 5px 0 rgba(0,0,0,.3); }
   .throw:active { transform: translateY(3px); }
+  .rot { appearance: none; border: 4px solid #fff; border-radius: 18px; width: 62px; background: rgba(40,30,90,.75); color: #fff; font: 900 1.6rem sans-serif; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 5px 0 rgba(0,0,0,.3); touch-action: none; }
+  .rot small { font: 900 .65rem 'Zen Maru Gothic', sans-serif; margin-top: 2px; }
+  .rot.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3); background: rgba(80,60,160,.9); }
   .nogl { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); z-index: 7; background: #fff; color: #c0392b; font-weight: 900; padding: 10px 16px; border-radius: 14px; }
   .over { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 12px; overflow: auto; background: rgba(20,15,50,.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
   .card { width: min(460px, 100%); background: #f7f5ff; color: #2a2350; border-radius: 26px; padding: 16px 14px; display: grid; gap: 9px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
@@ -130,7 +133,8 @@ const WAZA = [
 ];
 const SAY = { run: ['にげろ〜！', 'ひえ〜！', 'わわっ！', 'きたー！', 'こっち こないで〜'], safe: ['セーフ！', 'べーっだ！', 'よけたもんね〜', 'へへーん'], hit: ['やられた〜', 'うわ〜っ', 'あ〜れ〜'], stun: ['くらくら…'] };
 let NPL = Kit.store.get('nigepin:n', 1), NF = Kit.store.get('nigepin:f', 5), LV = Kit.store.get('nigepin:lv', 0);
-const WMAX = 2;   // 1かい なげるごとに つかえる わざの かず
+const WMAX = 1;
+const AMAX = .22;   // なげる むきの さいだい（よこ／まえ）   // 1かい なげるごとに つかえる わざの かず
 
 /* ---------- 3D ---------- */
 let RD = null; try { RD = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch (e) { RD = null; }
@@ -272,6 +276,16 @@ function ballTex(col) {
 const ballMats = PCOL.map(c => new THREE.MeshPhysicalMaterial({ map: ballTex(c), roughness: .12, clearcoat: 1, clearcoatRoughness: .04, envMap: ENV, envMapIntensity: 1.3 }));
 const ballGeo = new THREE.SphereGeometry(1, 32, 20);
 let BALLS = [];
+// なげる むきの やじるし
+const arrow = (() => {
+  const shp = (w, L, hw, hl) => { const sh = new THREE.Shape(); sh.moveTo(-w, 0); sh.lineTo(w, 0); sh.lineTo(w, L); sh.lineTo(hw, L); sh.lineTo(0, L + hl); sh.lineTo(-hw, L); sh.lineTo(-w, L); sh.closePath(); return new THREE.ShapeGeometry(sh); };
+  const g = new THREE.Group();
+  const mk = (geo, c, op, y) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = Math.PI / 2; m.position.y = y; g.add(m); return m; };
+  mk(new THREE.PlaneGeometry(.05, 18).translate(0, 9, 0), '#ffffff', .45, .01);
+  mk(shp(.16, 3.2, .46, 1.0), '#2a1050', .85, .02);
+  mk(shp(.1, 3.3, .34, .78), '#ff3a8a', 1, .03);
+  g.visible = false; scene.add(g); return g;
+})();
 function makeBall(pl, o = {}) {
   const m = new THREE.Mesh(ballGeo, o.clone ? ballMats[pl].clone() : ballMats[pl]); m.castShadow = true; scene.add(m);
   if (o.clone) { m.material.transparent = true; m.material.opacity = .75; m.material.emissive = new THREE.Color(PCOL[pl]); m.material.emissiveIntensity = .4; }
@@ -307,7 +321,7 @@ let G = null;
 const IN = { steer: 0, kx: 0, sx: null, sid: null };
 function newGame() {
   const pls = Array.from({ length: NPL }, (_, i) => ({ i, n: (i + 1) + 'P', col: PCOL[i], fr: Array.from({ length: NF }, () => []) }));
-  G = { pls, pi: 0, fi: 0, phase: 'aim', t: 0, pt: 0, aimX: 0, over: false, slow: 0, used: {}, knocked: 0, simT: 0, firstAlert: false, camK: 1, rollT: 0, tipShown: 0 };
+  G = { pls, pi: 0, fi: 0, phase: 'aim', t: 0, pt: 0, aimX: 0, aimA: 0, over: false, slow: 0, used: {}, knocked: 0, simT: 0, firstAlert: false, camK: 1, rollT: 0, tipShown: 0 };
   for (const p of PINS) rackPin(p, false);
   $('menuOv').hidden = true; $('resOv').hidden = true; $('card0').hidden = $('fr').hidden = false;
   Kit.busy(true); SND.amb('crowd'); SND.hush(true);
@@ -322,25 +336,25 @@ function startAim() {
   const f = curFr(), nth = f.length + 1;
   $('fr').textContent = `${g.fi + 1}/${NF} フレーム ・ ${nth}とうめ`;
   if (f.length === 0 && g.pls.length > 1) big(`${curPl().n} の ばん！`, 1100, '', curPl().col);
-  if (!g.tipShown) tip('⬆️ うえに スワイプで なげる（↔️で いちを きめる）', 99999);
+  if (!g.tipShown) tip('⬆️ スワイプで なげる（↔️ いち・↖↗ むき）', 99999);
 }
 function throwBall(vz, vx) {
-  const g = G; if (g.phase !== 'aim') return; const b = BALLS[0];
+  const g = G; if (g.phase !== 'aim') return; const b = BALLS[0]; if (vx == null) vx = g.aimA * clamp(vz, 6.5, 13.5);
   b.vz = b.base = clamp(vz, 6.5, 13.5); b.vx = clamp(vx, -2.5, 2.5); g.phase = 'roll'; g.pt = 0;
   buildCtl(); rollSnd(true);
-  if (!g.tipShown) { g.tipShown = 1; tip('👆 ゆびを よこに うごかすと まがるよ！ わざは 2つまで', 2800); } else tip('');
+  if (!g.tipShown) { g.tipShown = 1; tip('👆 ゆびを よこに うごかすと まがるよ！ わざは 1つだけ', 2800); } else tip('');
   if (snd() && !g.simT) { SND.whoosh(.8); Kit.tone(200, .15, { type: 'sine', vol: .2, slide: -80 }); }
 }
 function useWaza(id) {
   const g = G; if (!g || g.phase !== 'roll' || g.used[id] || Object.keys(g.used).length >= WMAX) return; const b = BALLS.find(q => q.main && q.alive); if (!b || b.z > ZPIT - 1) return;
   g.used[id] = 1; paintCtl();
-  if (id === 'dash') { b.dashT = .9; if (snd() && !g.simT) { SND.whoosh(1.2, 0, .5); Kit.tone(300, .5, { type: 'sawtooth', vol: .06, slide: 700 }); } SHK.kick(.25); }
+  if (id === 'dash') { b.dashT = .6; if (snd() && !g.simT) { SND.whoosh(1.2, 0, .5); Kit.tone(300, .5, { type: 'sawtooth', vol: .06, slide: 700 }); } SHK.kick(.25); }
   if (id === 'jump') { if (b.air) { delete g.used[id]; paintCtl(); return; } b.vy = 6.4; b.air = true; b.jumping = true; if (snd() && !g.simT) Kit.sfx('jump'); }
   if (id === 'split') {
-    for (const s of [-1, 1]) { const c = makeBall(g.pi, { clone: true }); Object.assign(c, { x: b.x + s * .3, y: b.y, z: b.z, vx: b.vx + s * 3.2, vy: b.vy, vz: b.vz, base: b.base, r: b.r * .92, rT: BR * .92, air: b.air }); }
+    for (const s of [-1, 1]) { const c = makeBall(g.pi, { clone: true }); Object.assign(c, { x: b.x + s * .3, y: b.y, z: b.z, vx: b.vx + s * 1.8, life: .8, vy: b.vy, vz: b.vz, base: b.base, r: BR * .8, rT: BR * .8, air: b.air }); }
     FX.impact(b.x, b.y, b.z, '#e0b0ff', 1.3); if (snd() && !g.simT) [880, 1175, 1568].forEach((f, i) => Kit.tone(f, .14, { type: 'triangle', vol: .09, delay: i * .06 }));
   }
-  if (id === 'big') { b.bigT = 2.0; b.rT = 1.05; if (snd() && !g.simT) Kit.tone(160, .5, { type: 'square', vol: .08, slide: -70 }); FX.ring(b.x, 0, b.z, 3, '#8ad8ff'); }
+  if (id === 'big') { b.bigT = 1.2; b.rT = .7; if (snd() && !g.simT) Kit.tone(160, .5, { type: 'square', vol: .08, slide: -70 }); FX.ring(b.x, 0, b.z, 3, '#8ad8ff'); }
   if (snd() && !g.simT) Kit.tone(1300, .06, { type: 'square', vol: .05 });
 }
 // ピンを たおす
@@ -363,8 +377,8 @@ function shock(b) {
   for (const p of PINS) {
     if (p.st === 'down' || p.st === 'pit' || p.st === 'gone' || p.y > .35) continue;
     const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || .01;
-    if (d < 2.4) knock(p, dx / d * 4.5 + b.vx * .3, dz / d * 4.5 + b.vz * .3, 3.5, b);
-    else if (d < 4) { p.stun = 1.8; p.vx = dx / d * 2; p.vz = dz / d * 2; p.vy = 2.5; if (p.st === 'stand') { p.st = 'run'; p.legK = Math.max(p.legK, .3); } say(p, pick(SAY.stun), 1.2); }
+    if (d < 2.0) knock(p, dx / d * 4.5 + b.vx * .3, dz / d * 4.5 + b.vz * .3, 3.5, b);
+    else if (d < 3) { p.stun = 1.5; p.vx = dx / d * 2; p.vz = dz / d * 2; p.vy = 2.5; if (p.st === 'stand') { p.st = 'run'; p.legK = Math.max(p.legK, .3); } say(p, pick(SAY.stun), 1.2); }
   }
 }
 
@@ -389,11 +403,12 @@ function stepBalls(dt) {
   const g = G;
   for (const b of BALLS) {
     if (!b.alive) { if (b.fallT < 2) { b.fallT += dt; b.vy -= 20 * dt; b.y = Math.max(-.7 + b.r * .5, b.y + b.vy * dt); b.z += b.vz * dt * .3; } continue; }
+    if (b.life != null && (b.life -= dt) <= 0) { b.alive = false; b.fallT = 9; b.m.visible = false; if (!g.simT) FX.puff(b.x, b.y, b.z, 3, '#e0b0ff'); continue; }
     const s = IN.steer;
     if (s) b.vx += (s * 6 - b.vx) * Math.min(1, dt * 4); else b.vx *= 1 - dt * .25;
-    if (b.dashT > 0) { b.dashT -= dt; b.vz += (18 - b.vz) * Math.min(1, dt * 8); b.trail += dt; if (b.trail > .03 && !g.simT) { b.trail = 0; FX.sparks(b.x, b.y, b.z - b.r, '#ff8a2a', 2, .6, 1); } }
+    if (b.dashT > 0) { b.dashT -= dt; b.vz += (14.5 - b.vz) * Math.min(1, dt * 8); b.trail += dt; if (b.trail > .03 && !g.simT) { b.trail = 0; FX.sparks(b.x, b.y, b.z - b.r, '#ff8a2a', 2, .6, 1); } }
     else if (b.vz > b.base) b.vz += (b.base - b.vz) * dt * 1.2; else b.vz = Math.max(4.5, b.vz - .3 * dt);
-    if (b.bigT > 0) { b.bigT -= dt; if (b.bigT <= 0) b.rT = b.main ? BR : BR * .92; }
+    if (b.bigT > 0) { b.bigT -= dt; if (b.bigT <= 0) b.rT = b.main ? BR : BR * .8; }
     const r0 = b.r; b.r += (b.rT - b.r) * Math.min(1, dt * 7);
     if (!b.air) b.y = b.r; else { b.vy -= 20 * dt; b.y += b.vy * dt; if (b.y <= b.r) { b.y = b.r; b.vy = 0; b.air = false; if (b.jumping) { b.jumping = false; shock(b); } } }
     b.x += b.vx * dt; b.z += b.vz * dt * (b.jumping ? .55 : 1);
@@ -527,7 +542,7 @@ function evaluate() {
   if (done) {
     g.pi++; if (g.pi >= g.pls.length) { g.pi = 0; g.fi++; }
     if (g.fi >= NF) g.endGame = true;
-    g.aimX = 0;
+    g.aimX = 0; g.aimA = 0;
   }
   if (newRack) for (const p of PINS) p.up = false;   // あとで rackPin で もどる
   scoreHud();
@@ -560,7 +575,11 @@ let bigTO = 0; function big(s, ms = 1000, cls = '', col) { if (G && G.simT) retu
 /* ---------- そうさ ---------- */
 function buildCtl() {
   const c = $('ctl'); if (!G) { c.innerHTML = ''; return; }
-  if (G.phase === 'aim') { c.innerHTML = `<button class="throw" id="bThrow">🎳 なげる</button>`; $('bThrow').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); Kit.audio(); throwBall(10.5, 0); }); }
+  if (G.phase === 'aim') {
+    c.innerHTML = `<button class="rot" id="bRotL">↖<small>むき</small></button><button class="throw" id="bThrow">🎳 なげる</button><button class="rot" id="bRotR">↗<small>むき</small></button>`;
+    $('bThrow').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); Kit.audio(); throwBall(10.5); });
+    for (const [id, k] of [['bRotL', 'rotL'], ['bRotR', 'rotR']]) { const b = $(id); b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); IN[k] = 1; b.classList.add('down'); }); const off = () => { IN[k] = 0; b.classList.remove('down'); }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); }
+  }
   else { c.innerHTML = WAZA.map((w, i) => `<button class="wz ${w.c}" data-w="${w.id}"><kbd>${i + 1}</kbd><big>${w.i}</big>${w.n}</button>`).join(''); c.querySelectorAll('.wz').forEach(b => b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); useWaza(b.dataset.w); })); paintCtl(); }
 }
 function paintCtl() { if (!G) return; const full = Object.keys(G.used).length >= WMAX; $('ctl').querySelectorAll('.wz').forEach(b => { b.classList.toggle('used', !!G.used[b.dataset.w]); b.classList.toggle('off', full && !G.used[b.dataset.w]); }); }
@@ -576,8 +595,9 @@ stage.addEventListener('pointermove', e => {
   if (G.phase === 'aim') {
     const dx = e.clientX - PT.x0, dy = e.clientY - PT.y0;
     if (!PT.mode && Math.hypot(dx, dy) > 12) PT.mode = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'move' : 'swipe';
-    if (PT.mode === 'move') { G.aimX = clamp(G.aimX + (e.clientX - PT.lx) / r.width * 2 * W * 1.1, -W + BR + .1, W - BR - .1); BALLS[0].x = G.aimX; }
-  } else if (G.phase === 'roll') { IN.steer = clamp((e.clientX - PT.x0) / (r.width * .2), -1, 1); }
+    if (PT.mode === 'swipe' && dy < -20) G.aimA = clamp(-dx / -dy * .5, -AMAX, AMAX);
+    if (PT.mode === 'move') { G.aimX = clamp(G.aimX - (e.clientX - PT.lx) / r.width * 2 * W * 1.1, -W + BR + .1, W - BR - .1); BALLS[0].x = G.aimX; }
+  } else if (G.phase === 'roll') { IN.steer = -clamp((e.clientX - PT.x0) / (r.width * .2), -1, 1); }
   PT.lx = e.clientX; PT.ly = e.clientY;
 });
 const ptEnd = e => {
@@ -587,18 +607,20 @@ const ptEnd = e => {
   if (dy < 40) return;
   const vy = (h0[1] - e.clientY) / Math.max(16, now - h0[2]) * 1000;   // px/s
   const p = clamp(vy / (r.height * 2.2), 0, 1), vz = 7.5 + p * 6;
-  throwBall(vz, clamp(dx / dy, -.6, .6) * 4);
+  G.aimA = clamp(-dx / dy * .5, -AMAX, AMAX); throwBall(vz);
 };
 stage.addEventListener('pointerup', ptEnd); stage.addEventListener('pointercancel', ptEnd);
 const KD = {};
 addEventListener('keydown', e => {
   if (!G || G.over) return; const k = e.code; KD[k] = 1;
-  if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') { e.preventDefault(); throwBall(10.5, 0); }
+  if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') { e.preventDefault(); throwBall(10.5); }
   const wi = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(k); if (wi >= 0) useWaza(WAZA[wi].id);
 });
 addEventListener('keyup', e => { KD[e.code] = 0; });
 function keySteer(dt) {
-  const s = (KD.ArrowRight || KD.KeyD ? 1 : 0) - (KD.ArrowLeft || KD.KeyA ? 1 : 0);
+  const s = (KD.ArrowLeft || KD.KeyA ? 1 : 0) - (KD.ArrowRight || KD.KeyD ? 1 : 0);
+  const ra = (KD.KeyQ || IN.rotL ? 1 : 0) - (KD.KeyE || IN.rotR ? 1 : 0);
+  if (G.phase === 'aim' && ra) G.aimA = clamp(G.aimA + ra * dt * .22, -AMAX, AMAX);
   if (!G) return;
   if (G.phase === 'aim' && s) { G.aimX = clamp(G.aimX + s * dt * 3, -W + BR + .1, W - BR - .1); BALLS[0].x = G.aimX; }
   if (G.phase === 'roll' && PT.id == null) IN.steer = s;
@@ -639,6 +661,7 @@ function render(t, dt) {
     M.bub.visible = p.bubT > 0; if (M.bub.visible) { M.bub.position.set(p.x, (down ? p.y + .3 : hy) + .45, p.z); M.bub.material.opacity = clamp(p.bubT * 4, 0, 1); }
     M.stars.visible = p.stun > 0; if (M.stars.visible) M.stars.children.forEach((s, i) => { const a = t * 6 + i * TAU / 3; s.position.set(p.x + Math.cos(a) * .22, hy - .25, p.z + Math.sin(a) * .22); });
   }
+  arrow.visible = !!G && G.phase === 'aim' && !G.over; if (arrow.visible) { const b0 = BALLS[0]; arrow.position.set(b0.x, .03, b0.z + b0.r + .1); arrow.rotation.y = Math.atan2(G.aimA, 1); arrow.children[2].material.color.setHSL(.93, 1, .55 + Math.sin(t * 6) * .1); }
   // カメラ
   const g = G; let tp = CAM.p, tl = CAM.l, k = 1;
   if (!g) { tp = _a.set(Math.sin(t * .3) * 1.2, 1.9, 14.2); tl = _b.set(0, .5, 21); k = Math.min(1, dt * 2); }
@@ -705,21 +728,21 @@ $('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); newGame(); };
 Kit.bar({ id: 'nigepin', title: '🎳 にげるピン', guard: { active: () => !!G && !G.over }, help: `
   <p>ボールが ちかづくと、ピンに あしが はえて にげだす ボウリング。わざを つかって たおそう！</p>
   <ul>
-    <li>なげる：ボールを よこに うごかして いちを きめ、うえに スワイプ。はやく スワイプすると つよい ボール。「🎳なげる」ボタンでも OK</li>
+    <li>なげる：ボールを よこに うごかして いちを きめ、うえに スワイプ。ななめに スワイプすると ななめに とぶ。はやく スワイプすると つよい ボール</li><li>むき：「↖ ↗ むき」ボタンを おしている あいだ、きいろい やじるしが まわる。「🎳なげる」ボタンで やじるしの むきに なげる</li>
     <li>まげる：ころがっている あいだ、ゆびを がめんに おいて よこに うごかすと ボールが まがる</li>
-    <li>わざ（1かい なげるごとに 4つの うち 2つまで。どれを えらぶかが だいじ！）
+    <li>わざ（1かい なげるごとに 4つの うち 1つだけ。どれを いつ つかうかが だいじ！）
       <br>💨ダッシュ：ぐんと はやく なる
       <br>🦘ドスン：とびあがって、おちた ところの まわりの ピンを たおす（すこし はなれた ピンは くらくら）
-      <br>👯ぶんしん：ボールが 3つに わかれる
+      <br>👯ぶんしん：すこしの あいだ ボールが 3つに わかれる
       <br>🎈でっかく：しばらく ボールが おおきく なる。ジャンプでも よけられない</li>
     <li>たおれて とんだ ピンが ほかの ピンに あたると、そのピンも たおれるよ。にげる とちゅうで たおれた ピンに つまずく ことも</li>
     <li>のこった ピンは もとの ばしょに もどって、2とうめで また にげる</li>
     <li>てんすうは ふつうの ボウリングと おなじ（ストライク X・スペア /）</li>
-    <li>キーボード：←→ いち・まげる、スペース なげる、1〜4 わざ</li>
+    <li>キーボード：←→ いち・まげる、Q／E むき、スペース なげる、1〜4 わざ</li>
   </ul>` });
 layout(); showMenu(); requestAnimationFrame(frame);
 if (!RD) { $('noGL').hidden = false; $('mStart').disabled = true; }
-if (location.hash === '#debug') window.__b = { get G() { return G; }, PINS, LEVELS, get BALLS() { return BALLS; }, newGame, throwBall, useWaza, step, IN, scores, marks, set LV(v) { LV = v; }, set NF(v) { NF = v; }, set NPL(v) { NPL = v; } };
+if (location.hash === '#debug') window.__b = { get G() { return G; }, PINS, LEVELS, arrow, get BALLS() { return BALLS; }, newGame, throwBall, useWaza, step, IN, scores, marks, set LV(v) { LV = v; }, set NF(v) { NF = v; }, set NPL(v) { NPL = v; } };
 </script>
 </body>
 </html>
