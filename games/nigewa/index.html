@@ -83,10 +83,10 @@
   <div class="over" id="menuOv"><div class="card">
     <h2>⭕ にげる まと<br>わなげ</h2>
     <p>わが とんで くると、まとに あしが はえて にげだす！ かげを みて にげる まとを、わざも つかって つかまえよう。</p>
-    <div class="legend"><div>おおきい<b>1てん</b></div><div>ふつう<b>2てん</b></div><div>ちいさい<b>3てん</b></div><div>きんいろ<b>5てん</b></div></div>
+    <div class="legend"><div>🐢おおきい<b>1てん</b></div><div>🐿️ふつう<b>2てん</b></div><div>🐇ちいさい<b>3てん</b></div><div>🐆きんいろ<b>5てん</b></div></div>
+    <div class="best">とくてんが たかい まとほど すばしこい！ つかまえた まとは もどってこないよ</div>
     <div class="lbl">なんにんで あそぶ？（じゅんばんに なげる）</div><div class="chips four" id="nChips"></div>
     <div class="lbl">わの かず（ひとり）</div><div class="chips two" id="fChips"></div>
-    <div class="lbl">まとの にげあし</div><div class="chips" id="lChips"></div>
     <div class="best" id="mBest"></div>
     <button class="btn main" id="mStart">スタート！</button>
   </div></div>
@@ -116,11 +116,13 @@ const KINDS = {
   gold: { r: .145, h: .62, pt: 5, spd: 2.0, col: '#e8b020', col2: '#fff6c0', n: 'きんいろ' },
 };
 const SPOTS = [[-1.9, 5.4, 'big'], [0, 5.2, 'big'], [1.9, 5.4, 'big'], [-2.5, 7.4, 'mid'], [-.8, 7.6, 'mid'], [.9, 7.5, 'mid'], [2.5, 7.3, 'mid'], [-1.5, 9.6, 'small'], [1.4, 9.6, 'small']];
-const LEVELS = [
-  { n: 'のんびり', i: '🐢', spd: .7, see: .55, react: .15, danger: 1.6, juke: .1 },
-  { n: 'すばしこい', i: '🐇', spd: 1, see: .7, react: .12, danger: 2, juke: .35 },
-  { n: 'にげの名人', i: '🐆', spd: 1.3, see: .85, react: .1, danger: 2.4, juke: .6 },
-];
+// まとの にげあし（とくてんが たかいほど すばしこい）
+const LEVELS = {
+  big: { spd: .7, see: .55, react: .15, danger: 1.6, juke: .1 },
+  mid: { spd: .85, see: .65, react: .13, danger: 1.8, juke: .25 },
+  small: { spd: .85, see: .75, react: .11, danger: 2.1, juke: .45 },
+  gold: { spd: 1, see: .85, react: .1, danger: 2.4, juke: .6 },
+};
 const PCOL = ['#ff4a6a', '#3a8aff', '#2ec46a', '#ffa21a'];
 const WAZA = [
   { id: 'homing', i: '🎯', n: 'おいかけ', c: 'homing' },
@@ -129,7 +131,7 @@ const WAZA = [
   { id: 'stop', i: '⏸️', n: 'ストップ', c: 'stop' },
 ];
 const SAY = { run: ['にげろ〜！', 'ひえ〜！', 'こっち こないで〜', 'わわっ！'], safe: ['セーフ！', 'べーっだ！', 'へへーん', 'あたらないよ〜'], caught: ['つかまった〜', 'あ〜れ〜', 'まいった〜'], stop: ['うごけない〜！'] };
-let NPL = Kit.store.get('nigewa:n', 1), NR = Kit.store.get('nigewa:r', 5), LV = Kit.store.get('nigewa:lv', 0);
+let NPL = Kit.store.get('nigewa:n', 1), NR = Kit.store.get('nigewa:r', 5);
 
 /* ---------- 3D ---------- */
 let RD = null; try { RD = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch (e) { RD = null; }
@@ -295,9 +297,9 @@ function step(dt) {
   if (g.phase === 'fly' && RINGS.every(r => r.st !== 'fly')) { g.phase = 'settle'; g.pt = 0; }
   else if (g.phase === 'settle' && g.pt > 1.3) endThrow();
   else if (g.phase === 'reset') {
-    if (g.pt > .7 && !g.cleared) { g.cleared = 1; for (const t of TG) if (t.st === 'caught') { if (!g.simT) FX.puff(t.x, .3, t.z, 2.5, '#ffffff'); setTarget(t, rollKind(t.kind0), true); } for (const r of RINGS) r.st = 'gone'; }
-    const done = TG.every(t => t.st === 'stand');
-    if (g.cleared && (done || g.pt > 4) && g.pt > 1.1) { for (const t of TG) if (t.st !== 'stand') { t.x = t.home.x; t.z = t.home.z; t.y = 0; t.vy = 0; t.st = 'stand'; t.legK = 0; t.yaw = 0; } if (g.endGame) showResult(); else startAim(); }
+    if (g.pt > .7 && !g.cleared) { g.cleared = 1; for (const t of TG) if (t.st === 'caught') { if (!g.simT) FX.puff(t.x, .3, t.z, 2.5, '#ffffff'); scene.remove(t.M.root, t.M.shd, t.M.ex, t.M.bub, t.M.pt); t.st = 'gone'; } for (const r of RINGS) r.st = 'gone'; }
+    const done = TG.every(t => t.st === 'stand' || t.st === 'gone');
+    if (g.cleared && (done || g.pt > 4) && g.pt > 1.1) { for (const t of TG) if (t.st !== 'stand' && t.st !== 'gone') { t.x = t.home.x; t.z = t.home.z; t.y = 0; t.vy = 0; t.st = 'stand'; t.legK = 0; t.yaw = 0; } if (g.endGame) showResult(); else startAim(); }
   }
 }
 function stepRings(dt) {
@@ -315,7 +317,7 @@ function stepRings(dt) {
     // まとに かかるか
     const rad = RR * r.s, inner = rad - RT;
     if (r.vy < 0) for (const t of TG) {
-      if (t.st === 'caught' || t.st === 'drop' || t.ringed) continue;
+      if (t.st === 'caught' || t.st === 'drop' || t.st === 'gone' || t.ringed) continue;
       const top = t.top(), d = Math.hypot(t.x - r.x, t.z - r.z);
       if (py >= top && r.y < top) {
         if (d < inner - t.K.r * .9) { catchT(t, r); break; }
@@ -338,10 +340,12 @@ function catchT(t, r) {
   }
 }
 function stepTargets(dt) {
-  const g = G, L = LEVELS[LV], flying = g.phase === 'fly';
+  const g = G, flying = g.phase === 'fly';
   let anyRun = 0;
   const lands = RINGS.filter(r => r.st === 'fly').map(r => ({ r, ...landOf(r) }));
   for (const t of TG) {
+    if (t.st === 'gone') continue;
+    const L = LEVELS[t.kind];
     const frozen = t.frz > 0; if (frozen) t.frz -= dt;
     if (t.bubT > 0) t.bubT -= dt; if (t.exT > 0) t.exT -= dt; if (t.ptT > 0) t.ptT -= dt; t.blink -= dt; if (t.blink < -.12) t.blink = R(1.5, 4.5); t.wob = Math.max(0, t.wob - dt * 2);
     if (t.st === 'stand') {
@@ -364,7 +368,7 @@ function stepTargets(dt) {
         // かべから はなれる
         if (t.x > FX0 - .5) dvx -= (t.x - FX0 + .5) * 2; if (t.x < -FX0 + .5) dvx += (-FX0 + .5 - t.x) * 2;
         if (t.z > FZ1 - .5) dvz -= (t.z - FZ1 + .5) * 2; if (t.z < FZ0 + .5) dvz += (FZ0 + .5 - t.z) * 2;
-        for (const q of TG) { if (q === t || q.st === 'drop') continue; const dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz), mn = t.K.r + q.K.r + .15; if (d < mn && d > 0) { dvx += dx / d * (mn - d) * 4; dvz += dz / d * (mn - d) * 4; } }
+        for (const q of TG) { if (q === t || q.st === 'drop' || q.st === 'gone') continue; const dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz), mn = t.K.r + q.K.r + .15; if (d < mn && d > 0) { dvx += dx / d * (mn - d) * 4; dvz += dz / d * (mn - d) * 4; } }
         const m = Math.hypot(dvx, dvz); if (m > 1) { dvx /= m; dvz /= m; }
         const sp = t.K.spd * L.spd * (thr > 0 ? 1 : .25); t.panic = thr > 0 ? 1 : Math.max(0, t.panic - dt);
         const a = Math.min(1, dt * 6); t.vx += (dvx * sp - t.vx) * a; t.vz += (dvz * sp - t.vz) * a;
@@ -390,7 +394,9 @@ function endThrow() {
   g.phase = 'reset'; g.pt = 0; g.cleared = 0;
   for (const t of TG) if (t.st === 'run' || t.st === 'alert') t.st = 'home';
   g.turns++; g.pi = (g.pi + 1) % g.pls.length;
-  g.endGame = g.pls.every(p => p.left <= 0);
+  g.allGot = TG.every(t => t.st === 'caught' || t.st === 'gone');
+  g.endGame = g.allGot || g.pls.every(p => p.left <= 0);
+  if (g.allGot && !g.simT) setTimeout(() => big('ぜんぶ つかまえた！', 1400, 'gold'), 900);
   hud();
 }
 
@@ -502,7 +508,7 @@ function bgm(on) { if (!on) { Kit.music.stop(); return; } Kit.music.play({ bpm: 
 function showResult() {
   const g = G; g.over = true; Kit.busy(false); bgm(false); SND.amb(null); $('ctl').innerHTML = ''; hud();
   const rows = g.pls.map(pl => ({ pl, s: pl.pts })).sort((a, b) => b.s - a.s);
-  const key = `nigewa:best:${NR}:${LV}`, best = Kit.store.get(key, 0); let nb = false;
+  const key = `nigewa:best2:${NR}`, best = Kit.store.get(key, 0); let nb = false;
   if (g.pls.length === 1 && rows[0].s > best) { Kit.store.set(key, rows[0].s); nb = true; }
   const top = rows[0].s;
   $('resCard').innerHTML = `<h2>${g.pls.length > 1 ? `🏆 ${rows[0].pl.n} の かち！` : 'けっか'}</h2>
@@ -521,8 +527,7 @@ function renderMenu() {
   const chip = (box, items, cur, on) => { $(box).innerHTML = items.join(''); $(box).querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === cur); b.onclick = () => { Kit.sfx('tap'); on(i); renderMenu(); }; }); };
   chip('nChips', [1, 2, 3, 4].map(n => `<button><big>${['🙋', '👫', '👨‍👩‍👦', '👨‍👩‍👧‍👦'][n - 1]}</big>${n}にん</button>`), NPL - 1, i => { NPL = i + 1; Kit.store.set('nigewa:n', NPL); });
   chip('fChips', ['<button><big>⭕</big>5こ</button>', '<button><big>⭕⭕</big>10こ</button>'], NR === 5 ? 0 : 1, i => { NR = i ? 10 : 5; Kit.store.set('nigewa:r', NR); });
-  chip('lChips', LEVELS.map(l => `<button><big>${l.i}</big>${l.n}</button>`), LV, i => { LV = i; Kit.store.set('nigewa:lv', LV); });
-  const b = Kit.store.get(`nigewa:best:${NR}:${LV}`, 0); $('mBest').textContent = b ? `🏅 ひとりの ベスト：${b}てん` : '';
+  const b = Kit.store.get(`nigewa:best2:${NR}`, 0); $('mBest').textContent = b ? `🏅 ひとりの ベスト：${b}てん` : '';
 }
 $('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); newGame(); };
 Kit.bar({ id: 'nigewa', title: '⭕ にげる まと わなげ', guard: { active: () => !!G && !G.over }, help: `
@@ -531,18 +536,18 @@ Kit.bar({ id: 'nigewa', title: '⭕ にげる まと わなげ', guard: { active
     <li>ねらう：がめんを さわって ゆびを うごかすと、しろい まるが うごく。そこに わが おちるよ。「⭕なげる」で とばす</li>
     <li>とんでいる あいだ、ゆびを うごかすと わを すこしだけ うごかせる</li>
     <li>まとが わの なかに すっぽり はいれば ゲット！ ふちに あたると はじかれる</li>
-    <li>てんすう：おおきい 1てん・ふつう 2てん・ちいさい 3てん・きんいろ 5てん（ちいさい ほど はやく にげる）</li>
+    <li>てんすう：おおきい 1てん・ふつう 2てん・ちいさい 3てん・きんいろ 5てん（とくてんが たかい ほど すばしこく にげる）</li>
     <li>わざ（1かい なげるごとに 4つの うち 1つだけ）
       <br>🎯おいかけ：わが いちばん ちかい まとを おいかける
       <br>⭕ビッグわ：わが おおきく なる
       <br>👯ぶんしん：わが 3つに わかれる
       <br>⏸️ストップ：まとが すこしの あいだ うごけなく なる</li>
-    <li>つかまえた まとは いなくなって、あたらしい まとが おちて くる。ほかの まとは もとの ばしょに もどる</li>
+    <li>つかまえた まとは もどって こない。ほかの まとは もとの ばしょに もどる。ぜんぶ つかまえるか、わが なくなったら おしまい</li>
     <li>キーボード：やじるし ねらう・うごかす、スペース なげる、1〜4 わざ</li>
   </ul>` });
 layout(); showMenu(); requestAnimationFrame(frame);
 if (!RD) { $('noGL').hidden = false; $('mStart').disabled = true; }
-if (location.hash === '#debug') window.__w = { get G() { return G; }, TG, get RINGS() { return RINGS; }, LEVELS, newGame, throwRing, useWaza, step, IN, landOf, set LV(v) { LV = v; }, set NR(v) { NR = v; }, set NPL(v) { NPL = v; } };
+if (location.hash === '#debug') window.__w = { get G() { return G; }, TG, get RINGS() { return RINGS; }, LEVELS, newGame, throwRing, useWaza, step, IN, landOf, set NR(v) { NR = v; }, set NPL(v) { NPL = v; } };
 </script>
 </body>
 </html>
