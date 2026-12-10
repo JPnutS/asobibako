@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>せんを かいて ころがせ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; background: #f7f1e1; }
+  .stage { flex: 1; position: relative; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: absolute; left: 8px; right: 8px; top: 6px; display: flex; align-items: center; gap: 6px; pointer-events: none; z-index: 3; }
+  .pill { background: rgba(255,255,255,.92); color: #3a2a1a; border: 2px solid #3a2a1a; border-radius: 99px; padding: 3px 10px; font: 900 .9rem 'Zen Maru Gothic', sans-serif; white-space: nowrap; }
+  .pill b { font: 400 1rem 'Dela Gothic One', sans-serif; }
+  .ink { flex: 1; height: 18px; border: 2px solid #3a2a1a; border-radius: 99px; background: rgba(255,255,255,.92); overflow: hidden; position: relative; }
+  .ink i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #ff8a5c, #ffc34d); transition: width .1s; }
+  .ink span { position: absolute; inset: 0; text-align: center; font: 900 .72rem/14px 'Zen Maru Gothic', sans-serif; color: #3a2a1a; }
+  .tools { position: absolute; left: 0; right: 0; bottom: calc(24px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 10px; z-index: 4; pointer-events: none; }
+  .tools button { pointer-events: auto; appearance: none; width: 58px; height: 58px; border-radius: 50%; border: 3px solid #3a2a1a; background: #fff; box-shadow: 0 4px 0 #3a2a1a; font: 900 1.5rem sans-serif; cursor: pointer; position: relative; }
+  .tools button small { position: absolute; left: 50%; bottom: -19px; transform: translateX(-50%); font: 900 .66rem 'Zen Maru Gothic', sans-serif; color: #3a2a1a; white-space: nowrap; background: rgba(255,255,255,.85); border-radius: 6px; padding: 0 4px; }
+  .tools button:active { transform: translateY(3px); box-shadow: 0 1px 0 #3a2a1a; }
+  .tools button:disabled { opacity: .4; }
+  .tools button.pulse { animation: pulse 1s infinite; background: #fff4c2; }
+  @keyframes pulse { 50% { transform: scale(1.12); } }
+  .tip { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); z-index: 3; pointer-events: none; background: rgba(58,42,26,.85); color: #fff; font: 900 .9rem 'Zen Maru Gothic', sans-serif; border-radius: 14px; padding: 6px 14px; max-width: 90%; text-align: center; transition: opacity .3s; }
+  .tip.off { opacity: 0; }
+  .over { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 12px; overflow: auto; background: rgba(58,42,26,.4); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .over[hidden] { display: none; }
+  .card { width: min(430px, calc(100vw - 24px)); box-sizing: border-box; background: #fffaf0; color: #3a2a1a; border: 3px solid #3a2a1a; border-radius: 24px; padding: 16px 14px; display: grid; gap: 10px; box-shadow: 0 8px 0 #3a2a1a; }
+  .card h2 { margin: 0; text-align: center; font: 400 1.7rem 'Dela Gothic One', sans-serif; color: #ff7a45; -webkit-text-stroke: 1.2px #3a2a1a; }
+  .card p { margin: 0; line-height: 1.6; font-weight: 700; font-size: .92rem; text-align: center; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .grid button { appearance: none; aspect-ratio: 1; min-width: 0; border: 3px solid #3a2a1a; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 #3a2a1a; cursor: pointer; display: grid; place-items: center; align-content: center; gap: 0; padding: 2px; color: #3a2a1a; }
+  .grid button b { font: 400 1.35rem 'Dela Gothic One', sans-serif; line-height: 1.1; }
+  .grid button i { font-style: normal; font-size: .62rem; letter-spacing: -2px; white-space: nowrap; color: #ffb400; min-height: 1em; }
+  .grid button.clr { background: #fff4d6; }
+  .grid button:disabled { opacity: .35; cursor: default; }
+  .grid button.lock b::after { content: '🔒'; font-size: .8rem; }
+  .stars { text-align: center; font-size: 2.6rem; letter-spacing: 4px; }
+  .stars .off { filter: grayscale(1); opacity: .3; }
+  .row { display: flex; gap: 8px; } .row .k-btn { flex: 1; padding-inline: 6px; }
+  .sub { text-align: center; font-weight: 900; color: #8a6a4a; font-size: .85rem; }
+  .bnr { position: absolute; left: 0; right: 0; top: 30%; text-align: center; z-index: 5; pointer-events: none; opacity: 0; transform: scale(.7); transition: opacity .25s, transform .25s; }
+  .bnr.on { opacity: 1; transform: none; }
+  .bnr b { font: 400 clamp(2rem, 11vw, 3rem) 'Dela Gothic One', sans-serif; color: #fff; -webkit-text-stroke: 2px #3a2a1a; text-shadow: 0 4px 0 #3a2a1a; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="hud" id="hud" hidden><span class="pill" id="hLv"></span><div class="ink"><i id="inkBar"></i><span id="inkTx">インク</span></div><span class="pill" id="hLines"></span></div>
+  <div class="tip off" id="tip"></div>
+  <div class="bnr" id="bnr"><b id="bnrT"></b></div>
+  <div class="tools" id="tools" hidden>
+    <button id="bList" aria-label="ステージ">📋<small>ステージ</small></button>
+    <button id="bUndo" aria-label="1本けす">↶<small>1本けす</small></button>
+    <button id="bReset" aria-label="やりなおし">🔄<small>やりなおし</small></button>
+    <button id="bHint" aria-label="ヒント">💡<small>ヒント</small></button>
+  </div>
+  <div class="over" id="menuOv"><div class="card">
+    <h2>せんを かいて ころがせ</h2>
+    <p>ゆびで せんを かくと、せんが ものに なって おちるよ。<br>まるまった エビを ころがして、ねこの ぷっちーに とどけよう！</p>
+    <div class="grid" id="lvGrid"></div>
+    <div class="sub" id="mSum"></div>
+  </div></div>
+  <div class="over" id="clrOv" hidden><div class="card">
+    <h2 id="cT">ごちそうさま！</h2>
+    <div class="stars" id="cStars"></div>
+    <p id="cMsg"></p>
+    <div class="row"><button class="k-btn" id="cAgain">🔄 もういちど</button><button class="k-btn is-orange" id="cNext">つぎへ ▶</button></div>
+    <button class="k-btn is-small" id="cList">📋 ステージ いちらん</button>
+  </div></div>
+</div>
+<script src="../../common/kit.js"></script>
+<script src="../../common/vendor/matter.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+const { Engine, Bodies, Body, Composite, Constraint, Query, Events, Vector } = Matter;
+const W = 360, H = 640, BR = 14, CAT_R = 22, LT = 7;   // せかいの はば・たかさ、エビの はんけい、ねこ、せんの ふとさ
+const PEN = ['#ff6b6b', '#3d8bff', '#2fb36b', '#b05cff', '#ff9a1f'];
+
+/* ---------- ステージ ----------
+   ball:[x,y] cat:[x,y(あしもと),むき(1=みぎ向き)] walls:[[x1,y1,x2,y2,ふとさ?]]（中心線）
+   nails:[[x,y]]（とおった せんは うごかない） pads:[[x,y,はば]]（ぽよよん） boxes:[[x,y,w,h]] nodraw:[[x,y,w,h]]
+   seesaw:[[x,y,ながさ]] ink：インクの ながさ par：★3 の せんの かず sol：こたえの れい（ヒント） */
+const LEVELS = [
+  { n: 'はしを かけよう', tip: 'あなの うえに せんを かいて、はしに しよう',
+    ball: [34, 228], cat: [322, 422, -1], walls: [[0, 250, 130, 290], [230, 430, 360, 430]], ink: 420, par: 1,
+    sol: [[[100, 262], [145, 276], [250, 414]]] },
+  { n: 'くぎを つかおう', tip: '📌 くぎを とおる せんは、そこで とまって うごかないよ',
+    ball: [80, 80], cat: [310, 452, -1], walls: [[220, 460, 360, 460]], nails: [[150, 250]], ink: 300, par: 1,
+    sol: [[[50, 150], [150, 250], [215, 310]]] },
+  { n: 'ささえを つかおう', tip: 'みじかい いたに せんを のせて すべりだいに',
+    ball: [200, 60], cat: [45, 422, 1], walls: [[0, 430, 130, 430], [260, 350, 320, 350]], ink: 360, par: 1,
+    sol: [[[322, 300], [110, 412]]] },
+  { n: 'かべで とめよう', tip: 'とびだす エビを、かべで うけとめよう',
+    ball: [20, 140], cat: [262, 512, 1], walls: [[0, 160, 220, 260], [230, 520, 360, 520], [230, 440, 230, 520]], ink: 360, par: 1,
+    sol: [[[300, 320], [300, 500], [345, 500]]] },
+  { n: 'くぎで とめよう', tip: '📌 くぎを とおった せんは うごかないよ',
+    ball: [30, 196], cat: [322, 512, -1], walls: [[0, 214, 120, 270], [260, 520, 360, 520]], nails: [[190, 360]], ink: 340, par: 1,
+    sol: [[[130, 300], [190, 360], [280, 470]]] },
+  { n: 'ぽよよん', tip: 'ぽよよん で はねた エビを、せんで みちびこう',
+    ball: [330, 270], cat: [45, 282, 1], walls: [[230, 300, 360, 285], [0, 290, 120, 290], [0, 215, 120, 215]], pads: [[210, 600, 100]], nails: [[165, 242]], ink: 300, par: 1,
+    sol: [[[136, 223], [165, 242], [195, 262]]] },
+  { n: 'はこが じゃま', tip: 'はこを おとすか、のりこえよう',
+    ball: [30, 196], cat: [322, 352, -1], walls: [[0, 214, 160, 300], [160, 300, 360, 360]], boxes: [[200, 285, 40, 40]], ink: 360, par: 1,
+    sol: [[[150, 200], [185, 250]]] },
+  { n: 'かけないところ', tip: 'しましまの ところには かけないよ',
+    ball: [34, 228], cat: [322, 422, -1], walls: [[0, 250, 130, 290], [230, 430, 360, 430]], nodraw: [[130, 330, 100, 310]], ink: 460, par: 1,
+    sol: [[[100, 262], [140, 272], [240, 300], [248, 414]]] },
+  { n: 'シーソー', tip: 'シーソーの はしに、たかい ところから せんを おとそう',
+    ball: [118, 450], cat: [150, 312, 1, 'hang'], walls: [[70, 535, 125, 535], [295, 535, 350, 535], [84, 440, 84, 520, 10]], seesaw: [[210, 470, 230]], ink: 300, par: 1,
+    sol: [[[285, 30], [325, 30], [325, 70], [285, 70], [285, 30]]] },
+  { n: 'ジグザグ', tip: 'いくつか かいても いいよ',
+    ball: [345, 77], cat: [320, 592, -1], walls: [[250, 125, 360, 95], [0, 270, 130, 310], [8, 190, 8, 280], [250, 600, 360, 600]], nails: [[150, 220], [200, 430]], ink: 500, par: 2,
+    sol: [[[235, 150], [150, 220], [100, 245]], [[140, 370], [200, 430], [250, 480]]] },
+  { n: 'おおきな あな', tip: 'くぎを うまく つかおう',
+    ball: [24, 100], cat: [330, 592, -1], walls: [[0, 120, 100, 155], [280, 600, 360, 600]], nails: [[180, 260], [180, 470]], pads: [], ink: 520, par: 2,
+    sol: [[[100, 170], [180, 260], [130, 330]], [[120, 380], [180, 470], [290, 560]]] },
+  { n: 'ぐるっと まわって', tip: 'ねこは すぐ下。でも かべが じゃま…',
+    ball: [120, 60], cat: [50, 592, 1], walls: [[0, 330, 290, 330], [0, 600, 140, 600], [354, 200, 354, 600, 12]], nails: [[160, 180], [250, 450]], ink: 560, par: 2,
+    sol: [[[90, 145], [160, 180], [295, 250]], [[340, 405], [250, 450], [120, 515]]] },
+];
+
+/* ---------- がめん ---------- */
+let SC = 1, OX = 0, OY = 0, dpr = 1;
+function resize() {
+  const r = stage.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
+  const top = 34, bot = 104;   // HUD と どうぐの ぶん
+  SC = Math.min(r.width / W, (r.height - top - bot) / H); OX = (r.width - W * SC) / 2; OY = top + (r.height - top - bot - H * SC) / 2;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+}
+addEventListener('resize', resize);
+function toWorld(e) { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left - OX) / SC, y: (e.clientY - r.top - OY) / SC }; }
+
+/* ---------- きろく ---------- */
+const stars = Kit.store.get('senkoro:stars', {});
+function unlocked(i) { let c = 0; for (let k = 0; k < LEVELS.length; k++) if (stars[k]) c = k + 1; return i <= c + 2; }
+
+/* ---------- ゲーム ---------- */
+let G = null;
+function segRect(x1, y1, x2, y2, t, o) {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const b = Bodies.rectangle((x1 + x2) / 2, (y1 + y2) / 2, len + t, t, Object.assign({ chamfer: { radius: t / 2 - .5 } }, o));
+  Body.setAngle(b, Math.atan2(y2 - y1, x2 - x1)); return b;
+}
+function load(i) {
+  const L = LEVELS[i];
+  const engine = Engine.create({ positionIterations: 10, velocityIterations: 8 });
+  engine.gravity.scale = .0011;
+  const world = engine.world, statics = [], all = [];
+  for (const w of L.walls) { const b = segRect(w[0], w[1], w[2], w[3], w[4] || 16, { isStatic: true, friction: .5, label: 'wall' }); statics.push(b); }
+  const pads = (L.pads || []).map(p => { const b = Bodies.rectangle(p[0], p[1], p[2], 14, { isStatic: true, label: 'pad', chamfer: { radius: 6 } }); b.plugin = { w: p[2], sq: 0, v: p[3] || 16 }; statics.push(b); return b; });
+  const boxes = (L.boxes || []).map(p => Bodies.rectangle(p[0], p[1], p[2], p[3], { friction: .6, density: .0012, label: 'box', chamfer: { radius: 4 } }));
+  const saws = (L.seesaw || []).map(s => {
+    const plank = Bodies.rectangle(s[0], s[1], s[2], 12, { friction: .8, density: .0008, label: 'saw', chamfer: { radius: 5 } });
+    const base = Bodies.polygon(s[0], s[1] + 22, 3, 20, { isStatic: true, label: 'sawbase' }); Body.setAngle(base, -Math.PI / 2);
+    const c = Constraint.create({ pointA: { x: s[0], y: s[1] }, bodyB: plank, pointB: { x: 0, y: 0 }, length: 0, stiffness: 1 });
+    Composite.add(world, c); statics.push(base); return plank;
+  });
+  const ball = Bodies.circle(L.ball[0], L.ball[1], BR, { friction: .04, frictionStatic: .1, frictionAir: .0008, restitution: .25, density: .0016, label: 'ball' });
+  const cat = Bodies.circle(L.cat[0], L.cat[1] - CAT_R, CAT_R, { isStatic: true, label: 'cat' });
+  Composite.add(world, [...statics, ...boxes, ...saws, ball, cat]);
+  G = { i, L, engine, world, ball, cat, pads, boxes, saws, statics, lines: [], run: false, t: 0, acc: 0, inkUsed: 0, drawing: null, state: 'play', fx: [], hint: false, fails: G && G.i === i ? G.fails : 0, eat: 0, idle: 0, trail: [], bounce: [] };
+  Events.on(engine, 'collisionStart', ev => {
+    for (const p of ev.pairs) {
+      const a = p.bodyA, b = p.bodyB, pad = a.label === 'pad' ? a : b.label === 'pad' ? b : null;
+      if (pad) {
+        const o = pad === a ? b : a; if (o.isStatic) continue;
+        const o2 = o.parent || o; pad.plugin.sq = 1;
+        G.bounce.push([o2, pad.plugin.v]); Kit.tone(380, .18, { type: 'sine', vol: .25, slide: 500 });
+      } else if ((a.label === 'ball' || b.label === 'ball') && p.collision && p.collision.depth > .5) {
+        const o = a.label === 'ball' ? b : a;
+        if (o.label !== 'cat' && G.ball.speed > 3 && G.t - (G.lastHit || 0) > .12) { G.lastHit = G.t; Kit.tone(240 + Math.random() * 120, .05, { type: 'triangle', vol: .12 }); }
+      }
+    }
+  });
+  hud(); $('hud').hidden = false; $('tools').hidden = false; $('menuOv').hidden = true; $('clrOv').hidden = true;
+  $('bHint').classList.toggle('pulse', G.fails >= 2);
+  tip(L.tip, 3600); banner(`${i + 1}. ${L.n}`, 1300);
+  Kit.busy(true);
+}
+function hud() {
+  if (!G) return;
+  $('hLv').innerHTML = `<b>${G.i + 1}</b>`;
+  const left = Math.max(0, 1 - G.inkUsed / G.L.ink);
+  $('inkBar').style.width = (left * 100) + '%';
+  $('inkTx').textContent = left <= 0 ? 'インク なし' : 'インク';
+  $('hLines').innerHTML = `✏️ <b>${G.lines.length}</b>本`;
+  $('bUndo').disabled = !G.lines.length;
+}
+
+/* せん を ものに する */
+function okPoint(p) {
+  if (p.x < 2 || p.x > W - 2 || p.y < 2 || p.y > H - 2) return false;
+  if (Vector.magnitude(Vector.sub(p, G.ball.position)) < BR + LT) return false;
+  if (Vector.magnitude(Vector.sub(p, G.cat.position)) < CAT_R + LT) return false;
+  for (const z of G.L.nodraw || []) if (p.x > z[0] && p.x < z[0] + z[2] && p.y > z[1] && p.y < z[1] + z[3]) return false;
+  const bodies = Composite.allBodies(G.world).filter(b => b !== G.ball && b !== G.cat);
+  for (const b of bodies) {
+    const bb = b.bounds; if (p.x < bb.min.x - LT / 2 || p.x > bb.max.x + LT / 2 || p.y < bb.min.y - LT / 2 || p.y > bb.max.y + LT / 2) continue;
+    if (Query.point([b], p).length) return false;
+    // ふとさの ぶん、まわりも しらべる
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; if (Query.point([b], { x: p.x + Math.cos(a) * LT / 2, y: p.y + Math.sin(a) * LT / 2 }).length) return false; }
+  }
+  return true;
+}
+function newStroke(p) {
+  const ok = okPoint(p);
+  G.drawing = { runs: ok ? [[p]] : [], gap: !ok, cur: p, len: 0, stop: false, bad: ok ? null : p };
+}
+/* かけない ところを とおったら、そこだけ とばして つづける（1本の せんに まとめる） */
+function addPoint(p) {
+  const d = G.drawing; if (!d || d.stop) return;
+  const c = d.cur, dist = Math.hypot(p.x - c.x, p.y - c.y);
+  if (dist < 6) return;
+  const n = Math.ceil(dist / 5);
+  for (let k = 1; k <= n; k++) {
+    const q = { x: c.x + (p.x - c.x) * k / n, y: c.y + (p.y - c.y) * k / n };
+    if (!okPoint(q)) { d.gap = true; d.bad = q; continue; }
+    if (d.gap) { d.runs.push([q]); d.gap = false; d.bad = null; continue; }
+    const run = d.runs[d.runs.length - 1], l = run[run.length - 1], seg = Math.hypot(q.x - l.x, q.y - l.y);
+    if (G.inkUsed + seg > G.L.ink) { d.stop = true; break; }
+    run.push(q); G.inkUsed += seg; d.len += seg;
+  }
+  d.cur = p; hud();
+}
+function simplify(pts) {
+  // まっすぐな ところは 1つの ぶひんに まとめる（ダグラス・ポイカー）
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [i, j] = st.pop(); let m = -1, md = 2.5;
+    for (let k = i + 1; k < j; k++) { const dd = distSeg(pts[k], pts[i], pts[j]); if (dd > md) { md = dd; m = k; } }
+    if (m > 0) { keep[m] = 1; st.push([i, m], [m, j]); }
+  }
+  const out = pts.filter((p, k) => keep[k]);
+  // みじかすぎる ぶひんは まとめる
+  const res = [out[0]];
+  for (let k = 1; k < out.length; k++) { const l = res[res.length - 1]; if (Math.hypot(out[k].x - l.x, out[k].y - l.y) >= 8 || k === out.length - 1) res.push(out[k]); }
+  return res;
+}
+function finishLine() {
+  const d = G.drawing; G.drawing = null;
+  if (!d) return;
+  const runs = d.runs.filter(r => r.length > 1).map(simplify).filter(r => Math.hypot(r[r.length - 1].x - r[0].x, r[r.length - 1].y - r[0].y) > 3 || r.length > 2);
+  if (!runs.length || d.len < 8) { G.inkUsed -= d.len; hud(); return; }   // ちょんと さわっただけ：インクを もどす
+  const parts = [];
+  for (const pts of runs) for (let k = 1; k < pts.length; k++) parts.push(segRect(pts[k - 1].x, pts[k - 1].y, pts[k].x, pts[k].y, LT, {}));
+  const nailed = (G.L.nails || []).some(n => runs.some(pts => pts.some((p, k) => k && distSeg({ x: n[0], y: n[1] }, pts[k - 1], p) < 9)));
+  const body = parts.length === 1 ? parts[0] : Body.create({ parts });
+  Body.set(body, { friction: .6, frictionStatic: .9, restitution: .1, label: 'line' });
+  if (!nailed) Body.setDensity(body, .004);
+  else Body.setStatic(body, true);
+  body.plugin = { runs: runs.map(pts => pts.map(p => ({ x: p.x - body.position.x, y: p.y - body.position.y }))), a0: body.angle, col: PEN[G.lines.length % PEN.length], nailed, len: d.len };
+  Composite.add(G.world, body); G.lines.push(body);
+  Kit.tone(nailed ? 900 : 620, .07, { type: 'triangle', vol: .15 });
+  if (!G.run) { G.run = true; Kit.sfx('whoosh'); }
+  hud();
+}
+function distSeg(p, a, b) {
+  const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1;
+  const t = Kit.clamp(((p.x - a.x) * vx + (p.y - a.y) * vy) / l2, 0, 1);
+  return Math.hypot(p.x - a.x - vx * t, p.y - a.y - vy * t);
+}
+function undo() {
+  if (!G || !G.lines.length || G.state !== 'play') return;
+  const b = G.lines.pop(); Composite.remove(G.world, b); G.inkUsed = Math.max(0, G.inkUsed - b.plugin.len);
+  Kit.sfx('tap'); hud();
+}
+
+/* ---------- 入力 ---------- */
+let pid = null;
+cv.addEventListener('pointerdown', e => {
+  if (!G || G.state !== 'play' || pid !== null) return;
+  e.preventDefault(); Kit.audio();
+  const p = toWorld(e);
+  if (G.inkUsed >= G.L.ink) { tip('インクが なくなったよ。↶ で けすか 🔄 で やりなおそう', 2500); return; }
+  pid = e.pointerId; cv.setPointerCapture(pid);
+  newStroke(p);
+  if (G.drawing.bad) { G.fx.push({ k: 'x', x: p.x, y: p.y, t: 0 }); Kit.tone(200, .08, { type: 'square', vol: .06 }); }
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId !== pid || !G || !G.drawing) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of evs) { if (G.drawing.stop) break; addPoint(toWorld(ev)); }
+});
+function up(e) { if (e.pointerId !== pid) return; pid = null; if (G && G.drawing) finishLine(); }
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+$('bUndo').onclick = undo;
+$('bReset').onclick = () => { if (G) { Kit.sfx('tap'); load(G.i); } };
+$('bHint').onclick = () => { if (!G) return; G.hint = !G.hint; Kit.sfx('select'); if (G.hint) tip('うすい せんが こたえの れいだよ。ほかの こたえも あるよ！', 3000); };
+$('bList').onclick = () => { Kit.sfx('tap'); showMenu(); };
+$('cAgain').onclick = () => { Kit.sfx('tap'); load(G.i); };
+$('cNext').onclick = () => { Kit.sfx('tap'); if (G.i + 1 < LEVELS.length) load(G.i + 1); else showMenu(); };
+$('cList').onclick = () => { Kit.sfx('tap'); showMenu(); };
+addEventListener('keydown', e => { if (!G) return; if (e.key === 'r') load(G.i); if (e.key === 'z') undo(); });
+
+/* ---------- まいフレーム ---------- */
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (window.__hold) return;
+  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  if (G) step(dt);
+  draw(now / 1000);
+}
+function physStep() {
+  for (const b of G.ball ? [G.ball, ...G.lines, ...G.boxes] : []) { b.plugin = b.plugin || {}; b.plugin.vy = Body.getVelocity(b).y; }
+  Engine.update(G.engine, 1000 / 120);
+  // ぽよよん：ぶつかった あとで 上むきの はやさに する
+  for (const [o, v] of G.bounce) Body.setVelocity(o, { x: o.velocity.x, y: -v });
+  G.bounce.length = 0;
+  for (const p of G.pads) p.plugin.sq *= .9;
+}
+function step(dt) {
+  for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < 1);
+  if (G.state === 'eat') { G.eat += dt; if (G.eat > 1.1 && $('clrOv').hidden) showClear(); return; }
+  if (!G.run || G.state !== 'play') return;
+  G.acc += dt; let n = 0;
+  while (G.acc >= 1 / 120 && n++ < 8) { physStep(); G.acc -= 1 / 120; G.t += 1 / 120; if (check()) break; }
+  if (G.t % .05 < 1 / 60) { G.trail.push({ x: G.ball.position.x, y: G.ball.position.y }); if (G.trail.length > 14) G.trail.shift(); }
+  G.idle = G.ball.speed < .15 ? G.idle + dt : 0;
+  $('bReset').classList.toggle('pulse', G.idle > 2.5 && G.state === 'play');
+}
+/* ゴール・しっぱいの はんてい：true なら おわり */
+function check() {
+  const b = G.ball.position, c = G.cat.position;
+  if (Math.hypot(b.x - c.x, b.y - c.y) < BR + CAT_R + 5) { win(); return true; }
+  if (b.y > H + 60 || b.x < -60 || b.x > W + 60) { fail(); return true; }
+  return false;
+}
+function win() {
+  G.state = 'eat'; G.eat = 0; Composite.remove(G.world, G.ball);
+  const n = G.lines.length, s = n <= G.L.par ? 3 : n <= G.L.par + 2 ? 2 : 1;
+  G.stars = s; G.newBest = !stars[G.i] || s > stars[G.i];
+  if (G.newBest) { stars[G.i] = s; Kit.store.set('senkoro:stars', stars); }
+  G.fails = 0;
+  [523, 659, 784].forEach((f, k) => Kit.tone(f, .12, { type: 'triangle', delay: k * .08 }));
+  for (let k = 0; k < 14; k++) G.fx.push({ k: 'star', x: G.cat.position.x, y: G.cat.position.y - 10, vx: Kit.rand(-90, 90), vy: Kit.rand(-170, -60), t: Kit.rand(-.2, 0) });
+  banner('ぱくっ！', 1000); Kit.busy(false);
+}
+function fail() {
+  G.state = 'fail'; G.fails++; Kit.sfx('drop');
+  banner('あれれ…', 900);
+  setTimeout(() => { if (G && G.state === 'fail') { load(G.i); if (G.fails >= 2) tip('💡 ヒントも つかってみてね', 2500); } }, 1000);
+}
+function showClear() {
+  const s = G.stars, n = G.lines.length;
+  $('cStars').innerHTML = [1, 2, 3].map(k => `<span class="${k <= s ? '' : 'off'}">⭐</span>`).join('');
+  $('cMsg').textContent = s === 3 ? `${n}本で クリア！ すごい！` : `${n}本で クリア！ ${G.L.par}本で できたら ⭐3つ`;
+  $('cNext').textContent = G.i + 1 < LEVELS.length ? 'つぎへ ▶' : 'いちらん';
+  $('clrOv').hidden = false;
+  if (s === 3) Kit.confetti(1800); Kit.sfx('win');
+}
+function showMenu() {
+  G = null; Kit.busy(false);
+  $('hud').hidden = true; $('tools').hidden = true; $('clrOv').hidden = true;
+  const g = $('lvGrid'); g.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const ok = unlocked(i), s = stars[i] || 0;
+    const b = Kit.el(`<button class="${s ? 'clr' : ''} ${ok ? '' : 'lock'}" ${ok ? '' : 'disabled'} aria-label="ステージ${i + 1}"><b>${i + 1}</b><i>${s ? '⭐'.repeat(s) : ''}</i></button>`);
+    b.onclick = () => { Kit.sfx('select'); load(i); };
+    g.appendChild(b);
+  });
+  const tot = Object.values(stars).reduce((a, b) => a + b, 0);
+  $('mSum').textContent = `⭐ ${tot} / ${LEVELS.length * 3}`;
+  $('menuOv').hidden = false;
+}
+let tipT = 0;
+function tip(s, ms = 2500) { const e = $('tip'); e.textContent = s; e.classList.toggle('off', !s); clearTimeout(tipT); if (s) tipT = setTimeout(() => e.classList.add('off'), ms); }
+let bnT = 0;
+function banner(s, ms) { $('bnrT').textContent = s; $('bnr').classList.add('on'); clearTimeout(bnT); bnT = setTimeout(() => $('bnr').classList.remove('on'), ms); }
+
+/* ---------- えがく ---------- */
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function drawPaper() {
+  ctx.fillStyle = '#f7f1e1'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.save(); ctx.setTransform(dpr * SC, 0, 0, dpr * SC, dpr * OX, dpr * OY);
+  ctx.fillStyle = '#fffdf6'; rr(0, 0, W, H, 10); ctx.fill();
+  ctx.strokeStyle = 'rgba(80,150,220,.16)'; ctx.lineWidth = 1;
+  ctx.beginPath(); for (let x = 20; x < W; x += 20) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } for (let y = 20; y < H; y += 20) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+  ctx.strokeStyle = 'rgba(58,42,26,.35)'; ctx.lineWidth = 2; rr(0, 0, W, H, 10); ctx.stroke();
+  ctx.restore();
+}
+function pathBody(b) {
+  const parts = b.parts.length > 1 ? b.parts.slice(1) : [b];
+  ctx.beginPath();
+  for (const p of parts) { const v = p.vertices; ctx.moveTo(v[0].x, v[0].y); for (let k = 1; k < v.length; k++) ctx.lineTo(v[k].x, v[k].y); ctx.closePath(); }
+}
+function drawLine(b, alpha = 1) {
+  const pl = b.plugin, ca = Math.cos(b.angle - pl.a0), sa = Math.sin(b.angle - pl.a0);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const pts of pl.runs) pts.forEach((p, k) => { const x = b.position.x + p.x * ca - p.y * sa, y = b.position.y + p.x * sa + p.y * ca; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = LT + 3; ctx.stroke();
+  ctx.strokeStyle = pl.col; ctx.lineWidth = LT; ctx.stroke();
+  if (pl.nailed) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+}
+function drawPts(pts, col, w, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0] ?? p.x, p[1] ?? p.y) : ctx.moveTo(p[0] ?? p.x, p[1] ?? p.y));
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); ctx.restore();
+}
+function drawShrimp(x, y, ang, t) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  // まるまった エビ：からだの わ
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(0, 0, BR - 5, -.3, Math.PI * 1.65); ctx.stroke();
+  ctx.strokeStyle = '#ff8a5c'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, BR - 5, -.3, Math.PI * 1.65); ctx.stroke();
+  ctx.strokeStyle = '#ffd0b0'; ctx.lineWidth = 2;
+  for (let k = 0; k < 5; k++) { const a = .2 + k * .95; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (BR - 9), Math.sin(a) * (BR - 9)); ctx.lineTo(Math.cos(a) * (BR - 1), Math.sin(a) * (BR - 1)); ctx.stroke(); }
+  // しっぽ
+  ctx.fillStyle = '#ff6a3c'; ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(BR - 6, -3); ctx.lineTo(BR + 2, -8); ctx.lineTo(BR + 1, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // め
+  const ex = Math.cos(Math.PI * 1.65) * (BR - 5), ey = Math.sin(Math.PI * 1.65) * (BR - 5);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 1, ey - 1, 3, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(ex + 1.5, ey - 1, 1.4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawCat(t) {
+  const c = G.cat.position, dir = G.L.cat[2], r = CAT_R;
+  const near = G.state === 'eat' ? 1 : Kit.clamp(1 - (Math.hypot(G.ball.position.x - c.x, G.ball.position.y - c.y) - 40) / 140, 0, 1);
+  if (G.L.cat[3] === 'hang') {   // ぶらさがり：上から ロープ
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(c.x, 0); ctx.lineTo(c.x, c.y - r * 1.6); ctx.stroke();
+    ctx.strokeStyle = '#d9a86b'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#ff6b8a'; ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(c.x, c.y - r * 1.25, 12, 6, 0, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  ctx.save(); ctx.translate(c.x, c.y);
+  const chew = G.state === 'eat' ? Math.abs(Math.sin(G.eat * 14)) * .15 : 0;
+  ctx.scale(dir, 1); ctx.scale(1 + chew, 1 - chew);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#3a2a1a';
+  // しっぽ
+  const sw = Math.sin(t * 3) * .3;
+  ctx.beginPath(); ctx.moveTo(-r * .8, r * .6); ctx.quadraticCurveTo(-r * 1.7, r * .2, -r * 1.4 + sw * 10, -r * .6); ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#ffd9a0'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2.5; ctx.fillStyle = '#ffd9a0';
+  // みみ
+  [-1, 1].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx * r * .75, -r * .45); ctx.lineTo(sx * r * .55, -r * 1.25); ctx.lineTo(sx * r * .12, -r * .8); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+  // かお
+  ctx.beginPath(); ctx.ellipse(0, 0, r * 1.02, r * .95, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f0b878'; ctx.beginPath(); ctx.moveTo(-r * .2, -r * .9); ctx.lineTo(0, -r * .55); ctx.lineTo(r * .2, -r * .9); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ff9fb8'; [-1, 1].forEach(sx => { ctx.beginPath(); ctx.ellipse(sx * r * .58, r * .25, r * .16, r * .1, 0, 0, 7); ctx.fill(); });
+  // め：エビを みている
+  const lx = Kit.clamp((G.ball.position.x - c.x) * dir / 60, -1, 1) * 2.5, ly = Kit.clamp((G.ball.position.y - c.y) / 60, -1, 1) * 2;
+  ctx.fillStyle = '#3a2a1a';
+  if (G.state === 'eat') { ctx.lineWidth = 2.5; [-1, 1].forEach(sx => { ctx.beginPath(); ctx.arc(sx * r * .36, -r * .12, r * .14, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }); }
+  else [-1, 1].forEach(sx => { ctx.beginPath(); ctx.ellipse(sx * r * .36 + lx, -r * .12 + ly, r * .12, r * .16, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx * r * .36 + lx + 1.5, -r * .18 + ly, 1.6, 0, 7); ctx.fill(); ctx.fillStyle = '#3a2a1a'; });
+  // くち：ちかづくと あーん
+  ctx.lineWidth = 2;
+  if (near > .3 && G.state !== 'eat') { ctx.fillStyle = '#c04a5a'; ctx.beginPath(); ctx.ellipse(0, r * .4, r * .2, r * .1 + near * r * .22, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.moveTo(-r * .2, r * .32); ctx.quadraticCurveTo(-r * .1, r * .45, 0, r * .32); ctx.quadraticCurveTo(r * .1, r * .45, r * .2, r * .32); ctx.stroke(); }
+  // ひげ
+  ctx.lineWidth = 1.2; [-1, 1].forEach(sx => { [-.05, .12].forEach(dy => { ctx.beginPath(); ctx.moveTo(sx * r * .75, r * (.2 + dy)); ctx.lineTo(sx * r * 1.35, r * (.12 + dy * 1.6)); ctx.stroke(); }); });
+  ctx.restore();
+  if (G.state === 'eat' && G.eat < 1) { ctx.font = "900 15px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'center'; ctx.fillStyle = '#ff5a7a'; ctx.fillText('もぐもぐ', c.x, c.y - r * 1.7 - G.eat * 10); }
+}
+function draw(t) {
+  drawPaper();
+  if (!G) return;
+  ctx.save(); ctx.setTransform(dpr * SC, 0, 0, dpr * SC, dpr * OX, dpr * OY);
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  // かけない ところ
+  for (const z of G.L.nodraw || []) {
+    ctx.save(); ctx.beginPath(); ctx.rect(z[0], z[1], z[2], z[3]); ctx.clip();
+    ctx.fillStyle = 'rgba(255,90,90,.08)'; ctx.fillRect(z[0], z[1], z[2], z[3]);
+    ctx.strokeStyle = 'rgba(230,80,80,.35)'; ctx.lineWidth = 4; ctx.beginPath();
+    for (let k = -z[3]; k < z[2]; k += 16) { ctx.moveTo(z[0] + k, z[1] + z[3]); ctx.lineTo(z[0] + k + z[3], z[1]); } ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(230,80,80,.6)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.strokeRect(z[0], z[1], z[2], z[3]); ctx.setLineDash([]);
+  }
+  // ヒント
+  if (G.hint) for (const s of G.L.sol) { drawPts(s, '#3a2a1a', LT + 4, .12); ctx.setLineDash([2, 10]); drawPts(s, '#ff9a1f', 4, .7); ctx.setLineDash([]); }
+  // かべ
+  for (const b of G.statics) {
+    if (b.label === 'wall') { pathBody(b); ctx.fillStyle = '#b07a4f'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3a2a1a'; ctx.stroke(); }
+    else if (b.label === 'sawbase') { pathBody(b); ctx.fillStyle = '#8a8fa0'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3a2a1a'; ctx.stroke(); }
+  }
+  // ぽよよん
+  for (const p of G.pads) {
+    const x = p.position.x, y = p.position.y, w = p.plugin.w, s = p.plugin.sq;
+    ctx.save(); ctx.translate(x, y); ctx.scale(1 + s * .08, 1 - s * .35);
+    rr(-w / 2, -7, w, 14, 7); ctx.fillStyle = '#5ad06a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3a2a1a'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = "900 10px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ぽよよん', 0, 0);
+    ctx.restore();
+  }
+  // はこ・シーソー
+  for (const b of G.boxes) { pathBody(b); ctx.fillStyle = '#e8b04a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3a2a1a'; ctx.stroke();
+    ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle); ctx.strokeStyle = 'rgba(58,42,26,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, -12); ctx.lineTo(12, 12); ctx.moveTo(12, -12); ctx.lineTo(-12, 12); ctx.stroke(); ctx.restore(); }
+  for (const b of G.saws) { pathBody(b); ctx.fillStyle = '#4cc3ff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3a2a1a'; ctx.stroke(); }
+  // せん
+  for (const b of G.lines) drawLine(b);
+  if (G.drawing) for (const r of G.drawing.runs) if (r.length > 1) { drawPts(r, '#3a2a1a', LT + 3, 1); drawPts(r, PEN[G.lines.length % PEN.length], LT, 1); }
+  if (G.drawing && G.drawing.bad) { const q = G.drawing.bad; ctx.fillStyle = 'rgba(230,60,60,.8)'; ctx.font = "900 18px sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✕', q.x, q.y); }
+  // くぎ
+  for (const n of G.L.nails || []) {
+    ctx.fillStyle = 'rgba(255,90,90,.15)'; ctx.beginPath(); ctx.arc(n[0], n[1], 14 + Math.sin(t * 4) * 2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c9ced8'; ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n[0], n[1], 6, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(n[0] - 2, n[1] - 2, 1.8, 0, 7); ctx.fill();
+  }
+  // ねこ と エビ
+  drawCat(t);
+  if (G.state !== 'eat') {
+    for (let k = 0; k < G.trail.length; k++) { const p = G.trail[k]; ctx.fillStyle = `rgba(255,138,92,${k / G.trail.length * .18})`; ctx.beginPath(); ctx.arc(p.x, p.y, BR * k / G.trail.length, 0, 7); ctx.fill(); }
+    drawShrimp(G.ball.position.x, G.ball.position.y, G.ball.angle, t);
+    if (!G.run) { ctx.fillStyle = 'rgba(58,42,26,.6)'; ctx.font = "900 11px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'center'; ctx.fillText('かくと スタート', Kit.clamp(G.ball.position.x, 45, W - 45), G.ball.position.y - BR - 8 + Math.sin(t * 4) * 2); }
+  }
+  // こうか
+  for (const f of G.fx) {
+    if (f.k === 'x') { ctx.globalAlpha = 1 - f.t; ctx.fillStyle = '#e04040'; ctx.font = "900 20px sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✕', f.x, f.y); ctx.globalAlpha = 1; }
+    if (f.k === 'star' && f.t > 0) { const x = f.x + f.vx * f.t, y = f.y + f.vy * f.t + 200 * f.t * f.t; ctx.globalAlpha = 1 - f.t; ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⭐', x, y); ctx.globalAlpha = 1; }
+  }
+  ctx.restore();
+}
+
+Kit.bar({ id: 'senkoro', title: '✍️ せんを かいて ころがせ', help: `
+  <p>まるまった エビを ころがして、ねこの ぷっちーに とどけよう。</p>
+  <ul>
+    <li>ゆびで せんを かくと、せんが ものに なって おちる。さいしょの 1本を かくと スタート</li>
+    <li>📌 くぎを とおった せんは、そこに とまって うごかない</li>
+    <li>しましまの ところや、ものの うえには かけない</li>
+    <li>インクが なくなると かけない。↶ で 1本けすと もどる</li>
+    <li>すくない せんで クリアすると ⭐ が ふえる。こたえは ひとつじゃ ないよ</li>
+    <li>こまったら 💡 ヒント</li>
+  </ul>` });
+resize(); showMenu(); requestAnimationFrame(frame);
+if (location.hash === '#debug') window.__s = {
+  get G() { return G; }, LEVELS, load, draw, drawPts, path: [],
+  shot() { G.hint = true; draw(0); ctx.save(); ctx.setTransform(dpr * SC, 0, 0, dpr * SC, dpr * OX, dpr * OY); drawPts(this.path, '#0a0', 2, 1); ctx.restore(); },
+  /* こたえを かいて、そくど むしで うごかす：'win' / 'fail' / 'stuck' */
+  sim(i, strokes, maxT = 15) {
+    window.__hold = true; load(i);
+    for (const s of strokes) { newStroke({ x: s[0][0], y: s[0][1] }); for (let k = 1; k < s.length; k++) addPoint({ x: s[k][0], y: s[k][1] }); finishLine(); }
+    let t = 0; this.path = [];
+    while (t < maxT) { physStep(); t += 1 / 120; G.t = t; const b = G.ball.position, c = G.cat.position; if (Math.round(t * 120) % 4 === 0) this.path.push([b.x, b.y]);
+      if (Math.hypot(b.x - c.x, b.y - c.y) < BR + CAT_R + 5) return 'win ' + t.toFixed(1);
+      if (b.y > H + 60 || b.x < -60 || b.x > W + 60) return 'fail ' + t.toFixed(1) + ' x' + Math.round(b.x); }
+    return 'stuck ' + Math.round(G.ball.position.x) + ',' + Math.round(G.ball.position.y);
+  },
+};
+</script>
+</body>
+</html>

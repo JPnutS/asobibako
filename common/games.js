@@ -24,6 +24,7 @@ self.ASOBI_GAMES = [
   { id: 'tennis', cat: 'play', name: 'テニス たいけつ', icon: '🎾', color: 'grass', tag: '対戦', who: '1人＋CPU', online: '2人', desc: 'てまえの じぶんと おくの あいてで テニス。CPUとも、オンラインで ともだちとも たいせん。ボールが くる まえに ボタンを おして うちかえそう。ためると スーパー ショット！' },
   { id: 'nigewa', cat: 'play', name: 'にげる まと わなげ', icon: '⭕', color: 'orange', tag: 'みんなで', who: '1〜4人', desc: 'わが とんで くると まとに あしが はえて にげだす！ かげを よんで わざで つかまえよう' },
   { id: 'nigepin', cat: 'play', name: 'にげるピン ボウリング', icon: '🎳', color: 'berry', tag: 'みんなで', who: '1〜4人', online: '2〜4人', desc: 'ボールが くると ピンに あしが はえて にげだす！ わざで たおすか、ピンに なって CPUの ボールから にげきるか' },
+  { id: 'senkoro', cat: 'play', name: 'せんを かいて ころがせ', icon: '✍️', color: 'sun', tag: '一人で', who: '1人', desc: 'ゆびで かいた せんが ものに なって おちる パズル。まるまった エビを ころがして、ねこの ぷっちーに とどけよう'},
   { id: 'kart', cat: 'play', name: 'ブンブン カートGP', icon: '🏎️', color: 'orange', tag: '一人で', who: '1人＋CPU', online: '2〜6人', desc: 'カートで 3しゅう レース！ スタートダッシュ・ドリフトの ターボ・アイテムを つかって 1いを めざそう' },
   { id: 'drive', cat: 'play', name: 'あんぜん ドライブ', icon: '🚗', color: 'sky', tag: '一人で', who: '1人', desc: '町を うんてんして もくてきちへ。しんごう・止まれ・おうだんほどう…こうつうルールを まもって とうちゃくしよう' },
   { id: 'kendo', cat: 'play', name: 'メン！コテ！ドウ！', icon: '🥋', color: 'berry', tag: '一人で', who: '1人', desc: 'とんでくる ものを メン・コテ・ドウで うちおとせ！ English どうじょうで 英語の 4たくも' },
