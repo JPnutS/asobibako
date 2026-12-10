@@ -11,11 +11,18 @@ const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.
 
 self.addEventListener('install', e => {
   // cache:'reload'：ブラウザの古いキャッシュを使わず、かならず最新を取りに行く（ファイルどうしの食いちがいを防ぐ）
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // __ver：この版が この端末に 入った 日時（ページの「バージョン」表示に使う）
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))
+    .then(() => c.put('__ver', new Response(JSON.stringify({ at: Date.now() }))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
+});
+self.addEventListener('message', e => {
+  if (e.data !== 'ver' || !e.source) return;
+  e.waitUntil(caches.open(VERSION).then(c => c.match('__ver')).then(r => r ? r.json() : {}).catch(() => ({}))
+    .then(m => e.source.postMessage({ t: 'ver', v: VERSION.replace('asobibako-', ''), at: m.at || 0 })));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
