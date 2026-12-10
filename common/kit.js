@@ -266,7 +266,7 @@
       if (!settings.music) music.stop();
       toast(ADULT ? (settings.sound ? '音：オン' : '音：オフ') : (settings.sound ? 'おと：オン' : 'おと：オフ'));
     };
-    if (help) h.querySelector('[data-k="help"]').onclick = () => modal({ title: ADULT ? '使い方' : 'あそびかた', body: help, actions: [{ label: ADULT ? '閉じる' : 'とじる', primary: true }] });
+    if (help) h.querySelector('[data-k="help"]').onclick = () => { modal({ title: ADULT ? '使い方' : 'あそびかた', body: help + '<p class="k-ver" hidden></p>', actions: [{ label: ADULT ? '閉じる' : 'とじる', primary: true }] }); paintVersion(); };
     if (extra) h.querySelector('.kbar-extra').appendChild(extra);
     // 🏠：ゲーム中・作業中なら たしかめる。guard が あれば それで きめる。なければ「画面を つけっぱなし中」「busy」「30秒いないに さわった」
     h.querySelector('a.k-icon').addEventListener('click', e => {
@@ -283,9 +283,46 @@
   }
 
   /* ---------- オフライン対応（Claude のプレビューでは使えないので静かに諦める） ---------- */
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.host)) {
+  /* 新しい版が とどいたら おしらせを 出して、タップで きりかえる（あそんでいる とちゅうで かってに かわらない） */
+  const SW = 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude\.ai|claudeusercontent/.test(location.host);
+  let verInfo = null, verWait = [];
+  if (SW) {
+    const had = !!navigator.serviceWorker.controller;
     window.addEventListener('load', () => { navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {}); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) showUpdate(); });
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (!e.data || e.data.t !== 'ver') return;
+      verInfo = e.data; const w = verWait; verWait = []; w.forEach(f => f(verInfo));
+    });
   }
+  function version(cb) {
+    const c = SW && navigator.serviceWorker.controller;
+    if (verInfo) return cb(verInfo);
+    if (!c) return cb(null);
+    verWait.push(cb); if (verWait.length === 1) c.postMessage('ver');
+  }
+  const verText = v => {
+    if (!v) return '';
+    const d = v.at ? new Date(v.at) : null, p = n => String(n).padStart(2, '0');
+    const when = d ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${p(d.getMinutes())}` : '';
+    return ADULT ? `バージョン ${v.v}${when ? `（${when} 更新）` : ''}` : `バージョン ${v.v}${when ? `（${when} に こうしん）` : ''}`;
+  };
+  function paintVersion(root = document) { version(v => root.querySelectorAll('.k-ver').forEach(e => { e.textContent = verText(v); e.hidden = !v; })); }
+  function showUpdate() {
+    if (document.querySelector('.k-update')) return;
+    const b = el(`<div class="k-update" role="status"><span>✨ ${ADULT ? '新しい版が届きました' : 'あたらしく なったよ！'}</span>
+      <button class="k-btn is-small is-sun" data-k="go">${ADULT ? '更新する' : 'きりかえる'}</button>
+      <button class="k-btn is-small k-icon" data-k="later" aria-label="${ADULT ? 'あとで' : 'あとで'}">✕</button></div>`);
+    b.querySelector('[data-k="go"]').onclick = () => { try { sessionStorage.setItem('asobi:updated', '1'); } catch (e) {} location.reload(); };
+    b.querySelector('[data-k="later"]').onclick = () => b.remove();
+    document.body.appendChild(b);
+  }
+  const onReady = f => document.readyState === 'loading' ? window.addEventListener('DOMContentLoaded', f) : setTimeout(f);
+  onReady(() => {
+    paintVersion();
+    let flag = null; try { flag = sessionStorage.getItem('asobi:updated'); sessionStorage.removeItem('asobi:updated'); } catch (e) {}
+    if (flag) version(v => toast(v ? (ADULT ? `${v.v} に更新しました` : `${v.v} に なったよ！`) : (ADULT ? '更新しました' : 'あたらしく なったよ！')));
+  });
 
   /* 音声入力：対応ブラウザなら🎤ボタンを作る（ないときは null） */
   function micButton(input, { onDone, cls = 'k-btn is-small' } = {}) {
@@ -343,5 +380,5 @@
     }, () => toast(ADULT ? 'QRコードを作れませんでした' : 'QRコードが つくれなかったよ'));
   }
 
-  window.Kit = { ROOT, shareQR, qrSvg, HOME, ADULT, micButton, store, settings, saveSettings, audio, tone, noise, sfx, music, vibrate, esc, shuffle, rand, randInt, pick, clamp, el, modal, ask, toast, confetti, best, getBest, addWin, loop, fitCanvas, keepAwake, busy, bar };
+  window.Kit = { version, ROOT, shareQR, qrSvg, HOME, ADULT, micButton, store, settings, saveSettings, audio, tone, noise, sfx, music, vibrate, esc, shuffle, rand, randInt, pick, clamp, el, modal, ask, toast, confetti, best, getBest, addWin, loop, fitCanvas, keepAwake, busy, bar };
 })();
