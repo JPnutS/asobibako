@@ -306,7 +306,7 @@ function stepRings(dt) {
   const g = G;
   for (const r of RINGS) {
     r.s += (r.sT - r.s) * Math.min(1, dt * 8);
-    if (r.st !== 'fly') { if (r.st === 'caught' && r.tgt) { const t = r.tgt; r.x = t.x; r.z = t.z; r.y = Math.max(.05, r.y - dt * 3); r.tilt *= .9; } else if (r.st === 'floor') { r.x += r.vx * dt; r.z += r.vz * dt; r.vx *= 1 - dt * 4; r.vz *= 1 - dt * 4; r.y = Math.max(RT, r.y + r.vy * dt); r.vy -= GR * dt; if (r.y <= RT) { r.vy = 0; } r.tilt *= 1 - dt * 6; } continue; }
+    if (r.st !== 'fly') { if (r.st === 'caught' && r.tgts) { const ts = r.tgts; r.x = ts.reduce((a, t) => a + t.x, 0) / ts.length; r.z = ts.reduce((a, t) => a + t.z, 0) / ts.length; r.y = Math.max(.05, r.y - dt * 3); r.tilt *= .9; } else if (r.st === 'floor') { r.x += r.vx * dt; r.z += r.vz * dt; r.vx *= 1 - dt * 4; r.vz *= 1 - dt * 4; r.y = Math.max(RT, r.y + r.vy * dt); r.vy -= GR * dt; if (r.y <= RT) { r.vy = 0; } r.tilt *= 1 - dt * 6; } continue; }
     // ゆびで すこし うごかす（メインと ぶんしんぜんぶ）
     r.vx += IN.nx * 3.2 * dt; r.vz += IN.nz * 3.2 * dt;
     if (r.homing) { let best = null, bd = 9; for (const t of TG) { if (t.st === 'caught' || t.st === 'gone') continue; const d = Math.hypot(t.x - r.x, t.z - r.z); if (d < bd) { bd = d; best = t; } } if (best) { const L = landOf(r), ex = best.x - L.x, ez = best.z - L.z, tt = Math.max(.15, L.t); r.vx += clamp(ex / tt, -5, 5) * dt * 3; r.vz += clamp(ez / tt, -5, 5) * dt * 3; } }
@@ -320,7 +320,7 @@ function stepRings(dt) {
       if (t.st === 'caught' || t.st === 'drop' || t.st === 'gone' || t.ringed) continue;
       const top = t.top(), d = Math.hypot(t.x - r.x, t.z - r.z);
       if (py >= top && r.y < top) {
-        if (d < inner - t.K.r * .9) { catchT(t, r); break; }
+        if (d < inner - t.K.r * .9) { catchT(TG.filter(q => q.st !== 'caught' && q.st !== 'drop' && q.st !== 'gone' && !q.ringed && Math.hypot(q.x - r.x, q.z - r.z) < inner - q.K.r * .9), r); break; }
         if (d < rad + RT + t.M.hr && d > inner - t.K.r * .9) { // ふちに あたった
           const n = d || .01; r.vx = (r.x - t.x) / n * 2.2; r.vz = (r.z - t.z) / n * 2.2; r.vy = 1.5; t.wob = 1; if (!g.simT) { FX.sparks(r.x, r.y, r.z, '#ffffff', 5); if (snd()) { Kit.tone(1800, .08, { type: 'triangle', vol: .08 }); Kit.noise(.05, { vol: .1, freq: 3000, filter: 'bandpass' }); } } break;
         }
@@ -329,14 +329,19 @@ function stepRings(dt) {
     if (r.st === 'fly' && r.y <= RT) { r.y = RT; r.st = 'floor'; r.vy = 0; r.vx *= .3; r.vz *= .3; if (!g.simT) { FX.puff(r.x, .05, r.z, 1.5, '#ffd0c0'); if (snd()) { Kit.noise(.12, { vol: .18, freq: 900 }); Kit.tone(220, .1, { type: 'triangle', vol: .1 }); } } }
   }
 }
-function catchT(t, r) {
-  const g = G; r.st = 'caught'; r.tgt = t; t.st = 'caught'; t.ringed = r; t.vx = t.vz = 0; t.ptT = 1.6; t.by = curPl();
-  curPl().pts += t.K.pt; curPl().got++; hud();
+const BONUS = [0, 0, 2, 5, 8];
+function catchT(ts, r) {
+  const g = G, n = ts.length, pl = curPl(); r.st = 'caught'; r.tgts = ts;
+  let pts = 0;
+  for (const t of ts) { t.st = 'caught'; t.ringed = r; t.vx = t.vz = 0; t.ptT = 1.6; t.by = pl; pts += t.K.pt; }
+  const bonus = BONUS[Math.min(n, 4)]; pl.pts += pts + bonus; pl.got += n; pl.multi = (pl.multi || 0) + (n > 1 ? 1 : 0); hud();
   if (!g.simT) {
-    FX.impact(t.x, t.top(), t.z, t.kind === 'gold' ? '#ffd23d' : '#ffffff', 1.4); FX.ring(t.x, 0, t.z, 2, PCOL[g.pi]); SHK.kick(.25);
-    if (snd()) { Kit.tone(300, .08, { type: 'square', vol: .1 }); [784, 988, 1319].forEach((f, i) => Kit.tone(f, .16, { type: 'triangle', vol: .1, delay: .06 + i * .07 })); SND.crowd('wa', t.kind === 'gold' ? 1.2 : .7); if (t.kind === 'gold') SND.applause(.8); }
-    say(t, pick(SAY.caught), 1.4);
-    big(`${t.kind === 'gold' ? 'きんいろ ' : ''}ゲット！<small>+${t.K.pt}てん</small>`, 1200, t.kind === 'gold' ? 'gold' : 'pink');
+    const gold = ts.some(t => t.kind === 'gold');
+    for (const t of ts) { FX.impact(t.x, t.top(), t.z, t.kind === 'gold' ? '#ffd23d' : '#ffffff', 1.4); say(t, pick(SAY.caught), 1.4); }
+    FX.ring(r.x, 0, r.z, 2 + n * .6, PCOL[g.pi]); SHK.kick(.25 + (n - 1) * .15);
+    if (snd()) { Kit.tone(300, .08, { type: 'square', vol: .1 }); [784, 988, 1319, 1568, 2093].slice(0, 3 + (n - 1) * 2).forEach((f, i) => Kit.tone(f, .16, { type: 'triangle', vol: .1, delay: .06 + i * .07 })); SND.crowd('wa', gold || n > 1 ? 1.2 : .7); if (gold || n > 1) SND.applause(n > 1 ? 1.2 : .8); }
+    if (n > 1) { big(`${['', '', 'ダブル', 'トリプル', 'まとめて'][Math.min(n, 4)]} ゲット！<small>${pts}てん ＋ ボーナス ${bonus}てん</small>`, 1600, 'gold'); if (Kit.confetti) Kit.confetti(900); }
+    else { const t = ts[0]; big(`${gold ? 'きんいろ ' : ''}ゲット！<small>+${t.K.pt}てん</small>`, 1200, gold ? 'gold' : 'pink'); }
   }
 }
 function stepTargets(dt) {
@@ -536,6 +541,7 @@ Kit.bar({ id: 'nigewa', title: '⭕ にげる まと わなげ', guard: { active
     <li>ねらう：がめんを さわって ゆびを うごかすと、しろい まるが うごく。そこに わが おちるよ。「⭕なげる」で とばす</li>
     <li>とんでいる あいだ、ゆびを うごかすと わを すこしだけ うごかせる</li>
     <li>まとが わの なかに すっぽり はいれば ゲット！ ふちに あたると はじかれる</li>
+    <li>いっぺんに 2つ はいれば ダブル（ボーナス +2てん）、3つで トリプル（+5てん）！ まとが あつまった ところを ねらおう</li>
     <li>てんすう：おおきい 1てん・ふつう 2てん・ちいさい 3てん・きんいろ 5てん（とくてんが たかい ほど すばしこく にげる）</li>
     <li>わざ（1かい なげるごとに 4つの うち 1つだけ）
       <br>🎯おいかけ：わが いちばん ちかい まとを おいかける
