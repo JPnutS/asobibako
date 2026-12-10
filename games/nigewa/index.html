@@ -115,7 +115,12 @@ const KINDS = {
   small: { r: .145, h: .64, pt: 3, spd: 1.7, col: '#2ec46a', col2: '#fff0a0', n: 'ちいさい' },
   gold: { r: .145, h: .62, pt: 5, spd: 2.0, col: '#e8b020', col2: '#fff6c0', n: 'きんいろ' },
 };
-const SPOTS = [[-1.9, 5.4, 'big'], [0, 5.2, 'big'], [1.9, 5.4, 'big'], [-2.5, 7.4, 'mid'], [-.8, 7.6, 'mid'], [.9, 7.5, 'mid'], [2.5, 7.3, 'mid'], [-1.5, 9.6, 'small'], [1.4, 9.6, 'small']];
+const SPOTS = [
+  [-2.4, 5.1, 'big'], [-.8, 5.0, 'big'], [.8, 5.0, 'big'], [2.4, 5.1, 'big'],
+  [-2.6, 6.8, 'mid'], [-1.3, 6.9, 'mid'], [0, 6.8, 'mid'], [1.3, 6.9, 'mid'], [2.6, 6.8, 'mid'],
+  [-2.2, 8.5, 'small'], [-1.1, 8.6, 'mid'], [0, 8.5, 'small'], [1.1, 8.6, 'mid'], [2.2, 8.5, 'small'],
+  [-2.1, 10.2, 'small'], [-.7, 10.3, 'small'], [.7, 10.3, 'small'], [2.1, 10.2, 'small'],
+];
 // まとの にげあし（とくてんが たかいほど すばしこい）
 const LEVELS = {
   big: { spd: .7, see: .55, react: .15, danger: 1.6, juke: .1 },
@@ -221,10 +226,10 @@ function makeTarget(kind) {
   scene.add(root, shd, ex, bub, pt);
   return { root, tilt, body, head, eyes, mo, legs, arms, shd, ex, bub, pt, bh, hr };
 }
-const TG = SPOTS.map(([x, z, kind], i) => ({ i, home: { x, z }, kind0: kind }));
+const TG = SPOTS.map(([x, z, kind], i) => ({ i, spot: { x, z }, kind0: kind }));
 function setTarget(t, kind, drop) {
   if (t.M) { scene.remove(t.M.root, t.M.shd, t.M.ex, t.M.bub, t.M.pt); }
-  const K = KINDS[kind]; t.M = makeTarget(kind);
+  const K = KINDS[kind]; t.M = makeTarget(kind); t.home = { ...t.spot };
   Object.assign(t, { kind, K, x: t.home.x, z: t.home.z, y: drop ? R(2, 2.8) : 0, vx: 0, vz: 0, vy: 0, yaw: 0, st: drop ? 'drop' : 'stand', t: 0, legK: 0, ph: Math.random() * TAU, bubT: 0, exT: 0, ptT: 0, panic: 0, juke: 0, said: false, blink: R(1, 4), nerv: 0, wob: 0, ring: null, ringed: null, frz: 0 });
   t.top = () => t.y + t.legK * LEG + t.M.bh + t.M.hr * 1.8;
 }
@@ -397,7 +402,7 @@ function endThrow() {
   const g = G, got = RINGS.filter(r => r.st === 'caught').length;
   if (!got && !g.simT) { big('にげられた〜', 1200, 'blue'); for (const t of TG) if (t.st === 'run' && Math.random() < .4) say(t, pick(SAY.safe), 1.4); SND.crowd('oh', .6); }
   g.phase = 'reset'; g.pt = 0; g.cleared = 0;
-  for (const t of TG) if (t.st === 'run' || t.st === 'alert') t.st = 'home';
+  for (const t of TG) if (t.st === 'run' || t.st === 'alert') { t.home = { x: t.x, z: t.z }; t.st = 'home'; } // にげた ばしょで とまる
   g.turns++; g.pi = (g.pi + 1) % g.pls.length;
   g.allGot = TG.every(t => t.st === 'caught' || t.st === 'gone');
   g.endGame = g.allGot || g.pls.every(p => p.left <= 0);
@@ -548,7 +553,7 @@ Kit.bar({ id: 'nigewa', title: '⭕ にげる まと わなげ', guard: { active
       <br>⭕ビッグわ：わが おおきく なる
       <br>👯ぶんしん：わが 3つに わかれる
       <br>⏸️ストップ：まとが すこしの あいだ うごけなく なる</li>
-    <li>つかまえた まとは もどって こない。ほかの まとは もとの ばしょに もどる。ぜんぶ つかまえるか、わが なくなったら おしまい</li>
+    <li>つかまえた まとは もどって こない。にげた まとは その ばしょに とまる。ぜんぶ つかまえるか、わが なくなったら おしまい</li>
     <li>キーボード：やじるし ねらう・うごかす、スペース なげる、1〜4 わざ</li>
   </ul>` });
 layout(); showMenu(); requestAnimationFrame(frame);
