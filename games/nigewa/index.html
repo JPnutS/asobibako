@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>にげる まと わなげ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; background: #1a1030; }
+  .stage { flex: 1; position: relative; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: absolute; z-index: 3; pointer-events: none; }
+  .top { left: 6px; right: 6px; top: 6px; display: flex; gap: 6px; }
+  .pl { flex: 1; background: rgba(255,255,255,.9); border-radius: 12px; padding: 3px 6px; color: #2a1a40; display: flex; align-items: center; gap: 5px; min-width: 0; border: 3px solid transparent; }
+  .pl.now { border-color: #ffd23d; box-shadow: 0 0 0 2px #2a1a40; }
+  .pl i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .pl b { font: 400 1.1rem 'Dela Gothic One', sans-serif; }
+  .pl span { font: 900 .7rem 'Zen Maru Gothic', sans-serif; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl small { font: 900 .62rem 'Zen Maru Gothic', sans-serif; color: #6a5a8a; white-space: nowrap; }
+  .rings { left: 50%; top: 56px; transform: translateX(-50%); background: rgba(20,10,40,.7); border-radius: 99px; padding: 3px 12px; color: #fff; font: 900 .85rem 'Zen Maru Gothic', sans-serif; white-space: nowrap; }
+  .big { left: 50%; top: 32%; transform: translate(-50%, -50%) scale(.6); opacity: 0; font: 400 min(3.4rem, 12vw) 'Dela Gothic One', sans-serif; color: #fff; -webkit-text-stroke: 3px #1a1a2a; paint-order: stroke; white-space: nowrap; transition: opacity .15s, transform .25s cubic-bezier(.3,1.6,.5,1); text-align: center; line-height: 1.1; }
+  .big.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .big.gold { color: #ffd23d; } .big.pink { color: #ff8ad0; } .big.blue { color: #8ad8ff; font-size: min(2.4rem, 9vw); }
+  .big small { display: block; font-size: 1.1rem; }
+  .tip { left: 50%; bottom: 120px; transform: translateX(-50%); background: rgba(20,10,40,.85); color: #fff; font: 900 .95rem 'Zen Maru Gothic', sans-serif; border-radius: 99px; padding: 6px 16px; max-width: 92%; width: max-content; transition: opacity .3s; text-align: center; }
+  .tip.off { opacity: 0; }
+  .ctl { position: absolute; z-index: 4; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; padding: 0 8px; pointer-events: none; }
+  .ctl > * { pointer-events: auto; }
+  .wz { appearance: none; border: 4px solid #fff; border-radius: 20px; width: min(84px, 22vw); height: 78px; color: #fff; font: 900 .74rem 'Zen Maru Gothic', sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 5px 0 rgba(0,0,0,.3); touch-action: none; white-space: nowrap; position: relative; }
+  .wz big { font-size: 2rem; line-height: 1.05; }
+  .wz.homing { background: linear-gradient(160deg, #ff8a3a, #e8362a); }
+  .wz.wide { background: linear-gradient(160deg, #3ad17a, #138a4a); }
+  .wz.split { background: linear-gradient(160deg, #c07aff, #7a3ad1); }
+  .wz.stop { background: linear-gradient(160deg, #4ab0ff, #2f6cf0); }
+  .wz.used { opacity: .3; filter: grayscale(.8); }
+  .wz.off { opacity: .25; filter: grayscale(1); }
+  .wz.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+  .wz kbd { position: absolute; top: 2px; right: 6px; font: 700 .6rem sans-serif; opacity: .6; }
+  .throw { appearance: none; border: 4px solid #fff; border-radius: 99px; padding: 12px 40px; background: linear-gradient(160deg, #ffd23d, #f08a1a); color: #5a2a00; font: 400 1.5rem 'Dela Gothic One', sans-serif; box-shadow: 0 5px 0 rgba(0,0,0,.3); touch-action: none; }
+  .throw:active { transform: translateY(3px); }
+  @media (orientation: landscape) and (max-height: 520px) { .ctl { justify-content: flex-end; } .tip { bottom: 96px; } }
+  .nogl { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); z-index: 7; background: #fff; color: #c0392b; font-weight: 900; padding: 10px 16px; border-radius: 14px; }
+  .over { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 12px; overflow: auto; background: rgba(30,10,40,.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .card { width: min(460px, 100%); background: #fff8f0; color: #3a1a30; border-radius: 26px; padding: 16px 14px; display: grid; gap: 9px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+  .card h2 { margin: 0; text-align: center; font: 400 1.75rem 'Dela Gothic One', sans-serif; color: #e8362a; -webkit-text-stroke: 1.5px #6a1010; line-height: 1.2; }
+  .card p { margin: 0; line-height: 1.6; font-weight: 700; font-size: .88rem; }
+  .btn { appearance: none; border: none; border-radius: 14px; font: 900 1.1rem 'Zen Maru Gothic', sans-serif; padding: 12px; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,.15); background: #fff; color: #3a1a30; }
+  .btn.main { background: linear-gradient(135deg, #ff8a4a, #e8362a); color: #fff; box-shadow: 0 4px 0 #8a1a10; }
+  .row { display: flex; gap: 8px; } .row .btn { flex: 1; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chips.four { grid-template-columns: repeat(4, 1fr); }
+  .chips.two { grid-template-columns: 1fr 1fr; }
+  .chips button { appearance: none; border: 3px solid #f0dcd0; background: #fff; border-radius: 14px; padding: 6px 2px; font: 900 .82rem 'Zen Maru Gothic', sans-serif; color: #3a1a30; cursor: pointer; }
+  .chips button big { display: block; font-size: 1.3rem; }
+  .chips button.on { border-color: #e8362a; background: #fff0ea; box-shadow: 0 0 0 2px #e8362a inset; }
+  .lbl { font-weight: 900; font-size: .85rem; color: #8a5a6a; }
+  .best { text-align: center; font-weight: 900; color: #8a5a6a; font-size: .85rem; }
+  .res { display: grid; gap: 6px; }
+  .res div { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; box-shadow: 0 2px 0 #f0dcd0; font-weight: 900; }
+  .res div.top { box-shadow: 0 0 0 3px #ffc93d inset; background: #fff8dc; }
+  .res b { font: 400 1.2rem 'Dela Gothic One', sans-serif; width: 2.2em; }
+  .res i { width: 16px; height: 16px; border-radius: 50%; }
+  .res span { flex: 1; } .res em { font: 400 1.5rem 'Dela Gothic One', sans-serif; font-style: normal; color: #e8362a; }
+  .bigr { text-align: center; font: 400 3rem 'Dela Gothic One', sans-serif; line-height: 1; color: #e8362a; }
+  .bigr small { display: block; font: 900 .95rem 'Zen Maru Gothic', sans-serif; color: #8a5a6a; margin-top: 4px; }
+  .legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; font-size: .72rem; font-weight: 900; }
+  .legend div { background: #fff; border-radius: 10px; padding: 4px 2px; }
+  .legend b { display: block; font: 400 1rem 'Dela Gothic One', sans-serif; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="hud top" id="top" hidden></div>
+  <div class="hud rings" id="rings" hidden></div>
+  <div class="hud big" id="big"></div>
+  <div class="hud tip off" id="tip"></div>
+  <div class="ctl" id="ctl"></div>
+  <div class="nogl" id="noGL" hidden>3Dが うごかないよ。アプリを とじて ひらきなおしてね</div>
+  <div class="over" id="menuOv"><div class="card">
+    <h2>⭕ にげる まと<br>わなげ</h2>
+    <p>わが とんで くると、まとに あしが はえて にげだす！ かげを みて にげる まとを、わざも つかって つかまえよう。</p>
+    <div class="legend"><div>おおきい<b>1てん</b></div><div>ふつう<b>2てん</b></div><div>ちいさい<b>3てん</b></div><div>きんいろ<b>5てん</b></div></div>
+    <div class="lbl">なんにんで あそぶ？（じゅんばんに なげる）</div><div class="chips four" id="nChips"></div>
+    <div class="lbl">わの かず（ひとり）</div><div class="chips two" id="fChips"></div>
+    <div class="lbl">まとの にげあし</div><div class="chips" id="lChips"></div>
+    <div class="best" id="mBest"></div>
+    <button class="btn main" id="mStart">スタート！</button>
+  </div></div>
+  <div class="over" id="resOv" hidden><div class="card" id="resCard"></div></div>
+</div>
+<script src="../../common/kit.js"></script>
+<script type="module">
+import * as THREE from '../../common/vendor/three.module.min.js';
+import { makeFx, makeShake, makeSnd } from '../../common/chars3d.js';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cv = $('cv');
+const snd = () => Kit.settings.sound;
+const TAU = Math.PI * 2, STEP = 1 / 60;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const R = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- きまり ---------- */
+const FX0 = 3.3, FZ0 = 3.6, FZ1 = 11.2;     // ばの はんい（x は ±FX0）
+const RR = .6, RT = .05;                    // わの おおきさ・ふとさ
+const GR = 12;                               // じゅうりょく
+const LEG = .26, WMAX = 1;
+const KINDS = {
+  big: { r: .26, h: .95, pt: 1, spd: 1.0, col: '#e8463a', col2: '#ffd0a0', n: 'おおきい' },
+  mid: { r: .2, h: .8, pt: 2, spd: 1.3, col: '#3a8ae8', col2: '#c0f0ff', n: 'ふつう' },
+  small: { r: .145, h: .64, pt: 3, spd: 1.7, col: '#2ec46a', col2: '#fff0a0', n: 'ちいさい' },
+  gold: { r: .145, h: .62, pt: 5, spd: 2.0, col: '#e8b020', col2: '#fff6c0', n: 'きんいろ' },
+};
+const SPOTS = [[-1.9, 5.4, 'big'], [0, 5.2, 'big'], [1.9, 5.4, 'big'], [-2.5, 7.4, 'mid'], [-.8, 7.6, 'mid'], [.9, 7.5, 'mid'], [2.5, 7.3, 'mid'], [-1.5, 9.6, 'small'], [1.4, 9.6, 'small']];
+const LEVELS = [
+  { n: 'のんびり', i: '🐢', spd: .7, see: .55, react: .15, danger: 1.6, juke: .1 },
+  { n: 'すばしこい', i: '🐇', spd: 1, see: .7, react: .12, danger: 2, juke: .35 },
+  { n: 'にげの名人', i: '🐆', spd: 1.3, see: .85, react: .1, danger: 2.4, juke: .6 },
+];
+const PCOL = ['#ff4a6a', '#3a8aff', '#2ec46a', '#ffa21a'];
+const WAZA = [
+  { id: 'homing', i: '🎯', n: 'おいかけ', c: 'homing' },
+  { id: 'wide', i: '⭕', n: 'ビッグわ', c: 'wide' },
+  { id: 'split', i: '👯', n: 'ぶんしん', c: 'split' },
+  { id: 'stop', i: '⏸️', n: 'ストップ', c: 'stop' },
+];
+const SAY = { run: ['にげろ〜！', 'ひえ〜！', 'こっち こないで〜', 'わわっ！'], safe: ['セーフ！', 'べーっだ！', 'へへーん', 'あたらないよ〜'], caught: ['つかまった〜', 'あ〜れ〜', 'まいった〜'], stop: ['うごけない〜！'] };
+let NPL = Kit.store.get('nigewa:n', 1), NR = Kit.store.get('nigewa:r', 5), LV = Kit.store.get('nigewa:lv', 0);
+
+/* ---------- 3D ---------- */
+let RD = null; try { RD = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch (e) { RD = null; }
+if (RD) { RD.outputColorSpace = THREE.SRGBColorSpace; RD.toneMapping = THREE.ACESFilmicToneMapping; RD.toneMappingExposure = 1.1; RD.shadowMap.enabled = true; RD.shadowMap.type = THREE.PCFSoftShadowMap; }
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 200);
+scene.background = new THREE.Color('#1a1030'); scene.fog = new THREE.Fog('#1a1030', 22, 50);
+scene.add(new THREE.HemisphereLight('#ffe8d0', '#3a2040', 1.1));
+const sun = new THREE.DirectionalLight('#fff0dc', 2.0); sun.position.set(-2, 10, 1); sun.target.position.set(0, 0, 7.5); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); { const s = sun.shadow.camera; s.left = -6; s.right = 6; s.top = 7; s.bottom = -7; s.near = 2; s.far = 25; } sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+const warm = new THREE.PointLight('#ffb070', 18, 16, 1.5); warm.position.set(0, 4, 6); scene.add(warm);
+const FX = makeFx(scene), SHK = makeShake(), SND = makeSnd();
+function cTex(w, h, f, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+const STD = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7, metalness: 0 }, o));
+const BAS = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));
+// ゆか（もうせん）
+const matTex = cTex(256, 256, (g, w, h) => { g.fillStyle = '#b82a30'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,200,200' : '60,0,10'},${R(.03, .09)})`; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } }, true);
+matTex.repeat.set(4, 5);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * FX0, FZ1 - FZ0 + 1), STD('#ffffff', { map: matTex, roughness: .95 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, (FZ0 + FZ1) / 2 - .5); floor.receiveShadow = true; scene.add(floor);
+const near = new THREE.Mesh(new THREE.PlaneGeometry(2 * FX0, 4), STD('#9a6a3a', { roughness: .8 })); near.rotation.x = -Math.PI / 2; near.position.set(0, -.002, FZ0 - 2.5); near.receiveShadow = true; scene.add(near);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), STD('#2a1e2a', { roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.01; scene.add(ground);
+// まわりの わく（き）
+const wood = STD('#c8904a', { roughness: .6 });
+for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .28, FZ1 - FZ0 + 1.2), wood); m.position.set(s * (FX0 + .09), .14, (FZ0 + FZ1) / 2 - .5); m.castShadow = true; scene.add(m); }
+{ const m = new THREE.Mesh(new THREE.BoxGeometry(2 * FX0 + .36, .28, .18), wood); m.position.set(0, .14, FZ1 + .1); scene.add(m); }
+{ const m = new THREE.Mesh(new THREE.BoxGeometry(2 * FX0 + .36, .5, .3), wood); m.position.set(0, .25, -.2); scene.add(m); }   // てまえの だい
+// こうはくまく と やたい
+const curtain = cTex(512, 128, (g, w, h) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#d8202a'; g.fillRect(i * w / 16, 0, w / 16 + 1, h); } const lg = g.createLinearGradient(0, 0, 0, h); lg.addColorStop(0, 'rgba(0,0,0,.25)'); lg.addColorStop(.3, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = lg; g.fillRect(0, 0, w, h); });
+const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * FX0 + 4, 3), STD('#ffffff', { map: curtain, roughness: .9 })); back.position.set(0, 1.5, FZ1 + .8); back.rotation.y = Math.PI; back.material.side = THREE.DoubleSide; scene.add(back);
+for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(FZ1 + 2, 3), STD('#ffffff', { map: curtain, roughness: .9, side: THREE.DoubleSide })); m.position.set(s * (FX0 + 2), 1.5, (FZ1) / 2 + .4); m.rotation.y = Math.PI / 2; scene.add(m); }
+const signTex = cTex(512, 128, (g, w, h) => { g.fillStyle = '#2a1a10'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23d'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#fff3d0'; g.font = '900 64px "Dela Gothic One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('にげる まと わなげ', w / 2, h / 2 + 4); });
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), BAS('#ffffff', { map: signTex })); sign.position.set(0, 3.5, FZ1 + .7); sign.rotation.y = Math.PI; scene.add(sign);
+document.fonts && document.fonts.ready.then(() => { const c = signTex.image, g = c.getContext('2d'); g.fillStyle = '#2a1a10'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = '#ffd23d'; g.lineWidth = 6; g.strokeRect(8, 8, c.width - 16, c.height - 16); g.fillStyle = '#fff3d0'; g.font = '900 64px "Dela Gothic One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('にげる まと わなげ', c.width / 2, c.height / 2 + 4); signTex.needsUpdate = true; });
+// ちょうちん
+const lanG = new THREE.SphereGeometry(.28, 16, 12); lanG.scale(1, 1.25, 1);
+const LANS = [];
+for (let i = 0; i < 9; i++) { const x = -4 + i, m = new THREE.Mesh(lanG, BAS(i % 2 ? '#ff6a4a' : '#fff0c0')); m.position.set(x, 3.0 - Math.abs(i - 4) * -.04, FZ1 + .2); scene.add(m); LANS.push(m); }
+for (let i = 0; i < 6; i++) { for (const s of [-1, 1]) { const m = new THREE.Mesh(lanG, BAS(i % 2 ? '#fff0c0' : '#ff6a4a')); m.position.set(s * (FX0 + 1.2), 2.7, 1 + i * 1.9); scene.add(m); LANS.push(m); } }
+const shadowTex = cTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+
+/* ---------- まと（あしが はえる こけし） ---------- */
+function bodyTex(K) {
+  return cTex(128, 128, (g, w, h) => {
+    g.fillStyle = K.col; g.fillRect(0, 0, w, h);
+    g.fillStyle = K.col2; for (let i = 0; i < 18; i++) { const x = Math.random() * w, y = 20 + Math.random() * (h - 40), r = R(4, 8); for (let k = 0; k < 5; k++) { const a = k * TAU / 5; g.beginPath(); g.arc(x + Math.cos(a) * r * .8, y + Math.sin(a) * r * .8, r * .5, 0, TAU); g.fill(); } }
+    g.fillStyle = '#2a1a30'; g.fillRect(0, h * .42, w, h * .12); g.fillStyle = '#ffd23d'; g.fillRect(0, h * .46, w, h * .04);
+  });
+}
+const skin = STD('#ffe6d0', { roughness: .55 }), hairM = STD('#1a1418', { roughness: .4 }), eyeB = BAS('#15121f'), cheekM = BAS('#ff9aa8'), legMat = STD('#f4ece0', { roughness: .5 }), shoeMat = STD('#3a2a20', { roughness: .5 });
+const sph = new THREE.SphereGeometry(1, 16, 12);
+const hairG = new THREE.SphereGeometry(1, 16, 10, 0, TAU, 0, Math.PI * .5);
+const legGeo = new THREE.CylinderGeometry(.026, .022, LEG, 8).translate(0, -LEG / 2, 0);
+const armGeo = new THREE.CylinderGeometry(.02, .02, .18, 6).translate(0, -.09, 0);
+const KMAT = {}; for (const k in KINDS) KMAT[k] = new THREE.MeshPhysicalMaterial({ map: bodyTex(KINDS[k]), roughness: .35, clearcoat: .8, clearcoatRoughness: .2, metalness: k === 'gold' ? .5 : 0 });
+const KGEO = {}; for (const k in KINDS) { const { r, h } = KINDS[k], bh = h * .58; KGEO[k] = new THREE.LatheGeometry([[0, 0], [r * .92, 0], [r, .04], [r * .96, bh * .5], [r * .82, bh * .92], [r * .5, bh], [0, bh]].map(([x, y]) => new THREE.Vector2(x, y)), 24); }
+function bubbleTex(s) { return cTex(320, 110, (g, w, h) => { g.fillStyle = '#ffffff'; g.strokeStyle = '#2a1a30'; g.lineWidth = 6; g.beginPath(); g.roundRect(6, 6, w - 12, h - 30, 26); g.fill(); g.stroke(); g.beginPath(); g.moveTo(w / 2 - 14, h - 27); g.lineTo(w / 2, h - 6); g.lineTo(w / 2 + 14, h - 27); g.fill(); g.stroke(); g.fillRect(w / 2 - 11, h - 32, 22, 8); g.fillStyle = '#2a1a30'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 40px "Zen Maru Gothic", sans-serif'; const fs = Math.min(40, 40 * 270 / Math.max(1, g.measureText(s).width)); g.font = `900 ${fs}px "Zen Maru Gothic", sans-serif`; g.fillText(s, w / 2, (h - 24) / 2 + 3); }); }
+const BUB = {}; const bubOf = s => BUB[s] || (BUB[s] = bubbleTex(s));
+const exTex = cTex(64, 64, (g) => { g.fillStyle = '#ffd23d'; g.strokeStyle = '#2a1a30'; g.lineWidth = 5; g.beginPath(); g.arc(32, 32, 26, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#e8202a'; g.font = '900 42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 32, 34); });
+const ptTex = {}; const ptOf = n => ptTex[n] || (ptTex[n] = cTex(128, 64, (g, w, h) => { g.font = '900 52px "Dela Gothic One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#2a1a30'; g.strokeText('+' + n, w / 2, h / 2); g.fillStyle = n >= 5 ? '#ffd23d' : '#ffffff'; g.fillText('+' + n, w / 2, h / 2); }));
+
+function makeTarget(kind) {
+  const K = KINDS[kind], bh = K.h * .58, hr = K.r * 1.02;
+  const root = new THREE.Group(), tilt = new THREE.Group(), body = new THREE.Group(); root.add(tilt); tilt.add(body);
+  const bm = new THREE.Mesh(KGEO[kind], KMAT[kind]); bm.castShadow = true; body.add(bm);
+  const head = new THREE.Group(); head.position.y = bh + hr * .85; body.add(head);
+  const hm = new THREE.Mesh(sph, skin); hm.scale.setScalar(hr); hm.castShadow = true; head.add(hm);
+  const hair = new THREE.Mesh(hairG, hairM); hair.scale.set(hr * 1.04, hr * 1.06, hr * 1.04); hair.rotation.x = .5; head.add(hair);
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(sph, eyeB); e.scale.set(hr * .12, hr * .16, hr * .08); e.position.set(s * hr * .36, -hr * .05, -hr * .93); head.add(e); eyes.push(e);
+    const c = new THREE.Mesh(sph, cheekM); c.scale.set(hr * .16, hr * .1, hr * .05); c.position.set(s * hr * .55, -hr * .32, -hr * .8); head.add(c);
+  }
+  const mo = new THREE.Mesh(sph, eyeB); mo.scale.set(hr * .1, hr * .07, hr * .05); mo.position.set(0, -hr * .38, -hr * .92); head.add(mo);
+  const legs = [], arms = [];
+  for (const s of [-1, 1]) {
+    const lg = new THREE.Group(); lg.position.set(s * K.r * .4, 0, 0); tilt.add(lg);
+    const l = new THREE.Mesh(legGeo, legMat); lg.add(l);
+    const sh = new THREE.Mesh(sph, shoeMat); sh.scale.set(.05, .035, .085); sh.position.set(0, -LEG + .015, -.03); lg.add(sh);
+    legs.push(lg);
+    const ag = new THREE.Group(); ag.position.set(s * K.r * .95, bh * .65, 0); body.add(ag);
+    const am = new THREE.Mesh(armGeo, legMat); ag.add(am); const hd = new THREE.Mesh(sph, skin); hd.scale.setScalar(.035); hd.position.y = -.19; ag.add(hd);
+    ag.visible = false; arms.push(ag);
+  }
+  const shd = new THREE.Mesh(new THREE.PlaneGeometry(K.r * 3.2, K.r * 3.2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); shd.rotation.x = -Math.PI / 2; shd.position.y = .012;
+  const ex = new THREE.Sprite(new THREE.SpriteMaterial({ map: exTex, depthTest: false })); ex.scale.setScalar(.38); ex.visible = false; ex.renderOrder = 5;
+  const bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubOf('！'), depthTest: false, transparent: true })); bub.scale.set(1.15, .4, 1); bub.visible = false; bub.renderOrder = 6;
+  const pt = new THREE.Sprite(new THREE.SpriteMaterial({ map: ptOf(K.pt), depthTest: false, transparent: true })); pt.scale.set(.9, .45, 1); pt.visible = false; pt.renderOrder = 7;
+  scene.add(root, shd, ex, bub, pt);
+  return { root, tilt, body, head, eyes, mo, legs, arms, shd, ex, bub, pt, bh, hr };
+}
+const TG = SPOTS.map(([x, z, kind], i) => ({ i, home: { x, z }, kind0: kind }));
+function setTarget(t, kind, drop) {
+  if (t.M) { scene.remove(t.M.root, t.M.shd, t.M.ex, t.M.bub, t.M.pt); }
+  const K = KINDS[kind]; t.M = makeTarget(kind);
+  Object.assign(t, { kind, K, x: t.home.x, z: t.home.z, y: drop ? R(2, 2.8) : 0, vx: 0, vz: 0, vy: 0, yaw: 0, st: drop ? 'drop' : 'stand', t: 0, legK: 0, ph: Math.random() * TAU, bubT: 0, exT: 0, ptT: 0, panic: 0, juke: 0, said: false, blink: R(1, 4), nerv: 0, wob: 0, ring: null, ringed: null, frz: 0 });
+  t.top = () => t.y + t.legK * LEG + t.M.bh + t.M.hr * 1.8;
+}
+const rollKind = k => k === 'small' && Math.random() < .3 ? 'gold' : k;
+function rackAll() { for (const t of TG) setTarget(t, rollKind(t.kind0), false); }
+
+/* ---------- わ ---------- */
+const ringGeo = new THREE.TorusGeometry(RR, RT, 10, 40);
+const ringTex = col => cTex(128, 16, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < w; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 4, 0); g.lineTo(i + 8, h); g.lineTo(i + 4, h); g.fill(); } }, true);
+const ringMats = PCOL.map(c => { const t = ringTex(c); t.repeat.set(10, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: .5 }); });
+let RINGS = [];
+function makeRing(pl, clone) {
+  const m = new THREE.Mesh(ringGeo, clone ? ringMats[pl].clone() : ringMats[pl]); m.castShadow = true; scene.add(m);
+  if (clone) { m.material.transparent = true; m.material.opacity = .8; m.material.emissive = new THREE.Color(PCOL[pl]); m.material.emissiveIntensity = .4; }
+  const sh = new THREE.Mesh(new THREE.RingGeometry(RR * .75, RR * 1.12, 32), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: .35, depthWrite: false })); sh.rotation.x = -Math.PI / 2; scene.add(sh);
+  const r = { x: 0, y: 1.1, z: .4, vx: 0, vy: 0, vz: 0, s: 1, sT: 1, fly: false, st: 'hand', m, sh, spin: 0, tx: 0, tz: 0, main: !clone, homing: false, hitT: 0, tilt: 0, tgt: null, fade: 1 };
+  RINGS.push(r); return r;
+}
+function clearRings() { for (const r of RINGS) { scene.remove(r.m, r.sh); r.sh.material.dispose(); r.sh.geometry.dispose(); if (!r.main) r.m.material.dispose(); } RINGS = []; }
+// ねらいの しるし
+const aimMk = new THREE.Group(); scene.add(aimMk);
+{ const c = new THREE.Mesh(new THREE.RingGeometry(RR * .92, RR * 1.08, 40), BAS('#ffffff', { transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide })); c.rotation.x = -Math.PI / 2; c.position.y = .02; aimMk.add(c);
+  const d = new THREE.Mesh(new THREE.CircleGeometry(.06, 12), BAS('#ffffff', { transparent: true, opacity: .85, depthWrite: false })); d.rotation.x = -Math.PI / 2; d.position.y = .02; aimMk.add(d); }
+const arcPts = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 24 }, () => new THREE.Vector3()));
+const arc = new THREE.Points(arcPts, new THREE.PointsMaterial({ color: '#ffffff', size: .07, transparent: true, opacity: .8, depthWrite: false })); scene.add(arc);
+
+/* ---------- ゲーム ---------- */
+let G = null;
+const IN = { nx: 0, nz: 0 };
+const ORG = { x: 0, y: 1.15, z: .3 }, HT = .85;   // HT：ねらう たかさ（まとの あたまの あたり）
+function flightOf(tx, tz) { const d = Math.hypot(tx - ORG.x, tz - ORG.z), T = 1.0 + d * .05; return { T, vx: (tx - ORG.x) / T, vz: (tz - ORG.z) / T, vy: (HT - ORG.y + .5 * GR * T * T) / T }; }
+// いまの うごきから おちる ばしょを よそく（y＝.3 の たかさ）
+function landOf(r) { const a = .5 * GR, b = -r.vy, c = HT - r.y; const disc = b * b - 4 * a * c; const t = disc > 0 ? (-b + Math.sqrt(disc)) / (2 * a) : 0; return { x: r.x + r.vx * t, z: r.z + r.vz * t, t }; }
+function newGame() {
+  const pls = Array.from({ length: NPL }, (_, i) => ({ i, n: (i + 1) + 'P', col: PCOL[i], pts: 0, left: NR, got: 0 }));
+  G = { pls, pi: 0, phase: 'aim', t: 0, pt: 0, ax: 0, az: 7.3, over: false, slow: 0, used: {}, simT: 0, tipShown: 0, stopT: 0, turns: 0 };
+  rackAll(); $('menuOv').hidden = true; $('resOv').hidden = true; $('top').hidden = $('rings').hidden = false;
+  Kit.busy(true); SND.amb('park'); bgm(true);
+  startAim();
+}
+const curPl = () => G.pls[G.pi];
+function startAim() {
+  const g = G; clearRings(); g.phase = 'aim'; g.pt = 0; g.used = {}; g.stopT = 0; IN.nx = IN.nz = 0;
+  const r = makeRing(g.pi); Object.assign(r, { x: ORG.x, y: ORG.y, z: ORG.z });
+  buildCtl(); hud();
+  if (g.pls.length > 1) big(`${curPl().n} の ばん！`, 1000, '', curPl().col);
+  if (!g.tipShown) tip('👆 ゆびで まるを うごかして ねらい、「なげる」！', 99999);
+}
+function throwRing() {
+  const g = G; if (!g || g.phase !== 'aim') return; const r = RINGS[0];
+  const f = flightOf(g.ax, g.az); Object.assign(r, { vx: f.vx, vy: f.vy, vz: f.vz, fly: true, st: 'fly', spin: R(9, 12) * (Math.random() < .5 ? -1 : 1) });
+  g.phase = 'fly'; g.pt = 0; curPl().left--; buildCtl(); hud();
+  if (!g.tipShown) { g.tipShown = 1; tip('👆 とんでいる あいだ ゆびで すこし うごかせる！ わざは 1つだけ', 2800); } else tip('');
+  if (snd() && !g.simT) { SND.whoosh(.9, 0, .4); }
+}
+function useWaza(id) {
+  const g = G; if (!g || g.phase !== 'fly' || g.used[id] || Object.keys(g.used).length >= WMAX) return;
+  const r = RINGS.find(q => q.main && q.st === 'fly'); if (!r) return;
+  g.used[id] = 1; paintCtl(); const so = snd() && !g.simT;
+  if (id === 'homing') { r.homing = true; if (so) Kit.tone(700, .3, { type: 'sawtooth', vol: .05, slide: 500 }); FX.sparks(r.x, r.y, r.z, '#ff8a2a', 10); }
+  if (id === 'wide') { r.sT = 1.3; if (so) Kit.tone(200, .4, { type: 'square', vol: .07, slide: 200 }); FX.impact(r.x, r.y, r.z, '#8affb0', 1); }
+  if (id === 'split') { for (const s of [-1, 1]) { const c = makeRing(g.pi, true); Object.assign(c, { x: r.x, y: r.y, z: r.z, vx: r.vx + s * 1.1, vy: r.vy, vz: r.vz, fly: true, st: 'fly', spin: -r.spin }); } FX.impact(r.x, r.y, r.z, '#e0b0ff', 1.2); if (so) [880, 1175, 1568].forEach((f, i) => Kit.tone(f, .14, { type: 'triangle', vol: .09, delay: i * .06 })); }
+  if (id === 'stop') { g.stopT = .55; for (const t of TG) { if (t.st === 'run' || t.st === 'alert') { t.frz = .3; t.vx = t.vz = 0; say(t, pick(SAY.stop), 1); } } if (so) { Kit.tone(1200, .08, { type: 'square', vol: .08 }); Kit.tone(600, .3, { type: 'square', vol: .06, delay: .08 }); } }
+}
+function say(t, s, sec = 1.2) { if (G.simT) return; if (TG.filter(q => q.bubT > 0).length >= 3 && t.bubT <= 0) return; t.M.bub.material.map = bubOf(s); t.M.bub.material.needsUpdate = true; t.bubT = sec; }
+
+function step(dt) {
+  const g = G; g.t += dt; g.pt += dt; if (g.stopT > 0) g.stopT -= dt;
+  stepRings(dt); stepTargets(dt);
+  if (g.phase === 'fly' && RINGS.every(r => r.st !== 'fly')) { g.phase = 'settle'; g.pt = 0; }
+  else if (g.phase === 'settle' && g.pt > 1.3) endThrow();
+  else if (g.phase === 'reset') {
+    if (g.pt > .7 && !g.cleared) { g.cleared = 1; for (const t of TG) if (t.st === 'caught') { if (!g.simT) FX.puff(t.x, .3, t.z, 2.5, '#ffffff'); setTarget(t, rollKind(t.kind0), true); } for (const r of RINGS) r.st = 'gone'; }
+    const done = TG.every(t => t.st === 'stand');
+    if (g.cleared && (done || g.pt > 4) && g.pt > 1.1) { for (const t of TG) if (t.st !== 'stand') { t.x = t.home.x; t.z = t.home.z; t.y = 0; t.vy = 0; t.st = 'stand'; t.legK = 0; t.yaw = 0; } if (g.endGame) showResult(); else startAim(); }
+  }
+}
+function stepRings(dt) {
+  const g = G;
+  for (const r of RINGS) {
+    r.s += (r.sT - r.s) * Math.min(1, dt * 8);
+    if (r.st !== 'fly') { if (r.st === 'caught' && r.tgt) { const t = r.tgt; r.x = t.x; r.z = t.z; r.y = Math.max(.05, r.y - dt * 3); r.tilt *= .9; } else if (r.st === 'floor') { r.x += r.vx * dt; r.z += r.vz * dt; r.vx *= 1 - dt * 4; r.vz *= 1 - dt * 4; r.y = Math.max(RT, r.y + r.vy * dt); r.vy -= GR * dt; if (r.y <= RT) { r.vy = 0; } r.tilt *= 1 - dt * 6; } continue; }
+    // ゆびで すこし うごかす（メインと ぶんしんぜんぶ）
+    r.vx += IN.nx * 3.2 * dt; r.vz += IN.nz * 3.2 * dt;
+    if (r.homing) { let best = null, bd = 9; for (const t of TG) { if (t.st === 'caught' || t.st === 'gone') continue; const d = Math.hypot(t.x - r.x, t.z - r.z); if (d < bd) { bd = d; best = t; } } if (best) { const L = landOf(r), ex = best.x - L.x, ez = best.z - L.z, tt = Math.max(.15, L.t); r.vx += clamp(ex / tt, -5, 5) * dt * 3; r.vz += clamp(ez / tt, -5, 5) * dt * 3; } }
+    const py = r.y; r.vy -= GR * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
+    r.tilt = Math.sin(g.t * 9 + r.spin) * .12;
+    if (Math.abs(r.x) > FX0 - .1) { r.x = Math.sign(r.x) * (FX0 - .1); r.vx *= -.4; }
+    if (r.z > FZ1) { r.z = FZ1; r.vz *= -.3; }
+    // まとに かかるか
+    const rad = RR * r.s, inner = rad - RT;
+    if (r.vy < 0) for (const t of TG) {
+      if (t.st === 'caught' || t.st === 'drop' || t.ringed) continue;
+      const top = t.top(), d = Math.hypot(t.x - r.x, t.z - r.z);
+      if (py >= top && r.y < top) {
+        if (d < inner - t.K.r * .9) { catchT(t, r); break; }
+        if (d < rad + RT + t.M.hr && d > inner - t.K.r * .9) { // ふちに あたった
+          const n = d || .01; r.vx = (r.x - t.x) / n * 2.2; r.vz = (r.z - t.z) / n * 2.2; r.vy = 1.5; t.wob = 1; if (!g.simT) { FX.sparks(r.x, r.y, r.z, '#ffffff', 5); if (snd()) { Kit.tone(1800, .08, { type: 'triangle', vol: .08 }); Kit.noise(.05, { vol: .1, freq: 3000, filter: 'bandpass' }); } } break;
+        }
+      } else if (r.y < top && r.y > t.y && d < rad + t.K.r && d > inner - t.K.r * .5) { const n = d || .01; r.vx = (r.x - t.x) / n * 1.8; r.vz = (r.z - t.z) / n * 1.8; t.wob = 1; }
+    }
+    if (r.st === 'fly' && r.y <= RT) { r.y = RT; r.st = 'floor'; r.vy = 0; r.vx *= .3; r.vz *= .3; if (!g.simT) { FX.puff(r.x, .05, r.z, 1.5, '#ffd0c0'); if (snd()) { Kit.noise(.12, { vol: .18, freq: 900 }); Kit.tone(220, .1, { type: 'triangle', vol: .1 }); } } }
+  }
+}
+function catchT(t, r) {
+  const g = G; r.st = 'caught'; r.tgt = t; t.st = 'caught'; t.ringed = r; t.vx = t.vz = 0; t.ptT = 1.6; t.by = curPl();
+  curPl().pts += t.K.pt; curPl().got++; hud();
+  if (!g.simT) {
+    FX.impact(t.x, t.top(), t.z, t.kind === 'gold' ? '#ffd23d' : '#ffffff', 1.4); FX.ring(t.x, 0, t.z, 2, PCOL[g.pi]); SHK.kick(.25);
+    if (snd()) { Kit.tone(300, .08, { type: 'square', vol: .1 }); [784, 988, 1319].forEach((f, i) => Kit.tone(f, .16, { type: 'triangle', vol: .1, delay: .06 + i * .07 })); SND.crowd('wa', t.kind === 'gold' ? 1.2 : .7); if (t.kind === 'gold') SND.applause(.8); }
+    say(t, pick(SAY.caught), 1.4);
+    big(`${t.kind === 'gold' ? 'きんいろ ' : ''}ゲット！<small>+${t.K.pt}てん</small>`, 1200, t.kind === 'gold' ? 'gold' : 'pink');
+  }
+}
+function stepTargets(dt) {
+  const g = G, L = LEVELS[LV], flying = g.phase === 'fly';
+  let anyRun = 0;
+  const lands = RINGS.filter(r => r.st === 'fly').map(r => ({ r, ...landOf(r) }));
+  for (const t of TG) {
+    const frozen = t.frz > 0; if (frozen) t.frz -= dt;
+    if (t.bubT > 0) t.bubT -= dt; if (t.exT > 0) t.exT -= dt; if (t.ptT > 0) t.ptT -= dt; t.blink -= dt; if (t.blink < -.12) t.blink = R(1.5, 4.5); t.wob = Math.max(0, t.wob - dt * 2);
+    if (t.st === 'stand') {
+      t.nerv = flying ? 1 : 0;
+      if (flying && lands.some(Ld => Ld.t < L.see && Math.hypot(t.x - Ld.x, t.z - Ld.z) < L.danger * Ld.r.s + .5)) { t.st = 'alert'; t.t = -R(0, .12); t.juke = Math.random() < L.juke ? 1 : 0; t.said = false; }
+    } else if (t.st === 'alert') {
+      if (frozen) continue;
+      t.t += dt;
+      if (t.t > 0) { if (t.legK === 0) { t.vy = 2.4; t.exT = .6; if (snd() && !g.simT) Kit.tone(R(380, 460), .14, { type: 'sine', vol: .12, slide: 500 }); if (Math.random() < .3) say(t, pick(SAY.run)); } t.legK = Math.min(1, t.legK + dt / .2); }
+      if (t.t > L.react) t.st = 'run';
+    } else if (t.st === 'run') {
+      anyRun++; t.legK = Math.min(1, t.legK + dt / .2);
+      if (frozen) { t.vx = t.vz = 0; }
+      else {
+        let dvx = 0, dvz = 0, thr = 0;
+        for (const Ld of lands) {
+          const dx = t.x - Ld.x, dz = t.z - Ld.z, d = Math.hypot(dx, dz), dg = L.danger * Ld.r.s;
+          if (d < dg) { const k = (dg - d) / dg + .3; let ux = dx / (d || .01), uz = dz / (d || .01); if (t.juke && Ld.t < .35) { const tx = ux; ux = -uz; uz = tx; } dvx += ux * k; dvz += uz * k; thr = Math.max(thr, k); }
+        }
+        // かべから はなれる
+        if (t.x > FX0 - .5) dvx -= (t.x - FX0 + .5) * 2; if (t.x < -FX0 + .5) dvx += (-FX0 + .5 - t.x) * 2;
+        if (t.z > FZ1 - .5) dvz -= (t.z - FZ1 + .5) * 2; if (t.z < FZ0 + .5) dvz += (FZ0 + .5 - t.z) * 2;
+        for (const q of TG) { if (q === t || q.st === 'drop') continue; const dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz), mn = t.K.r + q.K.r + .15; if (d < mn && d > 0) { dvx += dx / d * (mn - d) * 4; dvz += dz / d * (mn - d) * 4; } }
+        const m = Math.hypot(dvx, dvz); if (m > 1) { dvx /= m; dvz /= m; }
+        const sp = t.K.spd * L.spd * (thr > 0 ? 1 : .25); t.panic = thr > 0 ? 1 : Math.max(0, t.panic - dt);
+        const a = Math.min(1, dt * 6); t.vx += (dvx * sp - t.vx) * a; t.vz += (dvz * sp - t.vz) * a;
+        if (!flying && !t.said && g.phase === 'settle') { t.said = true; if (Math.random() < .35) say(t, pick(SAY.safe), 1.3); }
+      }
+      t.x = clamp(t.x + t.vx * dt, -FX0 + t.K.r, FX0 - t.K.r); t.z = clamp(t.z + t.vz * dt, FZ0, FZ1 - t.K.r);
+      const hs = Math.hypot(t.vx, t.vz); if (hs > .2) { const da = ((Math.atan2(-t.vx, -t.vz) - t.yaw) % TAU + TAU * 1.5) % TAU - Math.PI; t.yaw += clamp(da, -dt * 10, dt * 10); } else { const da = ((0 - t.yaw) % TAU + TAU * 1.5) % TAU - Math.PI; t.yaw += clamp(da, -dt * 4, dt * 4); }
+      t.ph += dt * (4 + hs * 9);
+    } else if (t.st === 'home') {
+      const dx = t.home.x - t.x, dz = t.home.z - t.z, d = Math.hypot(dx, dz);
+      if (d < .05) { t.x = t.home.x; t.z = t.home.z; t.vx = t.vz = 0; t.yaw += (0 - t.yaw) * Math.min(1, dt * 8); t.legK = Math.max(0, t.legK - dt / .3); if (t.legK === 0 && t.y === 0) { t.st = 'stand'; t.yaw = 0; } }
+      else { const s = Math.min(2.6, d * 4); t.vx = dx / d * s; t.vz = dz / d * s; t.x += t.vx * dt; t.z += t.vz * dt; t.legK = Math.min(1, t.legK + dt / .2); t.ph += dt * 16; const da = ((Math.atan2(-t.vx, -t.vz) - t.yaw) % TAU + TAU * 1.5) % TAU - Math.PI; t.yaw += clamp(da, -dt * 9, dt * 9); }
+    } else if (t.st === 'drop') { t.vy -= 16 * dt; t.y += t.vy * dt; if (t.y <= 0) { t.y = 0; t.vy = 0; t.st = 'stand'; } continue; }
+    else if (t.st === 'caught') { t.legK = Math.max(.4, t.legK); t.ph += dt * 10; }
+    if (t.y > 0 || t.vy > 0) { t.vy -= 16 * dt; t.y += t.vy * dt; if (t.y <= 0) { t.y = 0; t.vy = 0; } }
+  }
+  if (anyRun && !g.simT && snd()) { stepT -= dt; if (stepT <= 0) { stepT = .1; SND.step('wood', .2 + Math.min(.3, anyRun * .04)); } }
+}
+let stepT = 0;
+function endThrow() {
+  const g = G, got = RINGS.filter(r => r.st === 'caught').length;
+  if (!got && !g.simT) { big('にげられた〜', 1200, 'blue'); for (const t of TG) if (t.st === 'run' && Math.random() < .4) say(t, pick(SAY.safe), 1.4); SND.crowd('oh', .6); }
+  g.phase = 'reset'; g.pt = 0; g.cleared = 0;
+  for (const t of TG) if (t.st === 'run' || t.st === 'alert') t.st = 'home';
+  g.turns++; g.pi = (g.pi + 1) % g.pls.length;
+  g.endGame = g.pls.every(p => p.left <= 0);
+  hud();
+}
+
+/* ---------- がめん ---------- */
+function hud() {
+  if (!G) return;
+  $('top').innerHTML = G.pls.map((p, i) => `<div class="pl${i === G.pi && !G.over ? ' now' : ''}"><i style="background:${p.col}"></i><span>${p.n}</span><b>${p.pts}</b><small>てん</small></div>`).join('');
+  const p = curPl(); $('rings').textContent = `${p.n}  のこり ⭕×${p.left}`;
+}
+let tipTO = 0; function tip(s, ms = 1500) { const e = $('tip'); clearTimeout(tipTO); if (!s) { e.classList.add('off'); return; } e.textContent = s; e.classList.remove('off'); tipTO = setTimeout(() => e.classList.add('off'), ms); }
+let bigTO = 0; function big(s, ms = 1000, cls = '', col) { if (G && G.simT) return; const e = $('big'); clearTimeout(bigTO); e.className = 'hud big on ' + cls; e.style.color = col || ''; e.innerHTML = s; bigTO = setTimeout(() => e.classList.remove('on'), ms); }
+function buildCtl() {
+  const c = $('ctl'); if (!G) { c.innerHTML = ''; return; }
+  if (G.phase === 'aim') { c.innerHTML = `<button class="throw" id="bThrow">⭕ なげる</button>`; $('bThrow').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); Kit.audio(); throwRing(); }); }
+  else { c.innerHTML = WAZA.map((w, i) => `<button class="wz ${w.c}" data-w="${w.id}"><kbd>${i + 1}</kbd><big>${w.i}</big>${w.n}</button>`).join(''); c.querySelectorAll('.wz').forEach(b => b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); useWaza(b.dataset.w); })); paintCtl(); }
+}
+function paintCtl() { if (!G) return; const full = Object.keys(G.used).length >= WMAX; $('ctl').querySelectorAll('.wz').forEach(b => { b.classList.toggle('used', !!G.used[b.dataset.w]); b.classList.toggle('off', full && !G.used[b.dataset.w]); }); }
+const PT = {};
+stage.addEventListener('pointerdown', e => {
+  if (!G || e.target.closest('.over') || e.target.closest('.ctl')) return; e.preventDefault(); Kit.audio();
+  if (PT.id != null) return; Object.assign(PT, { id: e.pointerId, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY });
+  try { stage.setPointerCapture(e.pointerId); } catch (err) { /* */ }
+});
+stage.addEventListener('pointermove', e => {
+  if (e.pointerId !== PT.id || !G) return; const r = stage.getBoundingClientRect();
+  if (G.phase === 'aim') {
+    // がめんの みぎ ＝ せかいの -x、うえ ＝ おく
+    G.ax = clamp(G.ax - (e.clientX - PT.lx) / r.width * 2 * FX0 * 1.1, -FX0 + .3, FX0 - .3);
+    G.az = clamp(G.az - (e.clientY - PT.ly) / r.height * (FZ1 - FZ0) * 1.5, FZ0 + .3, FZ1 - .3);
+    if (!G.tipShown) tip('👍 いいね！「なげる」で とばそう', 99999);
+  } else if (G.phase === 'fly') { IN.nx = -clamp((e.clientX - PT.x0) / (r.width * .2), -1, 1); IN.nz = -clamp((e.clientY - PT.y0) / (r.height * .15), -1, 1); }
+  PT.lx = e.clientX; PT.ly = e.clientY;
+});
+const ptEnd = e => { if (e.pointerId !== PT.id) return; PT.id = null; IN.nx = IN.nz = 0; };
+stage.addEventListener('pointerup', ptEnd); stage.addEventListener('pointercancel', ptEnd);
+const KD = {};
+addEventListener('keydown', e => {
+  if (!G || G.over) return; const k = e.code; KD[k] = 1;
+  if (k === 'Space') { e.preventDefault(); throwRing(); }
+  if (k.startsWith('Arrow')) e.preventDefault();
+  const wi = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(k); if (wi >= 0) useWaza(WAZA[wi].id);
+});
+addEventListener('keyup', e => { KD[e.code] = 0; });
+function keyIn(dt) {
+  const sx = (KD.ArrowLeft || KD.KeyA ? 1 : 0) - (KD.ArrowRight || KD.KeyD ? 1 : 0), sz = (KD.ArrowUp || KD.KeyW ? 1 : 0) - (KD.ArrowDown || KD.KeyS ? 1 : 0);
+  if (G.phase === 'aim') { G.ax = clamp(G.ax + sx * dt * 3, -FX0 + .3, FX0 - .3); G.az = clamp(G.az + sz * dt * 3, FZ0 + .3, FZ1 - .3); }
+  if (G.phase === 'fly' && PT.id == null) { IN.nx = sx; IN.nz = sz; }
+}
+
+/* ---------- えがく ---------- */
+function layout() { if (!RD) return; const r = stage.getBoundingClientRect(); RD.setPixelRatio(Math.min(1.3, devicePixelRatio || 1)); RD.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.fov = r.width < r.height ? 62 : 46; cam.updateProjectionMatrix(); }
+addEventListener('resize', layout);
+const CAM = { p: new THREE.Vector3(0, 4.2, -3), l: new THREE.Vector3(0, 0, 7.2) };
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _v = new THREE.Vector3();
+function render(t, dt) {
+  FX.update(dt);
+  for (let i = 0; i < LANS.length; i++) LANS[i].rotation.z = Math.sin(t * 1.3 + i) * .06;
+  for (const r of RINGS) {
+    r.m.visible = r.st !== 'gone'; r.sh.visible = r.st === 'fly' || r.st === 'hand';
+    r.m.position.set(r.x, r.y, r.z); r.m.rotation.set(Math.PI / 2 + r.tilt, 0, r.st === 'fly' ? t * r.spin : 0); r.m.scale.setScalar(r.s);
+    if (r.sh.visible) { const L = r.st === 'fly' ? r : r; r.sh.position.set(r.x, .015, r.z); r.sh.scale.setScalar(r.s * clamp(1 - r.y * .08, .5, 1)); r.sh.material.opacity = .4; }
+  }
+  // ねらい
+  const aiming = G && G.phase === 'aim' && !G.over; aimMk.visible = arc.visible = aiming;
+  if (aiming) {
+    aimMk.position.set(G.ax, 0, G.az); aimMk.scale.setScalar(1 + Math.sin(t * 5) * .04);
+    const f = flightOf(G.ax, G.az), P = arcPts.attributes.position; for (let i = 0; i < 24; i++) { const s = (i + 1) / 24 * (f.T + .08); P.setXYZ(i, ORG.x + f.vx * s, ORG.y + f.vy * s - .5 * GR * s * s, ORG.z + f.vz * s); } P.needsUpdate = true;
+    const r0 = RINGS[0]; if (r0) { r0.x = ORG.x; r0.y = ORG.y + Math.sin(t * 3) * .03; r0.z = ORG.z; }
+  }
+  for (const tg of TG) {
+    const M = tg.M; if (!M) continue; const lk = tg.legK, lift = lk * LEG;
+    M.root.position.set(tg.x, tg.y, tg.z); M.root.rotation.y = tg.yaw;
+    M.body.position.y = lift; for (const l of M.legs) { l.position.y = lift; l.visible = lk > .02; l.scale.y = Math.max(.01, lk); }
+    const run = tg.st === 'run' || tg.st === 'home', hs = Math.hypot(tg.vx, tg.vz);
+    const lean = run ? -clamp(hs * .07, 0, .25) : 0, wob = Math.sin(t * 30 + tg.i) * (.05 * tg.nerv * (tg.st === 'stand' ? 1 : 0) + .2 * tg.wob);
+    M.tilt.rotation.set(lean, 0, wob);
+    const sw = run && tg.y === 0 && hs > .1 ? Math.sin(tg.ph) * .85 : tg.y > 0 ? .5 : tg.st === 'caught' ? Math.sin(tg.ph) * .3 : 0;
+    M.legs[0].rotation.x = sw; M.legs[1].rotation.x = tg.y > 0 ? -.5 : -sw;
+    M.arms.forEach((a, i) => { a.visible = lk > .5; a.rotation.z = (i ? 1 : -1) * (tg.panic > .3 || tg.st === 'caught' ? 2.5 + Math.sin(t * 22 + i * 2) * .5 : .35 + (run ? Math.sin(tg.ph + i * Math.PI) * .25 : 0)); });
+    const bl = tg.blink < 0 ? .15 : 1; M.eyes.forEach(e => { e.scale.y = M.hr * .16 * bl * (lk > .3 ? 1.3 : 1); });
+    M.mo.scale.y = M.hr * (lk > .3 ? .14 : .07);
+    M.shd.position.set(tg.x, .012, tg.z); const ss = clamp(1 - tg.y * .4, .3, 1); M.shd.scale.set(ss, ss, 1);
+    const hy = tg.top() + .3;
+    M.ex.visible = tg.exT > 0; if (M.ex.visible) M.ex.position.set(tg.x, hy + .05 + Math.sin(t * 20) * .04, tg.z);
+    M.bub.visible = tg.bubT > 0; if (M.bub.visible) { M.bub.position.set(tg.x, hy + .35, tg.z); M.bub.material.opacity = clamp(tg.bubT * 4, 0, 1); }
+    M.pt.visible = tg.ptT > 0; if (M.pt.visible) { M.pt.position.set(tg.x, hy + .2 + (1.6 - tg.ptT) * .5, tg.z); M.pt.material.opacity = clamp(tg.ptT * 2, 0, 1); }
+  }
+  // カメラ（ほぼ こてい。とんでいる わを すこし おう）
+  let tp = _a.set(0, 4.3, -2.6), tl = _b.set(0, 0, 7.3);
+  if (!G) { tp.set(Math.sin(t * .3) * 1.5, 3.2, 1.5); tl.set(0, .4, 8); }
+  else { const r = RINGS.find(q => q.main); if (r && G.phase === 'fly') { tl.set(r.x * .35, 0, 7.3 + (r.z - 7.3) * .25); } else if (G.phase === 'aim') { tl.set(G.ax * .2, 0, 7.3); tp.x = G.ax * .15; } }
+  CAM.p.lerp(tp, Math.min(1, dt * 3)); CAM.l.lerp(tl, Math.min(1, dt * 3));
+  cam.position.copy(CAM.p); SHK.apply(cam, dt); cam.lookAt(CAM.l);
+  if (RD) RD.render(scene, cam);
+}
+let lastT = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  if (G && !G.over) { keyIn(dt); let sdt = dt; if (G.slow > 0) { G.slow -= dt; sdt *= .3; } acc += sdt; let n = 0; while (acc >= STEP && n < 8) { acc -= STEP; step(STEP); n++; if (!G || G.over) break; } }
+  render(now / 1000, dt);
+}
+// まつりの BGM（オリジナルの みじかい ふし）
+const MEL = [587, 0, 659, 784, 880, 0, 784, 659, 587, 0, 523, 587, 659, 0, 0, 0, 784, 0, 880, 1047, 880, 0, 784, 659, 587, 659, 784, 0, 587, 0, 0, 0];
+const BASL = [147, 0, 0, 147, 196, 0, 0, 196, 165, 0, 0, 165, 147, 0, 220, 0];
+function bgm(on) { if (!on) { Kit.music.stop(); return; } Kit.music.play({ bpm: 132, lead: MEL, bass: BASL, vol: .02, type: 'triangle' }); }
+
+/* ---------- メニュー・けっか ---------- */
+function showResult() {
+  const g = G; g.over = true; Kit.busy(false); bgm(false); SND.amb(null); $('ctl').innerHTML = ''; hud();
+  const rows = g.pls.map(pl => ({ pl, s: pl.pts })).sort((a, b) => b.s - a.s);
+  const key = `nigewa:best:${NR}:${LV}`, best = Kit.store.get(key, 0); let nb = false;
+  if (g.pls.length === 1 && rows[0].s > best) { Kit.store.set(key, rows[0].s); nb = true; }
+  const top = rows[0].s;
+  $('resCard').innerHTML = `<h2>${g.pls.length > 1 ? `🏆 ${rows[0].pl.n} の かち！` : 'けっか'}</h2>
+    ${g.pls.length === 1 ? `<div class="bigr">${rows[0].s}<small>てん（${rows[0].pl.got}こ ゲット）${nb ? ' 🎉 じこベスト！' : best ? `　ベスト ${best}てん` : ''}</small></div>` : ''}
+    <div class="res">${rows.map((r, i) => `<div class="${r.s === top ? 'top' : ''}"><b>${i + 1}い</b><i style="background:${r.pl.col}"></i><span>${r.pl.n}（${r.pl.got}こ）</span><em>${r.s}</em></div>`).join('')}</div>
+    <div class="row"><button class="btn" id="rMenu">メニュー</button><button class="btn main" id="rAgain">もういちど</button></div>`;
+  $('resOv').hidden = false; if (snd()) Kit.sfx('win'); if (nb && Kit.confetti) Kit.confetti(1800);
+  $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
+  $('rAgain').onclick = () => { Kit.sfx('tap'); newGame(); };
+}
+function showMenu() {
+  if (G) G.over = true; G = null; clearRings(); bgm(false); SND.amb(null); Kit.busy(false); rackAll();
+  $('ctl').innerHTML = ''; $('top').hidden = $('rings').hidden = true; tip(''); $('resOv').hidden = true; $('menuOv').hidden = false; renderMenu();
+}
+function renderMenu() {
+  const chip = (box, items, cur, on) => { $(box).innerHTML = items.join(''); $(box).querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === cur); b.onclick = () => { Kit.sfx('tap'); on(i); renderMenu(); }; }); };
+  chip('nChips', [1, 2, 3, 4].map(n => `<button><big>${['🙋', '👫', '👨‍👩‍👦', '👨‍👩‍👧‍👦'][n - 1]}</big>${n}にん</button>`), NPL - 1, i => { NPL = i + 1; Kit.store.set('nigewa:n', NPL); });
+  chip('fChips', ['<button><big>⭕</big>5こ</button>', '<button><big>⭕⭕</big>10こ</button>'], NR === 5 ? 0 : 1, i => { NR = i ? 10 : 5; Kit.store.set('nigewa:r', NR); });
+  chip('lChips', LEVELS.map(l => `<button><big>${l.i}</big>${l.n}</button>`), LV, i => { LV = i; Kit.store.set('nigewa:lv', LV); });
+  const b = Kit.store.get(`nigewa:best:${NR}:${LV}`, 0); $('mBest').textContent = b ? `🏅 ひとりの ベスト：${b}てん` : '';
+}
+$('mStart').onclick = () => { Kit.sfx('tap'); Kit.audio(); newGame(); };
+Kit.bar({ id: 'nigewa', title: '⭕ にげる まと わなげ', guard: { active: () => !!G && !G.over }, help: `
+  <p>わが とんで くると、まとに あしが はえて にげだす わなげ。わの かげを みて にげるので、うごきを よんで なげよう！</p>
+  <ul>
+    <li>ねらう：がめんを さわって ゆびを うごかすと、しろい まるが うごく。そこに わが おちるよ。「⭕なげる」で とばす</li>
+    <li>とんでいる あいだ、ゆびを うごかすと わを すこしだけ うごかせる</li>
+    <li>まとが わの なかに すっぽり はいれば ゲット！ ふちに あたると はじかれる</li>
+    <li>てんすう：おおきい 1てん・ふつう 2てん・ちいさい 3てん・きんいろ 5てん（ちいさい ほど はやく にげる）</li>
+    <li>わざ（1かい なげるごとに 4つの うち 1つだけ）
+      <br>🎯おいかけ：わが いちばん ちかい まとを おいかける
+      <br>⭕ビッグわ：わが おおきく なる
+      <br>👯ぶんしん：わが 3つに わかれる
+      <br>⏸️ストップ：まとが すこしの あいだ うごけなく なる</li>
+    <li>つかまえた まとは いなくなって、あたらしい まとが おちて くる。ほかの まとは もとの ばしょに もどる</li>
+    <li>キーボード：やじるし ねらう・うごかす、スペース なげる、1〜4 わざ</li>
+  </ul>` });
+layout(); showMenu(); requestAnimationFrame(frame);
+if (!RD) { $('noGL').hidden = false; $('mStart').disabled = true; }
+if (location.hash === '#debug') window.__w = { get G() { return G; }, TG, get RINGS() { return RINGS; }, LEVELS, newGame, throwRing, useWaza, step, IN, landOf, set LV(v) { LV = v; }, set NR(v) { NR = v; }, set NPL(v) { NPL = v; } };
+</script>
+</body>
+</html>
