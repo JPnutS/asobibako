@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>超特急えいごドリル</title>
+<meta name="claude:search" content="推しのメンバーカラーの新幹線を走らせる、中学1年生向けの英語ドリルゲーム。4択で正解すると1駅すすみ、文法の問題では「なぜその答え？」の理由もえらんで説明できるように練習する。単語、be動詞、三単現のs、疑問文・否定文、代名詞、can・進行形・過去形から選べて、英文の読み上げと日本語の意味つき。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
+<style>
+  /* VOICE: 推しと一緒に走る、にぎやかで やさしい英語の先生
+     IDEA: 正解するたびに推しカラーの新幹線が次の駅へ進む「英語路線」。答えのあとに「なぜ？」駅がある
+     PICTURE: 空・山・線路が流れる車窓シーンと、推しカラーの帯の新幹線
+     COLOUR and TYPE: あそびばこ共通トークン＋選んだ推しのメンバーカラー、Dela Gothic One
+     LAYOUT: 上にシーン、下に英文と4択、答えたら理由→解説カード。スマホ1画面で完結 */
+  :root { --oshi: #3d7bff; }
+  .k-wrap { max-width: 680px; }
+  .scene { position: relative; height: 160px; border: 3px solid var(--line); border-radius: 22px; box-shadow: 0 6px 0 var(--line); overflow: hidden;
+    background: linear-gradient(#8fd3ff, #d9f2ff 70%); }
+  :root[data-theme="dark"] .scene { background: linear-gradient(#1b2350, #3a3a78 70%); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .scene { background: linear-gradient(#1b2350, #3a3a78 70%); } }
+  .layer { position: absolute; left: 0; right: 0; background-repeat: repeat-x; }
+  .hills { bottom: 46px; height: 70px; background-size: 260px 70px; opacity: .9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 70'%3E%3Cpath d='M0 70 L0 40 Q40 5 90 35 Q130 55 170 20 Q215 -5 260 40 L260 70Z' fill='%2366c98a' stroke='%232a2238' stroke-width='3'/%3E%3C/svg%3E"); }
+  .poles { bottom: 30px; height: 60px; background-size: 120px 60px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Crect x='10' y='4' width='6' height='56' fill='%232a2238'/%3E%3Crect x='4' y='4' width='30' height='5' fill='%232a2238'/%3E%3C/svg%3E"); }
+  .rail { bottom: 0; height: 32px; background-color: #7a6a5a; border-top: 3px solid var(--line); background-size: 28px 32px;
+    background-image: repeating-linear-gradient(90deg, #4a3d33 0 8px, transparent 8px 28px); }
+  .rail::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 5px; background: #c9ccd6; border-block: 2px solid var(--line); }
+  .train { position: absolute; left: 6%; bottom: 22px; width: min(78%, 360px); height: auto; transition: transform .3s; }
+  .train.bump { transform: translateY(-4px); }
+  .station { position: absolute; top: 10px; right: 10px; background: #fff; color: #2a2238; border: 3px solid var(--line); border-radius: 12px; padding: 2px 12px; font-weight: 900; text-align: center; line-height: 1.25; box-shadow: 0 3px 0 var(--line); }
+  .station small { display: block; font-size: .7rem; color: #6b6178; }
+  .speed { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: repeating-linear-gradient(90deg, transparent 0 40px, rgba(255,255,255,.7) 40px 90px) 0 30% / 300px 3px no-repeat,
+                repeating-linear-gradient(90deg, transparent 0 70px, rgba(255,255,255,.7) 70px 120px) 0 50% / 400px 3px no-repeat; }
+  .scene.fast .speed { opacity: 1; animation: zoom .25s linear infinite; }
+  @keyframes zoom { from { background-position: 100% 30%, 100% 50% } to { background-position: -40% 30%, -40% 50% } }
+  .banner { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%) rotate(-4deg); background: var(--sun); color: #2a2238; border: 3px solid var(--line); border-radius: 14px; padding: 4px 16px; font-family: var(--display); font-size: 1.3rem; white-space: nowrap; box-shadow: 0 4px 0 var(--line); animation: k-pop .25s; }
+
+  .members { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mem { display: grid; justify-items: center; padding: 8px 4px; min-height: 64px; border-radius: 16px; line-height: 1.2; }
+  .mem b { font-size: 1.05rem; }
+  .mem small { font-size: .75rem; font-weight: 700; color: var(--muted); }
+  .mem .sw { width: 22px; height: 8px; border-radius: 99px; border: 2px solid var(--line); margin-bottom: 4px; }
+  .mem[aria-pressed="true"] { background: var(--oshi); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); }
+  .mem[aria-pressed="true"] small { color: #fff; }
+  .mem.light[aria-pressed="true"], .mem.light[aria-pressed="true"] small { color: #2a2238; text-shadow: none; }
+  .subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 8px; }
+  .subj { display: grid; text-align: left; padding: 8px 12px; border-radius: 16px; min-height: 60px; line-height: 1.3; }
+  .subj small { font-weight: 500; color: var(--muted); font-size: .78rem; }
+  .subj[aria-pressed="true"] small { color: #2a2238; }
+
+  .hud { display: flex; gap: 8px; }
+  .hud div { flex: 1; text-align: center; background: var(--card); border: 3px solid var(--line); border-radius: 14px; padding: 2px 4px; font-weight: 900; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .hud small { display: block; font-size: .7rem; color: var(--muted); font-weight: 700; }
+  .route { display: flex; gap: 4px; }
+  .route i { flex: 1; height: 12px; border: 2px solid var(--line); border-radius: 99px; background: var(--soft); }
+  .route i.ok { background: var(--oshi); } .route i.ng { background: var(--muted); } .route i.now { background: var(--sun); }
+  .q { text-align: center; padding: 16px 12px; display: grid; gap: 6px; }
+  .q .lead { font-weight: 700; color: var(--muted); font-size: .9rem; }
+  .q .main { font-family: var(--display); font-size: clamp(1.4rem, 6.5vw, 2.1rem); line-height: 1.35; overflow-wrap: anywhere; }
+  .q .ja { font-weight: 700; font-size: .95rem; }
+  .blank { display: inline-block; min-width: 3.2em; border-bottom: 4px solid var(--oshi); }
+  mark { background: var(--sun); color: #2a2238; border-radius: 8px; padding: 0 .15em; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .answers .k-btn { min-height: 72px; font-size: clamp(1.15rem, 5.5vw, 1.6rem); font-weight: 900; padding: 8px; overflow-wrap: anywhere; }
+  .answers.why { grid-template-columns: 1fr; }
+  .answers.why .k-btn { min-height: 56px; font-size: 1rem; text-align: left; justify-content: flex-start; }
+  .answers .k-btn.ok { background: var(--grass); color: #2a2238; }
+  .answers .k-btn.ng { background: var(--berry); color: #2a2238; }
+  .explain { display: grid; gap: 8px; border-color: var(--line); }
+  .explain .res { font-family: var(--display); font-size: 1.3rem; }
+  .explain .sent { font-size: 1.25rem; font-weight: 900; }
+  .explain .pt { background: var(--soft); border-radius: 12px; padding: 8px 12px; font-weight: 700; }
+  .sayBtn { justify-self: start; }
+  .review { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .review li { border-bottom: 2px dashed var(--soft); padding: 4px 0; display: grid; }
+  .review small { color: var(--muted); font-weight: 700; }
+  .ann { background: var(--soft); border-radius: 14px; padding: 10px 14px; font-weight: 700; }
+  .bestline { text-align: center; font-weight: 700; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <section class="scene" id="scene" aria-hidden="true">
+    <div class="layer hills" id="hills"></div>
+    <div class="layer poles" id="poles"></div>
+    <div class="layer rail" id="rail"></div>
+    <svg class="train" id="train" viewBox="0 0 360 70">
+      <path d="M8 18 Q8 8 18 8 L250 8 Q300 8 340 40 Q352 50 340 58 L18 58 Q8 58 8 48 Z" fill="#f4f6fb" stroke="#2a2238" stroke-width="4"/>
+      <path d="M8 40 L344 40 Q350 46 342 50 L8 50 Z" fill="var(--oshi)" stroke="#2a2238" stroke-width="3"/>
+      <g fill="#7fc4ff" stroke="#2a2238" stroke-width="3">
+        <rect x="24" y="17" width="26" height="14" rx="4"/><rect x="62" y="17" width="26" height="14" rx="4"/>
+        <rect x="100" y="17" width="26" height="14" rx="4"/><rect x="138" y="17" width="26" height="14" rx="4"/>
+        <rect x="176" y="17" width="26" height="14" rx="4"/><path d="M262 15 Q292 16 314 33 L262 33 Z"/>
+      </g>
+      <rect x="216" y="14" width="22" height="24" rx="3" fill="#f4f6fb" stroke="#2a2238" stroke-width="3"/>
+      <text id="carNo" x="227" y="31" font-size="13" font-weight="900" text-anchor="middle" fill="#2a2238" font-family="sans-serif">2</text>
+      <g fill="#2a2238"><circle cx="50" cy="62" r="7"/><circle cx="80" cy="62" r="7"/><circle cx="260" cy="62" r="7"/><circle cx="290" cy="62" r="7"/></g>
+    </svg>
+    <div class="station" id="station"></div>
+    <div class="speed"></div>
+  </section>
+
+  <section id="setup" class="k-stack">
+    <div class="k-card k-stack">
+      <span class="k-label">推しをえらぶ（新幹線の色と、英文に出てくる人になるよ）</span>
+      <div class="members" id="members"></div>
+    </div>
+    <div class="k-card k-stack">
+      <span class="k-label">もんだいをえらぶ（中1英語）</span>
+      <div class="subjects" id="subjects"></div>
+    </div>
+    <button class="k-btn is-sun is-big is-wide" id="startBtn">🚄 しゅっぱつ しんこう！</button>
+    <p class="bestline" id="bestLine"></p>
+  </section>
+
+  <section id="play" class="k-stack" hidden>
+    <div class="hud">
+      <div><small>すすんだ駅</small><span id="hScore">0</span>/10</div>
+      <div><small>理由が言えた</small>⭐<span id="hStar">0</span></div>
+      <div><small>れんぞく</small><span id="hCombo">0</span></div>
+    </div>
+    <div class="route" id="route"></div>
+    <div class="k-card q">
+      <div class="lead" id="qLead"></div>
+      <div class="main" id="qMain"></div>
+      <div class="ja" id="qJa"></div>
+    </div>
+    <div class="answers" id="answers"></div>
+    <div class="k-card explain" id="explain" hidden></div>
+    <button class="k-btn is-small" id="quitBtn" style="justify-self:center">とちゅうでおりる</button>
+  </section>
+</main>
+
+<script src="../../common/kit.js"></script>
+<script>
+'use strict';
+{
+const $ = id => document.getElementById(id);
+const E = Kit.esc;
+/* 号車とメンバーカラー（2026年の9人体制） */
+const MEMBERS = [
+  { name: 'カイ', en: 'Kai', car: 2, color: '#3d7bff', ce: 'blue' },
+  { name: 'リョウガ', en: 'Ryoga', car: 3, color: '#9b6bff', ce: 'purple' },
+  { name: 'タクヤ', en: 'Takuya', car: 4, color: '#2fb862', ce: 'green' },
+  { name: 'ユーキ', en: 'Yuki', car: 5, color: '#e8384f', ce: 'red' },
+  { name: 'タカシ', en: 'Takashi', car: 7, color: '#ffffff', ce: 'white', light: true },
+  { name: 'シューヤ', en: 'Shuya', car: 11, color: '#4a4a55', ce: '' },
+  { name: 'マサヒロ', en: 'Masahiro', car: 12, color: '#8a5a35', ce: 'brown' },
+  { name: 'アロハ', en: 'Aloha', car: 13, color: '#18c5c0', ce: '', light: true },
+  { name: 'ハル', en: 'Haru', car: 14, color: '#ff8a3d', ce: 'orange', light: true },
+];
+const MODES = [
+  { id: 'word', name: '単語の意味', note: '英語⇔日本語・号車を英語で' },
+  { id: 'be', name: 'be動詞 am / is / are', note: '主語で決まる' },
+  { id: 'third', name: '三単現の s', note: 'plays・has・studies' },
+  { id: 'qn', name: '疑問文・否定文', note: 'Do / Does・don’t / doesn’t' },
+  { id: 'pron', name: '代名詞', note: 'he / his / him・they / their / them' },
+  { id: 'late', name: 'can・進行形・過去形', note: '後期の文法' },
+  { id: 'mix', name: 'ミックス', note: 'ぜんぶまぜて 力だめし' },
+];
+const COURSE = 10;
+const STATIONS = ['はじまり', 'ひかり', 'あおぞら', 'にじいろ', 'ほしぞら', 'ペンライト', 'ハーモニー', 'ステップ', 'きらめき', 'アンコール', 'ライブかいじょう'];
+
+/* ---------- 英文の材料 ---------- */
+const OTHERS = [
+  { en: 'I', ja: 'わたし', k: 'I' }, { en: 'you', ja: 'あなた', k: 'you' }, { en: 'we', ja: 'わたしたち', k: 'pl' },
+  { en: 'they', ja: 'かれら', k: 'pl' }, { en: 'he', ja: 'かれ', k: '3' }, { en: 'she', ja: 'かのじょ', k: '3' },
+  { en: 'my brother', ja: 'わたしの兄', k: '3' }, { en: 'my friends', ja: 'わたしの友だち', k: 'pl' },
+];
+/* 一般動詞：[原形, 三単現, ing, 過去, 目的語, [今・習慣, 進行形, 過去, can]] */
+const VERBS = [
+  ['play', 'plays', 'playing', 'played', 'soccer', ['サッカーをします', 'サッカーをしています', 'サッカーをしました', 'サッカーができます']],
+  ['play', 'plays', 'playing', 'played', 'the guitar', ['ギターをひきます', 'ギターをひいています', 'ギターをひきました', 'ギターがひけます']],
+  ['dance', 'dances', 'dancing', 'danced', '', ['おどります', 'おどっています', 'おどりました', 'おどれます']],
+  ['sing', 'sings', 'singing', 'sang', '', ['歌います', '歌っています', '歌いました', '歌えます']],
+  ['study', 'studies', 'studying', 'studied', 'English', ['英語を勉強します', '英語を勉強しています', '英語を勉強しました', '英語を勉強できます']],
+  ['watch', 'watches', 'watching', 'watched', 'TV', ['テレビを見ます', 'テレビを見ています', 'テレビを見ました', 'テレビが見られます']],
+  ['cook', 'cooks', 'cooking', 'cooked', 'dinner', ['夕食を作ります', '夕食を作っています', '夕食を作りました', '夕食が作れます']],
+  ['run', 'runs', 'running', 'ran', 'in the park', ['公園で走ります', '公園で走っています', '公園で走りました', '公園で走れます']],
+  ['swim', 'swims', 'swimming', 'swam', '', ['泳ぎます', '泳いでいます', '泳ぎました', '泳げます']],
+  ['eat', 'eats', 'eating', 'ate', 'lunch', ['昼ごはんを食べます', '昼ごはんを食べています', '昼ごはんを食べました', '昼ごはんが食べられます']],
+  ['write', 'writes', 'writing', 'wrote', 'a letter', ['手紙を書きます', '手紙を書いています', '手紙を書きました', '手紙が書けます']],
+  ['go', 'goes', 'going', 'went', 'to school', ['学校へ行きます', '学校へ向かっています', '学校へ行きました', '学校へ行けます']],
+  ['have', 'has', '', 'had', 'a dog', ['犬をかっています', '', '犬をかっていました', '']],
+  ['like', 'likes', '', 'liked', 'music', ['音楽が好きです', '', '音楽が好きでした', '']],
+];
+const COMPS = [
+  { en: 'a student', pl: 'students', ja: '生徒です', no: '生徒ではありません' }, { en: 'happy', ja: 'うれしいです', no: 'うれしくありません' },
+  { en: 'from Tokyo', ja: '東京出身です', no: '東京出身ではありません' }, { en: 'in the music room', ja: '音楽室にいます', no: '音楽室にいません' },
+  { en: 'busy', ja: 'いそがしいです', no: 'いそがしくありません' }, { en: 'a dancer', pl: 'dancers', ja: 'ダンサーです', no: 'ダンサーではありません' },
+  { en: 'hungry', ja: 'おなかがすいています', no: 'おなかがすいていません' }, { en: 'tired', ja: 'つかれています', no: 'つかれていません' },
+];
+const WORDS = [
+  ['school', '学校'], ['friend', '友だち'], ['family', '家族'], ['music', '音楽'], ['song', '歌'], ['sing', '歌う'],
+  ['listen', '聞く'], ['speak', '話す'], ['write', '書く'], ['read', '読む'], ['practice', '練習する'], ['watch', '（じっと）見る'],
+  ['come', '来る'], ['go', '行く'], ['eat', '食べる'], ['drink', '飲む'], ['make', '作る'], ['know', '知っている'],
+  ['want', 'ほしい'], ['live', '住む'], ['use', '使う'], ['help', '手伝う'], ['teach', '教える'], ['buy', '買う'],
+  ['visit', '訪ねる'], ['morning', '朝'], ['afternoon', '午後'], ['night', '夜'], ['today', '今日'], ['tomorrow', '明日'],
+  ['yesterday', '昨日'], ['always', 'いつも'], ['usually', 'ふだんは'], ['sometimes', 'ときどき'], ['often', 'よく・しばしば'], ['now', '今'],
+  ['very', 'とても'], ['well', 'じょうずに'], ['fast', '速く'], ['favorite', 'いちばん好きな'], ['popular', '人気のある'], ['famous', '有名な'],
+  ['beautiful', '美しい'], ['cool', 'かっこいい'], ['busy', 'いそがしい'], ['tired', 'つかれた'], ['hungry', 'おなかがすいた'], ['difficult', 'むずかしい'],
+  ['easy', 'かんたんな'], ['interesting', 'おもしろい'], ['new', '新しい'], ['train', '電車'], ['station', '駅'], ['ticket', 'チケット'],
+  ['concert', 'コンサート'], ['stage', 'ステージ'], ['fan', 'ファン'], ['color', '色'], ['Sunday', '日曜日'], ['Monday', '月曜日'],
+  ['Tuesday', '火曜日'], ['Wednesday', '水曜日'], ['Thursday', '木曜日'], ['Friday', '金曜日'], ['Saturday', '土曜日'], ['February', '2月'],
+  ['August', '8月'], ['December', '12月'], ['where', 'どこ'], ['when', 'いつ'], ['what', '何'], ['who', 'だれ'], ['how', 'どのように'], ['which', 'どちら'],
+];
+const NUMS = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 7: 'seven', 11: 'eleven', 12: 'twelve', 13: 'thirteen', 14: 'fourteen' };
+const NUM_TRAPS = ['forty', 'thirty', 'fifteen', 'twenty', 'eight', 'nine', 'ten', 'six', 'one', 'fourty', 'tweleve'];
+const COLOR_WORDS = ['blue', 'purple', 'green', 'red', 'white', 'brown', 'orange', 'yellow', 'pink', 'black'];
+
+/* 理由の文（「なぜ？」で えらぶ） */
+const WHY = {
+  am: '主語が I だから', is: '主語が1人・1つ（I と you 以外）だから', are: '主語が you か、2人以上だから',
+  s: '主語が3人称単数（I・you 以外の1人）で、ふだんのことだから', base: '主語が I・you・2人以上だから s はつけない', pastT: '昨日のこと（過去）だから',
+  does: 'ふつうの動詞（一般動詞）の文で、主語が3人称単数だから', do: 'ふつうの動詞（一般動詞）の文で、主語が I・you・2人以上だから', beQ: 'be動詞の文（〜です・〜にいる）だから',
+  sub: '「〜は」の形（主語）だから', pos: '「〜の」の形（持ち主）だから', obj: '「〜を・〜に」の形（動詞や前置詞のあと）だから',
+  can: 'can のあとは 動詞の原形（もとの形）だから', ing: 'be動詞＋ing で「今〜している」の文だから', past: 'yesterday（昨日）など 過去のことだから',
+};
+
+let pick = Object.assign({ m: 0, s: 'be' }, Kit.store.get('chotokkyu:pick', {}));
+if (!MEMBERS[pick.m]) pick.m = 0;
+if (!MODES.some(s => s.id === pick.s)) pick.s = 'be';
+const M = () => MEMBERS[pick.m];
+
+/* ---------- 文づくり ---------- */
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const R = Kit.randInt;
+function subject(kinds) {
+  for (let i = 0; i < 30; i++) {
+    const r = Math.random();
+    let s;
+    if (r < .35) s = { en: M().en, ja: M().name, k: '3' };
+    else if (r < .5) { const o = Kit.pick(MEMBERS); s = { en: o.en, ja: o.name, k: '3' }; }
+    else if (r < .62) { const o = Kit.pick(MEMBERS.filter(x => x !== M())); s = { en: `${M().en} and ${o.en}`, ja: `${M().name}と${o.name}`, k: 'pl' }; }
+    else s = Kit.pick(OTHERS);
+    if (!kinds || kinds.includes(s.k)) return s;
+  }
+  return { en: M().en, ja: M().name, k: '3' };
+}
+const beOf = s => s.k === 'I' ? 'am' : s.k === '3' ? 'is' : 'are';
+const objOf = v => v[4] ? ' ' + v[4] : '';
+const neg = ja => ja.replace(/です$/, 'ではありません').replace(/います$/, 'いません').replace(/ます$/, 'ません');
+function Q(o) {
+  /* sent は ___ 入りの英文。full は答え入り。ans は正解 */
+  o.full = o.sent.replace('___', o.ans);
+  o.html = E(o.sent).replace('___', '<span class="blank">&nbsp;</span>');
+  o.fullHtml = E(o.sent).replace('___', `<mark>${E(o.ans)}</mark>`);
+  o.choices = Kit.shuffle([...new Set([o.ans, ...o.wrong])].slice(0, 4));
+  if (o.why) o.whyChoices = Kit.shuffle([o.why, ...Kit.shuffle(o.whyWrong.filter(w => w !== o.why)).slice(0, 2)]);
+  return o;
+}
+
+const GEN = {
+  word() {
+    const r = Math.random();
+    if (r < .15) {
+      const m = Kit.pick(MEMBERS), n = NUMS[m.car];
+      return Q({ lead: '号車を英語で', sent: `${m.name}は${m.car}号車。${m.car}を英語でいうと？ ___`, ja: '', ans: n,
+        wrong: Kit.shuffle(Object.values(NUMS).filter(x => x !== n).concat(NUM_TRAPS)), point: `${m.car} = ${n}`, speak: n, plain: true });
+    }
+    if (r < .27) {
+      const m = Kit.pick(MEMBERS.filter(x => x.ce));
+      return Q({ lead: 'メンバーカラーを英語で', sent: `${m.name}のメンバーカラーは？ ___`, ja: '', ans: m.ce,
+        wrong: Kit.shuffle(COLOR_WORDS.filter(c => c !== m.ce)), point: `${m.ce}`, speak: m.ce, plain: true });
+    }
+    const [en, ja] = Kit.pick(WORDS);
+    const others = Kit.shuffle(WORDS.filter(w => w[0] !== en && w[1] !== ja));
+    if (r < .65) return Q({ lead: 'この単語の意味は？', sent: `${en} = ___`, ja: '', ans: ja, wrong: others.map(w => w[1]), point: `${en} は「${ja}」`, speak: en, plain: true });
+    return Q({ lead: '英語でいうと？', sent: `「${ja}」 = ___`, ja: '', ans: en, wrong: others.map(w => w[0]), point: `「${ja}」は ${en}`, speak: en, plain: true });
+  },
+  be() {
+    const s = subject(), c = Kit.pick(COMPS), b = beOf(s);
+    const comp = s.k === 'pl' && c.pl ? c.pl : c.en;
+    return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___ ${comp}.`, ja: `${s.ja}は${c.ja}。`, ans: b, wrong: ['am', 'is', 'are', 'be'],
+      why: WHY[b], whyWrong: [WHY.am, WHY.is, WHY.are], point: `主語「${s.en}」→ ${b}。I は am、1人・1つは is、you と2人以上は are。` });
+  },
+  third() {
+    const s = subject(['3', '3', 'I', 'you', 'pl']), v = Kit.pick(VERBS), past = Math.random() < .2;
+    const ans = past ? v[3] : s.k === '3' ? v[1] : v[0];
+    const time = past ? ' yesterday' : ' every day';
+    const ja = `${s.ja}は${past ? '昨日' : '毎日'}${past ? v[5][2] : v[5][0]}。`;
+    const why = past ? WHY.pastT : s.k === '3' ? WHY.s : WHY.base;
+    const note = !past && s.k === '3' ? (v[0] === 'have' ? ' have は has になる（とくべつ）。' : v[0] === 'study' ? ' study は y を i にかえて es。' : /(ch|sh|o)$/.test(v[0]) ? ` ${v[0]} は es をつける。` : '') : '';
+    return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___${objOf(v)}${time}.`, ja, ans, wrong: [v[0], v[1], v[3], v[2] || 'is'],
+      why, whyWrong: [WHY.s, WHY.base, WHY.pastT], point: `${why.replace(/だから$/, '')} → ${ans}。${note}` });
+  },
+  qn() {
+    const s = subject(['3', '3', 'you', 'pl']), isBe = Math.random() < .35, isQ = Math.random() < .5;
+    if (isBe) {
+      const c = Kit.pick(COMPS), b = beOf(s), comp = s.k === 'pl' && c.pl ? c.pl : c.en;
+      if (isQ) return Q({ lead: '疑問文にしよう', sent: `___ ${s.en === 'I' ? 'I' : s.en} ${comp}?`, ja: `${s.ja}は${c.ja.replace(/。$/, '')}か？`, ans: cap(b), wrong: ['Is', 'Are', 'Do', 'Does'],
+        why: WHY.beQ, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `be動詞の文は、be動詞（${b}）を前に出すと疑問文。Do / Does は使わない。` });
+      const n = b === 'is' ? "isn't" : "aren't";
+      return Q({ lead: '否定文にしよう', sent: `${cap(s.en)} ___ ${comp}.`, ja: `${s.ja}は${c.no}。`, ans: n, wrong: ["isn't", "aren't", "don't", "doesn't"],
+        why: WHY.beQ, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `be動詞の文は、be動詞のあとに not。${b} not → ${n}。` });
+    }
+    const v = Kit.pick(VERBS.filter(x => x[0] !== 'have')), three = s.k === '3';
+    if (isQ) {
+      const a = three ? 'Does' : 'Do';
+      return Q({ lead: '疑問文にしよう', sent: `___ ${s.en} ${v[0]}${objOf(v)}?`, ja: `${s.ja}は${v[5][0].replace(/です$/, 'です').replace(/ます$/, 'ます')}か？`, ans: a, wrong: ['Do', 'Does', 'Is', 'Are'],
+        why: three ? WHY.does : WHY.do, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `一般動詞（${v[0]}）の疑問文は Do / Does を前に。主語が3人称単数なら Does で、動詞は原形（${v[0]}）にもどす。` });
+    }
+    const a = three ? "doesn't" : "don't";
+    return Q({ lead: '否定文にしよう', sent: `${cap(s.en)} ___ ${v[0]}${objOf(v)}.`, ja: `${s.ja}は${neg(v[5][0])}。`, ans: a, wrong: ["don't", "doesn't", "isn't", "aren't"],
+      why: three ? WHY.does : WHY.do, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `一般動詞の否定文は don't / doesn't。主語が3人称単数なら doesn't で、動詞は原形（${v[0]}）のまま。` });
+  },
+  pron() {
+    const m = Kit.pick(MEMBERS), o = Kit.pick(MEMBERS.filter(x => x !== m)), t = R(0, 5);
+    const sets = {
+      he: ['He', 'His', 'Him', 'She'], he2: ['he', 'his', 'him', 'she'], they: ['they', 'their', 'them', 'theirs'], They: ['They', 'Their', 'Them', 'There'],
+    };
+    const T = [
+      { sent: `This is ${m.en}. ___ is a dancer.`, ja: `こちらは${m.name}です。かれはダンサーです。`, ans: 'He', wrong: sets.he, f: 'sub' },
+      { sent: `I like ${m.en}. ___ dance is cool.`, ja: `わたしは${m.name}が好きです。かれのダンスはかっこいいです。`, ans: 'His', wrong: sets.he, f: 'pos' },
+      { sent: `${m.en} is my favorite. I like ___ very much.`, ja: `${m.name}はいちばんの推しです。わたしはかれがとても好きです。`, ans: 'him', wrong: sets.he2, f: 'obj' },
+      { sent: `${m.en} and ${o.en} are friends. ___ are on the stage.`, ja: `${m.name}と${o.name}は友だちです。かれらはステージにいます。`, ans: 'They', wrong: sets.They, f: 'sub' },
+      { sent: `I know ${m.en} and ${o.en}. I like ___ songs.`, ja: `わたしは${m.name}と${o.name}を知っています。かれらの歌が好きです。`, ans: 'their', wrong: sets.they, f: 'pos' },
+      { sent: `${m.en} and ${o.en} are cool. I often watch ___ on TV.`, ja: `${m.name}と${o.name}はかっこいい。わたしはよくテレビでかれらを見ます。`, ans: 'them', wrong: sets.they, f: 'obj' },
+    ][t];
+    return Q(Object.assign({ lead: '（　）に入るのは？', why: WHY[T.f], whyWrong: [WHY.sub, WHY.pos, WHY.obj],
+      point: `${WHY[T.f].replace(/だから$/, '')} → ${T.ans}。he / his / him、they / their / them とセットで覚えよう。` }, T));
+  },
+  late() {
+    const v = Kit.pick(VERBS.filter(x => x[2])), s = subject(), t = R(0, 3);
+    if (t === 0) return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} can ___${objOf(v)} well.`, ja: `${s.ja}はじょうずに${v[5][3]}。`, ans: v[0], wrong: [v[1], v[2], v[3]],
+      why: WHY.can, whyWrong: [WHY.can, WHY.ing, WHY.past, WHY.s], point: `can のあとは原形。主語が${s.en}でも s はつけない → can ${v[0]}。` });
+    if (t === 1) return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ${beOf(s)} ___${objOf(v)} now.`, ja: `${s.ja}は今${v[5][1]}。`, ans: v[2], wrong: [v[0], v[1], v[3]],
+      why: WHY.ing, whyWrong: [WHY.can, WHY.ing, WHY.past, WHY.s], point: `${beOf(s)} があって now（今）→ 進行形。動詞を ing 形に → ${v[2]}。` });
+    if (t === 2) { const b = beOf(s);
+      return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___ ${v[2]}${objOf(v)} now.`, ja: `${s.ja}は今${v[5][1]}。`, ans: b, wrong: ['am', 'is', 'are', 'do'],
+        why: WHY[b], whyWrong: [WHY.am, WHY.is, WHY.are], point: `進行形は be動詞＋ing。be動詞は主語で決まる：「${s.en}」→ ${b}。` }); }
+    return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___${objOf(v)} yesterday.`, ja: `${s.ja}は昨日${v[5][2]}。`, ans: v[3], wrong: [v[0], v[1], v[2]],
+      why: WHY.past, whyWrong: [WHY.can, WHY.ing, WHY.past, WHY.s], point: `yesterday があるので過去形 → ${v[3]}。${/ed$/.test(v[3]) ? 'ed をつける形。' : `${v[0]} → ${v[3]} は形がかわる動詞（不規則動詞）。`}` });
+  },
+};
+function makeQ(kind) {
+  if (kind === 'mix') kind = Kit.pick(['word', 'be', 'third', 'qn', 'pron', 'late']);
+  return GEN[kind]();
+}
+
+/* ---------- 読み上げ ---------- */
+function say(text) {
+  try {
+    if (!Kit.settings.sound || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .85;
+    const v = speechSynthesis.getVoices().find(x => /^en(-|_)US/i.test(x.lang)); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { /* 読み上げできない環境 */ }
+}
+
+/* ---------- 画面 ---------- */
+function paintOshi() {
+  document.documentElement.style.setProperty('--oshi', M().color);
+  $('carNo').textContent = M().car;
+}
+function renderSetup() {
+  paintOshi();
+  $('members').innerHTML = MEMBERS.map((m, i) => `<button class="k-chip mem ${m.light ? 'light' : ''}" data-i="${i}" aria-pressed="${i === pick.m}"><span class="sw" style="background:${m.color}"></span><b>${m.name}</b><small>${m.car}号車</small></button>`).join('');
+  $('subjects').innerHTML = MODES.map(s => `<button class="k-chip subj" data-s="${s.id}" aria-pressed="${s.id === pick.s}"><span>${s.name}</span><small>${E(s.note)}</small></button>`).join('');
+  const b = Kit.getBest('chotokkyu-' + pick.s);
+  $('bestLine').textContent = b == null ? '10駅でライブかいじょうに とうちゃく！ 理由も言えたら ⭐ がもらえるよ' : `このもんだいの最高記録：${b}点（150点満点）`;
+  $('station').innerHTML = `<small>${M().car}号車 ${M().name}号</small>しゅっぱつまえ`;
+}
+$('members').onclick = e => { const b = e.target.closest('button'); if (!b) return; pick.m = +b.dataset.i; Kit.store.set('chotokkyu:pick', pick); Kit.sfx('select'); renderSetup(); };
+$('subjects').onclick = e => { const b = e.target.closest('button'); if (!b) return; pick.s = b.dataset.s; Kit.store.set('chotokkyu:pick', pick); Kit.sfx('select'); renderSetup(); };
+
+/* ---------- 車窓のうごき ---------- */
+let scroll = 0, speed = 30, target = 30;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scene = Kit.loop(dt => {
+  speed += (target - speed) * Math.min(1, dt * 4);
+  scroll += speed * dt;
+  $('hills').style.backgroundPositionX = `${-scroll * 0.3}px`;
+  $('poles').style.backgroundPositionX = `${-scroll * 0.8}px`;
+  $('rail').style.backgroundPositionX = `${-scroll}px`;
+});
+if (!calm) scene.start();
+document.addEventListener('visibilitychange', () => { if (document.hidden) scene.stop(); else if (!calm) scene.start(); });
+let bannerT = 0;
+function banner(text) {
+  document.querySelectorAll('.banner').forEach(b => b.remove());
+  const b = Kit.el(`<div class="banner">${E(text)}</div>`); $('scene').appendChild(b);
+  clearTimeout(bannerT); bannerT = setTimeout(() => b.remove(), 1200);
+}
+function boost(v, ms) { target = v; setTimeout(() => { target = G && G.combo >= 5 ? 160 : G ? 50 : 30; }, ms); }
+
+/* ---------- ゲーム ---------- */
+let G = null, step = 'idle';
+function start() {
+  G = { kind: pick.s, n: 0, score: 0, stars: 0, whyAsked: 0, combo: 0, maxCombo: 0, misses: [], marks: [], recent: [], q: null };
+  $('setup').hidden = true; $('play').hidden = false;
+  Kit.sfx('whoosh'); Kit.keepAwake(true);
+  Kit.music.play({ bpm: 132, type: 'square', vol: 0.03,
+    lead: [659, 0, 784, 0, 880, 784, 659, 0, 587, 0, 659, 0, 523, 0, 0, 0],
+    bass: [165, 0, 165, 0, 196, 0, 196, 0, 147, 0, 147, 0, 131, 0, 131, 0] });
+  banner('しゅっぱつ しんこう！'); target = 50;
+  next();
+}
+function next() {
+  if (G.n >= COURSE) return finish();
+  let q, t = 0;
+  do { q = makeQ(G.kind); t++; } while (G.recent.includes(q.full) && t < 15);
+  G.q = q; G.recent = [q.full, ...G.recent].slice(0, 8);
+  $('qLead').textContent = `${G.n + 1}駅目：${q.lead}`;
+  $('qMain').innerHTML = q.html;
+  $('qJa').textContent = q.ja;
+  $('qJa').hidden = !q.ja;
+  $('answers').className = 'answers';
+  $('answers').innerHTML = q.choices.map(c => `<button class="k-btn" data-a="${E(c)}">${E(c)}</button>`).join('');
+  $('answers').hidden = false; $('explain').hidden = true;
+  step = 'answer'; hud();
+}
+function hud() {
+  $('hScore').textContent = G.score; $('hStar').textContent = G.stars; $('hCombo').textContent = G.combo;
+  $('route').innerHTML = Array.from({ length: COURSE }, (_, i) => `<i class="${G.marks[i] || (i === G.n ? 'now' : '')}"></i>`).join('');
+  const s = G.score;
+  $('station').innerHTML = `<small>${s === 0 ? 'つぎは' : s + '駅目'}</small>${s >= COURSE ? '🎤 ' : ''}${STATIONS[Math.min(s, COURSE)]}`;
+  $('scene').classList.toggle('fast', G.combo >= 5 && !calm);
+}
+function onAnswer(btn) {
+  const q = G.q, ok = btn.dataset.a === q.ans;
+  $('answers').querySelectorAll('button').forEach(b => { b.disabled = true; if (b.dataset.a === q.ans) b.classList.add('ok'); });
+  if (ok) {
+    G.score++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); G.marks[G.n] = 'ok';
+    Kit.sfx(G.combo >= 5 ? 'coin' : 'good'); Kit.vibrate(20); boost(G.combo >= 5 ? 240 : 130, 500);
+    if (G.combo === 5) banner('⚡ 超特急モード！');
+    $('train').classList.add('bump'); setTimeout(() => $('train').classList.remove('bump'), 150);
+  } else {
+    G.combo = 0; G.marks[G.n] = 'ng'; target = 15;
+    G.misses.push(q);
+    btn.classList.add('ng', 'k-shake'); Kit.sfx('bad'); Kit.vibrate([40, 40, 40]);
+  }
+  G.n++; hud();
+  if (ok && q.why) { setTimeout(askWhy, 450); return; }
+  if (ok && q.plain) { say(q.speak); setTimeout(() => { if (G && step === 'wait') next(); }, 900); step = 'wait'; return; }
+  setTimeout(() => showExplain(ok, null), 500);
+  step = 'wait';
+}
+function askWhy() {
+  if (!G) return;
+  const q = G.q; G.whyAsked++;
+  $('qLead').textContent = `正解！ では「なぜ ${q.ans}？」`;
+  $('qMain').innerHTML = q.fullHtml;
+  $('answers').className = 'answers why';
+  $('answers').innerHTML = q.whyChoices.map(c => `<button class="k-btn" data-w="${E(c)}">${E(c)}</button>`).join('');
+  step = 'why';
+}
+function onWhy(btn) {
+  const q = G.q, ok = btn.dataset.w === q.why;
+  $('answers').querySelectorAll('button').forEach(b => { b.disabled = true; if (b.dataset.w === q.why) b.classList.add('ok'); });
+  if (ok) { G.stars++; Kit.sfx('coin'); } else { btn.classList.add('ng'); Kit.sfx('bad'); q.whyMiss = true; G.misses.push(q); }
+  hud(); step = 'wait';
+  setTimeout(() => showExplain(true, ok), 450);
+}
+function showExplain(ok, whyOk) {
+  if (!G) return;
+  const q = G.q;
+  const head = !ok ? `😢 ざんねん。正解は「${q.ans}」` : whyOk === false ? '⭕ 答えは正解。理由をもう一度たしかめよう' : whyOk ? '🌟 正解！ 理由もばっちり' : '⭕ 正解！';
+  $('answers').hidden = true;
+  $('qMain').innerHTML = q.plain ? E(q.sent.replace('___', q.ans)) : q.fullHtml;
+  const ex = $('explain'); ex.hidden = false;
+  ex.innerHTML = `<div class="res">${E(head)}</div>
+    <div class="pt">💡 ${E(q.point)}</div>
+    <div class="k-row"><button class="k-btn is-small sayBtn" id="sayBtn">🔊 英語をきく</button>
+    <button class="k-btn is-sun" id="nextBtn" style="margin-left:auto">${G.n >= COURSE ? 'ゴールへ 🎤' : 'つぎの駅へ ▶'}</button></div>`;
+  $('sayBtn').onclick = () => say(q.plain ? q.speak : q.full);
+  $('nextBtn').onclick = () => { Kit.sfx('tap'); next(); };
+  $('nextBtn').focus({ preventScroll: true });
+  if (!ok) say(q.plain ? q.speak : q.full);
+  step = 'explain';
+}
+$('answers').onclick = e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || !G) return;
+  if (step === 'answer') onAnswer(b); else if (step === 'why') onWhy(b);
+};
+document.addEventListener('keydown', e => {
+  if (!G) return;
+  const n = +e.key;
+  if (n >= 1 && n <= 4 && (step === 'answer' || step === 'why')) { const b = $('answers').children[n - 1]; if (b) $('answers').onclick({ target: b }); }
+  if (e.key === 'Enter' && step === 'explain') { e.preventDefault(); next(); }
+});
+
+function finish(quit) {
+  if (!G) return;
+  const g = G; G = null; step = 'idle';
+  Kit.music.stop(); Kit.keepAwake(false);
+  $('scene').classList.remove('fast'); target = 30;
+  $('play').hidden = true; $('setup').hidden = false;
+  renderSetup();
+  if (quit) return;
+  const pts = g.score * 10 + g.stars * 5;
+  const rec = Kit.best('chotokkyu-' + g.kind, pts);
+  Kit.best('chotokkyu', pts);
+  Kit.sfx('win'); if (g.score === COURSE || (rec.isNew && pts > 0)) Kit.confetti();
+  const m = M(), mode = MODES.find(s => s.id === g.kind);
+  const ann = g.score >= COURSE
+    ? `まもなく、ライブかいじょう です。${m.car}号車 ${m.name}号、とうちゃく！ 全問正解、おめでとう！`
+    : `${m.car}号車 ${m.name}号は「${STATIONS[g.score]}駅」に とうちゃく。ライブかいじょうまで あと${COURSE - g.score}駅！`;
+  const miss = g.misses.length
+    ? `<p style="margin:0;font-weight:700">ふくしゅうしよう</p><ul class="review">${g.misses.map(q => `<li><span>${q.plain ? E(q.sent.replace('___', '→ ' + q.ans)) : q.fullHtml}${q.whyMiss ? '（理由）' : ''}</span><small>💡 ${E(q.point)}</small></li>`).join('')}</ul>`
+    : '<p style="margin:0;font-weight:700">まちがいゼロ！ パーフェクト✨</p>';
+  Kit.modal({
+    title: `${pts}点！${rec.isNew && pts > 0 ? ' 🏆 新記録' : ''}`,
+    body: `<div class="k-stack"><div class="ann">🚄 ${E(ann)}</div>
+      <p style="margin:0">${E(mode.name)}：正解 ${g.score}/${COURSE}駅${g.whyAsked ? `・理由 ⭐${g.stars}/${g.whyAsked}` : ''}・いちばん長いれんぞく ${g.maxCombo}${rec.prev != null ? `・これまでの最高 ${rec.prev}点` : ''}</p>${miss}</div>`,
+    actions: [{ label: 'もんだいをかえる' }, { label: 'もういちど', primary: true, onClick: () => setTimeout(start, 50) }],
+  });
+}
+$('startBtn').onclick = start;
+$('quitBtn').onclick = async () => { if (G && await Kit.ask('とちゅうで おりますか？', 'おりる', 'つづける')) finish(true); };
+
+Kit.bar({ id: 'chotokkyu', title: '🚄 超特急えいごドリル', guard: { active: () => !!G }, help: `
+  <p>推しと もんだいをえらんで しゅっぱつ！ 10駅すすむと ライブかいじょうに とうちゃく。</p>
+  <p>4つから答えをえらぶと、正解なら1駅すすみます（10点）。</p>
+  <p>文法のもんだいは、正解すると<b>「なぜ？」</b>が出ます。理由も正しくえらべたら ⭐（5点）。<b>理由が言えたら、ほんとうにわかっている</b>しょうこです。</p>
+  <p>まちがえたら 解説が出ます。🔊で英文を聞いて、声に出して読んでみよう。</p>
+  <p>5もん れんぞくで正解すると ⚡超特急モード！</p>
+  <p class="k-muted">キーボードなら 1〜4 のキーで答え、Enter で次へ。英文に出てくる話は れんしゅう用の例文です。</p>` });
+renderSetup();
+}
+</script>
+</body>
+</html>
