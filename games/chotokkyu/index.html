@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>超特急えいごドリル</title>
-<meta name="claude:search" content="推しのメンバーカラーの新幹線を走らせる、中学1年生向けの英語ドリルゲーム。4択で正解すると1駅すすみ、文法の問題では「なぜその答え？」の理由もえらんで説明できるように練習する。単語、be動詞、三単現のs、疑問文・否定文、代名詞、can・進行形・過去形から選べて、英文の読み上げと日本語の意味つき。">
+<meta name="claude:search" content="推しのメンバーカラーの新幹線を走らせる、中学1年生向けの英語ドリルゲーム。4択で正解すると1駅すすみ、文法の問題では「なぜその答え？」の理由もえらんで説明できるように練習する。三単現、代名詞、疑問詞の疑問文、現在進行形、冠詞、命令文・Let's・Can you、ならべかえなど期末テスト範囲から選べて、英文の読み上げと日本語の意味つき。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="../../common/kit.css">
 <style>
@@ -75,6 +75,12 @@
   .explain .pt { background: var(--soft); border-radius: 12px; padding: 8px 12px; font-weight: 700; }
   .sayBtn { justify-self: start; }
   .review { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .answers.order { grid-template-columns: 1fr; }
+  .built { min-height: 64px; border: 3px dashed var(--line); border-radius: 16px; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--card); }
+  .built .end { font-size: 1.3rem; }
+  .pool { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .tok { font-size: 1.1rem; min-height: 48px; }
+  .tok:disabled { opacity: .25; }
   .review li { border-bottom: 2px dashed var(--soft); padding: 4px 0; display: grid; }
   .review small { color: var(--muted); font-weight: 700; }
   .ann { background: var(--soft); border-radius: 14px; padding: 10px 14px; font-weight: 700; }
@@ -109,7 +115,7 @@
       <div class="members" id="members"></div>
     </div>
     <div class="k-card k-stack">
-      <span class="k-label">もんだいをえらぶ（中1英語）</span>
+      <span class="k-label">もんだいをえらぶ（📝＝期末テストの範囲）</span>
       <div class="subjects" id="subjects"></div>
     </div>
     <button class="k-btn is-sun is-big is-wide" id="startBtn">🚄 しゅっぱつ しんこう！</button>
@@ -153,13 +159,16 @@ const MEMBERS = [
   { name: 'ハル', en: 'Haru', car: 14, color: '#ff8a3d', ce: 'orange', light: true },
 ];
 const MODES = [
+  { id: 'third', name: '三単現（3人称単数現在）', note: 'plays・doesn’t・Does 〜?', test: true },
+  { id: 'pron', name: '代名詞・持ち主', note: 'he / his / him・mine・Whose', test: true },
+  { id: 'wh', name: '疑問詞の疑問文', note: 'Where・Which・What＋名詞・Whose', test: true },
+  { id: 'prog', name: '現在進行形', note: '肯定・否定・疑問・答え方・ing', test: true },
+  { id: 'art', name: '冠詞 a / an / the', note: '楽器は the・母音は an', test: true },
+  { id: 'imp', name: '命令文・Let’s・Can you', note: 'Don’t 〜・Be 〜・Let’s 〜', test: true },
+  { id: 'order', name: 'ならべかえ', note: '単語をタップして英文をつくる', test: true },
+  { id: 'mix', name: 'テスト範囲ミックス', note: '上の7つをぜんぶまぜて', test: true },
   { id: 'word', name: '単語の意味', note: '英語⇔日本語・号車を英語で' },
-  { id: 'be', name: 'be動詞 am / is / are', note: '主語で決まる' },
-  { id: 'third', name: '三単現の s', note: 'plays・has・studies' },
-  { id: 'qn', name: '疑問文・否定文', note: 'Do / Does・don’t / doesn’t' },
-  { id: 'pron', name: '代名詞', note: 'he / his / him・they / their / them' },
-  { id: 'late', name: 'can・進行形・過去形', note: '後期の文法' },
-  { id: 'mix', name: 'ミックス', note: 'ぜんぶまぜて 力だめし' },
+  { id: 'be', name: 'be動詞 am / is / are', note: 'きほんのふくしゅう' },
 ];
 const COURSE = 10;
 const STATIONS = ['はじまり', 'ひかり', 'あおぞら', 'にじいろ', 'ほしぞら', 'ペンライト', 'ハーモニー', 'ステップ', 'きらめき', 'アンコール', 'ライブかいじょう'];
@@ -205,7 +214,9 @@ const WORDS = [
   ['easy', 'かんたんな'], ['interesting', 'おもしろい'], ['new', '新しい'], ['train', '電車'], ['station', '駅'], ['ticket', 'チケット'],
   ['concert', 'コンサート'], ['stage', 'ステージ'], ['fan', 'ファン'], ['color', '色'], ['Sunday', '日曜日'], ['Monday', '月曜日'],
   ['Tuesday', '火曜日'], ['Wednesday', '水曜日'], ['Thursday', '木曜日'], ['Friday', '金曜日'], ['Saturday', '土曜日'], ['February', '2月'],
-  ['August', '8月'], ['December', '12月'], ['where', 'どこ'], ['when', 'いつ'], ['what', '何'], ['who', 'だれ'], ['how', 'どのように'], ['which', 'どちら'],
+  ['August', '8月'], ['December', '12月'], ['library', '図書館'], ['classroom', '教室'], ['window', 'まど'], ['door', 'ドア'], ['desk', '机'], ['near', '〜の近くに'], ['under', '〜の下に'],
+  ['careful', '注意深い'], ['quiet', '静かな'], ['together', 'いっしょに'], ['sure', 'もちろん・いいよ'], ['clean', 'そうじする'], ['close', '閉める'], ['open', '開ける'],
+  ['whose', 'だれの'], ['mine', 'わたしのもの'], ['yours', 'あなたのもの'], ['hers', 'かのじょのもの'], ['where', 'どこ'], ['when', 'いつ'], ['what', '何'], ['who', 'だれ'], ['how', 'どのように'], ['which', 'どちら'],
 ];
 const NUMS = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 7: 'seven', 11: 'eleven', 12: 'twelve', 13: 'thirteen', 14: 'fourteen' };
 const NUM_TRAPS = ['forty', 'thirty', 'fifteen', 'twenty', 'eight', 'nine', 'ten', 'six', 'one', 'fourty', 'tweleve'];
@@ -214,15 +225,23 @@ const COLOR_WORDS = ['blue', 'purple', 'green', 'red', 'white', 'brown', 'orange
 /* 理由の文（「なぜ？」で えらぶ） */
 const WHY = {
   am: '主語が I だから', is: '主語が1人・1つ（I と you 以外）だから', are: '主語が you か、2人以上だから',
-  s: '主語が3人称単数（I・you 以外の1人）で、ふだんのことだから', base: '主語が I・you・2人以上だから s はつけない', pastT: '昨日のこと（過去）だから',
-  does: 'ふつうの動詞（一般動詞）の文で、主語が3人称単数だから', do: 'ふつうの動詞（一般動詞）の文で、主語が I・you・2人以上だから', beQ: 'be動詞の文（〜です・〜にいる）だから',
-  sub: '「〜は」の形（主語）だから', pos: '「〜の」の形（持ち主）だから', obj: '「〜を・〜に」の形（動詞や前置詞のあと）だから',
-  can: 'can のあとは 動詞の原形（もとの形）だから', ing: 'be動詞＋ing で「今〜している」の文だから', past: 'yesterday（昨日）など 過去のことだから',
+  s: '主語が3人称単数（I・you 以外の1人）で、ふだんのことだから', base: '主語が I・you・2人以上だから s はつけない', ing0: '「今〜している」の文だから',
+  does: 'ふつうの動詞（一般動詞）の文で、主語が3人称単数だから', do: 'ふつうの動詞（一般動詞）の文で、主語が I・you・2人以上だから', beQ: 'be動詞の文（〜です・〜にいる・〜している）だから',
+  doesBase: 'does / doesn’t のあとは 動詞の原形（s をつけない形）だから',
+  sub: '「〜は」の形（主語）だから', pos: '「〜の」の形（持ち主）だから', obj: '「〜を・〜に」の形（動詞や前置詞のあと）だから', mine: '「〜のもの」の形（1語で 名詞のかわり）だから',
+  ing: 'be動詞＋ing で「今〜している」の文だから', progNeg: '進行形の否定文は be動詞のあとに not をおくから', progQ: '進行形の疑問文は be動詞を主語の前に出すから',
+  ansBe: 'be動詞（Are / Is）で聞かれたら be動詞で答えるから', ansDo: 'do / does で聞かれたら do / does で答えるから',
+  where: '「どこ」をたずねる文だから', which: '「A と B の どちら」をたずねる文だから', whatN: '「何の〜」とたずねる文（What＋名詞）だから', whose: '「だれの」と持ち主をたずねる文だから',
+  who: '「だれ」をたずねる文だから', whatT: '「何時」をたずねる文だから',
+  a: 'はじめて出てくる1つのもので、子音の音で始まるから', an: 'はじめて出てくる1つのもので、母音（ア・イ・ウ・エ・オ）の音で始まるから',
+  the: '楽器・2回目に出てくるもの・1つしかないもの だから', none: 'スポーツ・教科・食事の名前には a も the もつけないから',
+  impBe: '命令文は 動詞の原形で始める。be動詞の原形は be だから', dont: '「〜してはいけない」は Don’t＋動詞の原形 だから', lets: '「〜しよう」は Let’s＋動詞の原形 だから',
+  canYou: '「〜してくれる？」とお願いするときは Can you 〜? だから', impBase: '命令文・Let’s・Don’t のあとは 動詞の原形 だから',
 };
 
-let pick = Object.assign({ m: 0, s: 'be' }, Kit.store.get('chotokkyu:pick', {}));
+let pick = Object.assign({ m: 0, s: 'third' }, Kit.store.get('chotokkyu:pick', {}));
 if (!MEMBERS[pick.m]) pick.m = 0;
-if (!MODES.some(s => s.id === pick.s)) pick.s = 'be';
+if (!MODES.some(s => s.id === pick.s)) pick.s = 'third';
 const M = () => MEMBERS[pick.m];
 
 /* ---------- 文づくり ---------- */
@@ -253,6 +272,9 @@ function Q(o) {
   return o;
 }
 
+const misspell = v => /e$/.test(v[0]) || /(run|swim)$/.test(v[0]) ? v[0] + 'ing' : v[3];
+const ingNote = v => /e$/.test(v[0]) && v[2] === v[0].slice(0, -1) + 'ing' ? `${v[0]} は e をとって ing → ${v[2]}。` : v[2] === v[0] + v[0].slice(-1) + 'ing' ? `${v[0]} は さいごの文字を かさねて ing → ${v[2]}。` : '';
+const pron3 = s => s.k === 'I' ? 'I' : s.k === 'you' ? 'I' : s.k === 'pl' ? 'they' : /she|sister|Emi/.test(s.en) ? 'she' : 'he';
 const GEN = {
   word() {
     const r = Math.random();
@@ -278,66 +300,159 @@ const GEN = {
       why: WHY[b], whyWrong: [WHY.am, WHY.is, WHY.are], point: `主語「${s.en}」→ ${b}。I は am、1人・1つは is、you と2人以上は are。` });
   },
   third() {
-    const s = subject(['3', '3', 'I', 'you', 'pl']), v = Kit.pick(VERBS), past = Math.random() < .2;
-    const ans = past ? v[3] : s.k === '3' ? v[1] : v[0];
-    const time = past ? ' yesterday' : ' every day';
-    const ja = `${s.ja}は${past ? '昨日' : '毎日'}${past ? v[5][2] : v[5][0]}。`;
-    const why = past ? WHY.pastT : s.k === '3' ? WHY.s : WHY.base;
-    const note = !past && s.k === '3' ? (v[0] === 'have' ? ' have は has になる（とくべつ）。' : v[0] === 'study' ? ' study は y を i にかえて es。' : /(ch|sh|o)$/.test(v[0]) ? ` ${v[0]} は es をつける。` : '') : '';
-    return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___${objOf(v)}${time}.`, ja, ans, wrong: [v[0], v[1], v[3], v[2] || 'is'],
-      why, whyWrong: [WHY.s, WHY.base, WHY.pastT], point: `${why.replace(/だから$/, '')} → ${ans}。${note}` });
-  },
-  qn() {
-    const s = subject(['3', '3', 'you', 'pl']), isBe = Math.random() < .35, isQ = Math.random() < .5;
-    if (isBe) {
-      const c = Kit.pick(COMPS), b = beOf(s), comp = s.k === 'pl' && c.pl ? c.pl : c.en;
-      if (isQ) return Q({ lead: '疑問文にしよう', sent: `___ ${s.en === 'I' ? 'I' : s.en} ${comp}?`, ja: `${s.ja}は${c.ja.replace(/。$/, '')}か？`, ans: cap(b), wrong: ['Is', 'Are', 'Do', 'Does'],
-        why: WHY.beQ, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `be動詞の文は、be動詞（${b}）を前に出すと疑問文。Do / Does は使わない。` });
-      const n = b === 'is' ? "isn't" : "aren't";
-      return Q({ lead: '否定文にしよう', sent: `${cap(s.en)} ___ ${comp}.`, ja: `${s.ja}は${c.no}。`, ans: n, wrong: ["isn't", "aren't", "don't", "doesn't"],
-        why: WHY.beQ, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `be動詞の文は、be動詞のあとに not。${b} not → ${n}。` });
+    const s = subject(['3', '3', '3', 'I', 'you', 'pl']), v = Kit.pick(VERBS), three = s.k === '3', t = R(0, 5);
+    const sp = !three ? '' : v[0] === 'have' ? ' have は has になる（とくべつ）。' : v[0] === 'study' ? ' study は y を i にかえて es。' : /(ch|sh|o)$/.test(v[0]) ? ` ${v[0]} は es をつける。` : '';
+    if (t <= 1) {
+      const ans = three ? v[1] : v[0];
+      return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___${objOf(v)} every day.`, ja: `${s.ja}は毎日${v[5][0]}。`, ans, wrong: [v[0], v[1], v[2] || 'to ' + v[0], v[3]],
+        why: three ? WHY.s : WHY.base, whyWrong: [WHY.s, WHY.base, WHY.ing0], point: `${(three ? WHY.s : WHY.base).replace(/だから$/, '')} → ${ans}。${sp}` });
     }
-    const v = Kit.pick(VERBS.filter(x => x[0] !== 'have')), three = s.k === '3';
-    if (isQ) {
+    if (t === 2) {
+      const a = three ? "doesn't" : "don't";
+      return Q({ lead: '否定文にしよう', sent: `${cap(s.en)} ___ ${v[0]}${objOf(v)}.`, ja: `${s.ja}は${neg(v[5][0])}。`, ans: a, wrong: ["don't", "doesn't", "isn't", "aren't"],
+        why: three ? WHY.does : WHY.do, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `一般動詞の否定文は don't / doesn't＋動詞の原形。主語が3人称単数なら doesn't。` });
+    }
+    if (t === 3) {
+      const m = subject(['3']);
+      return Q({ lead: '（　）に入るのは？', sent: `${cap(m.en)} doesn't ___${objOf(v)}.`, ja: `${m.ja}は${neg(v[5][0])}。`, ans: v[0], wrong: [v[0], v[1], v[2] || 'to ' + v[0], v[3]],
+        why: WHY.doesBase, whyWrong: [WHY.doesBase, WHY.s, WHY.ing0], point: `doesn't のあとは原形。${v[1]} ではなく ${v[0]}。s は does の方についている。` });
+    }
+    if (t === 4) {
       const a = three ? 'Does' : 'Do';
-      return Q({ lead: '疑問文にしよう', sent: `___ ${s.en} ${v[0]}${objOf(v)}?`, ja: `${s.ja}は${v[5][0].replace(/です$/, 'です').replace(/ます$/, 'ます')}か？`, ans: a, wrong: ['Do', 'Does', 'Is', 'Are'],
-        why: three ? WHY.does : WHY.do, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `一般動詞（${v[0]}）の疑問文は Do / Does を前に。主語が3人称単数なら Does で、動詞は原形（${v[0]}）にもどす。` });
+      return Q({ lead: '疑問文にしよう', sent: `___ ${s.en} ${v[0]}${objOf(v)}?`, ja: `${s.ja}は${v[5][0]}か？`, ans: a, wrong: ['Do', 'Does', 'Is', 'Are'],
+        why: three ? WHY.does : WHY.do, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `一般動詞の疑問文は Do / Does を前に。主語が3人称単数なら Does で、動詞は原形（${v[0]}）。` });
     }
-    const a = three ? "doesn't" : "don't";
-    return Q({ lead: '否定文にしよう', sent: `${cap(s.en)} ___ ${v[0]}${objOf(v)}.`, ja: `${s.ja}は${neg(v[5][0])}。`, ans: a, wrong: ["don't", "doesn't", "isn't", "aren't"],
-      why: three ? WHY.does : WHY.do, whyWrong: [WHY.does, WHY.do, WHY.beQ], point: `一般動詞の否定文は don't / doesn't。主語が3人称単数なら doesn't で、動詞は原形（${v[0]}）のまま。` });
+    const m = subject(['3']), p = pron3(m);
+    return Q({ lead: '答えの文を完成させよう', sent: `Does ${m.en} ${v[0]}${objOf(v)}? — Yes, ${p} ___.`, ja: `${m.ja}は${v[5][0]}か？ ― はい、${p === 'she' ? 'かのじょ' : 'かれ'}は${v[5][0].replace(/ます$/, 'ます').replace(/です$/, 'です')}。`, ans: 'does', wrong: ['does', 'do', 'is', v[1]],
+      why: WHY.ansDo, whyWrong: [WHY.ansDo, WHY.ansBe, WHY.s], point: `Does 〜? には does で答える：Yes, ${p} does. / No, ${p} doesn't.` });
   },
   pron() {
-    const m = Kit.pick(MEMBERS), o = Kit.pick(MEMBERS.filter(x => x !== m)), t = R(0, 5);
-    const sets = {
-      he: ['He', 'His', 'Him', 'She'], he2: ['he', 'his', 'him', 'she'], they: ['they', 'their', 'them', 'theirs'], They: ['They', 'Their', 'Them', 'There'],
-    };
+    const m = Kit.pick(MEMBERS), o = Kit.pick(MEMBERS.filter(x => x !== m)), t = R(0, 9);
+    const he = ['He', 'His', 'Him', 'She'], he2 = ['he', 'his', 'him', 'she'], they = ['they', 'their', 'them', 'theirs'], They = ['They', 'Their', 'Them', 'There'];
     const T = [
-      { sent: `This is ${m.en}. ___ is a dancer.`, ja: `こちらは${m.name}です。かれはダンサーです。`, ans: 'He', wrong: sets.he, f: 'sub' },
-      { sent: `I like ${m.en}. ___ dance is cool.`, ja: `わたしは${m.name}が好きです。かれのダンスはかっこいいです。`, ans: 'His', wrong: sets.he, f: 'pos' },
-      { sent: `${m.en} is my favorite. I like ___ very much.`, ja: `${m.name}はいちばんの推しです。わたしはかれがとても好きです。`, ans: 'him', wrong: sets.he2, f: 'obj' },
-      { sent: `${m.en} and ${o.en} are friends. ___ are on the stage.`, ja: `${m.name}と${o.name}は友だちです。かれらはステージにいます。`, ans: 'They', wrong: sets.They, f: 'sub' },
-      { sent: `I know ${m.en} and ${o.en}. I like ___ songs.`, ja: `わたしは${m.name}と${o.name}を知っています。かれらの歌が好きです。`, ans: 'their', wrong: sets.they, f: 'pos' },
-      { sent: `${m.en} and ${o.en} are cool. I often watch ___ on TV.`, ja: `${m.name}と${o.name}はかっこいい。わたしはよくテレビでかれらを見ます。`, ans: 'them', wrong: sets.they, f: 'obj' },
+      { sent: `This is ${m.en}. ___ is a dancer.`, ja: `こちらは${m.name}です。かれはダンサーです。`, ans: 'He', wrong: he, f: 'sub' },
+      { sent: `I like ${m.en}. ___ dance is cool.`, ja: `わたしは${m.name}が好きです。かれのダンスはかっこいいです。`, ans: 'His', wrong: he, f: 'pos' },
+      { sent: `${m.en} is my favorite. I like ___ very much.`, ja: `${m.name}はいちばんの推しです。わたしはかれがとても好きです。`, ans: 'him', wrong: he2, f: 'obj' },
+      { sent: `${m.en} and ${o.en} are friends. ___ are on the stage.`, ja: `${m.name}と${o.name}は友だちです。かれらはステージにいます。`, ans: 'They', wrong: They, f: 'sub' },
+      { sent: `I know ${m.en} and ${o.en}. I like ___ songs.`, ja: `わたしは${m.name}と${o.name}を知っています。かれらの歌が好きです。`, ans: 'their', wrong: they, f: 'pos' },
+      { sent: `${m.en} and ${o.en} are cool. I often watch ___ on TV.`, ja: `${m.name}と${o.name}はかっこいい。わたしはよくテレビでかれらを見ます。`, ans: 'them', wrong: they, f: 'obj' },
+      { sent: `This is Emi. I play tennis with ___.`, ja: `こちらはエミです。わたしはかのじょとテニスをします。`, ans: 'her', wrong: ['she', 'her', 'hers', 'he'], f: 'obj' },
+      { sent: `Whose pen is this? — It's ___.`, ja: `これはだれのペンですか？ ― わたしのものです。`, ans: 'mine', wrong: ['mine', 'my', 'me', 'I'], f: 'mine' },
+      { sent: `Is this your bag? — Yes, it's ___ bag.`, ja: `これはあなたのかばんですか？ ― はい、わたしのかばんです。`, ans: 'my', wrong: ['my', 'mine', 'me', 'I'], f: 'pos' },
+      { sent: `Whose cap is this? — It's ___.`, ja: `これはだれのぼうしですか？ ― ${m.name}のものです。`, ans: `${m.en}'s`, wrong: [`${m.en}'s`, m.en, 'his', 'him'], f: 'mine' },
     ][t];
-    return Q(Object.assign({ lead: '（　）に入るのは？', why: WHY[T.f], whyWrong: [WHY.sub, WHY.pos, WHY.obj],
-      point: `${WHY[T.f].replace(/だから$/, '')} → ${T.ans}。he / his / him、they / their / them とセットで覚えよう。` }, T));
+    return Q(Object.assign({ lead: '（　）に入るのは？', why: WHY[T.f], whyWrong: [WHY.sub, WHY.pos, WHY.obj, WHY.mine],
+      point: `${WHY[T.f].replace(/だから$/, '')} → ${T.ans}。I / my / me / mine、he / his / him / his、she / her / her / hers、they / their / them / theirs とセットで覚えよう。` }, T));
   },
-  late() {
-    const v = Kit.pick(VERBS.filter(x => x[2])), s = subject(), t = R(0, 3);
-    if (t === 0) return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} can ___${objOf(v)} well.`, ja: `${s.ja}はじょうずに${v[5][3]}。`, ans: v[0], wrong: [v[1], v[2], v[3]],
-      why: WHY.can, whyWrong: [WHY.can, WHY.ing, WHY.past, WHY.s], point: `can のあとは原形。主語が${s.en}でも s はつけない → can ${v[0]}。` });
-    if (t === 1) return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ${beOf(s)} ___${objOf(v)} now.`, ja: `${s.ja}は今${v[5][1]}。`, ans: v[2], wrong: [v[0], v[1], v[3]],
-      why: WHY.ing, whyWrong: [WHY.can, WHY.ing, WHY.past, WHY.s], point: `${beOf(s)} があって now（今）→ 進行形。動詞を ing 形に → ${v[2]}。` });
-    if (t === 2) { const b = beOf(s);
-      return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___ ${v[2]}${objOf(v)} now.`, ja: `${s.ja}は今${v[5][1]}。`, ans: b, wrong: ['am', 'is', 'are', 'do'],
-        why: WHY[b], whyWrong: [WHY.am, WHY.is, WHY.are], point: `進行形は be動詞＋ing。be動詞は主語で決まる：「${s.en}」→ ${b}。` }); }
-    return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___${objOf(v)} yesterday.`, ja: `${s.ja}は昨日${v[5][2]}。`, ans: v[3], wrong: [v[0], v[1], v[2]],
-      why: WHY.past, whyWrong: [WHY.can, WHY.ing, WHY.past, WHY.s], point: `yesterday があるので過去形 → ${v[3]}。${/ed$/.test(v[3]) ? 'ed をつける形。' : `${v[0]} → ${v[3]} は形がかわる動詞（不規則動詞）。`}` });
+  wh() {
+    const m = Kit.pick(MEMBERS), o = Kit.pick(MEMBERS.filter(x => x !== m)), t = R(0, 10);
+    const W4 = ['Where', 'What', 'Who', 'Which', 'Whose', 'When'];
+    const sports = [['sport', 'tennis', 'テニス', 'スポーツ'], ['color', 'blue', '青', '色'], ['food', 'curry', 'カレー', '食べ物'], ['subject', 'English', '英語', '教科']];
+    const sp = Kit.pick(sports);
+    const T = [
+      { sent: `___ is the station? — It's near the park.`, ja: '駅はどこですか？ ― 公園の近くです。', ans: 'Where', wrong: W4, f: 'where' },
+      { sent: `___ is my bag? — It's on the desk.`, ja: 'わたしのかばんはどこですか？ ― 机の上です。', ans: 'Where', wrong: W4, f: 'where' },
+      { sent: `___ do you like, dogs or cats? — I like cats.`, ja: '犬とねこ、どちらが好きですか？ ― ねこが好きです。', ans: 'Which', wrong: W4, f: 'which' },
+      { sent: `Which ___ ${m.en} want, tea or juice? — He wants juice.`, ja: `${m.name}は紅茶とジュースのどちらがほしいですか？ ― ジュースです。`, ans: 'does', wrong: ['do', 'does', 'is', 'are'], f: 'does' },
+      { sent: `What ___ do you like? — I like ${sp[1]}.`, ja: `あなたは何の${sp[3]}が好きですか？ ― ${sp[2]}が好きです。`, ans: sp[0], wrong: sports.map(x => x[0]), f: 'whatN' },
+      { sent: `___ bag is this? — It's ${m.en}'s.`, ja: `これはだれのかばんですか？ ― ${m.name}のものです。`, ans: 'Whose', wrong: W4, f: 'whose' },
+      { sent: `Whose shoes ___ these? — They're mine.`, ja: 'これらはだれのくつですか？ ― わたしのものです。', ans: 'are', wrong: ['is', 'are', 'do', 'does'], f: 'are' },
+      { sent: `___ is that boy? — He is ${o.en}.`, ja: `あの男の子はだれですか？ ― ${o.name}です。`, ans: 'Who', wrong: W4, f: 'who' },
+      { sent: `___ time is it? — It's seven.`, ja: '何時ですか？ ― 7時です。', ans: 'What', wrong: W4, f: 'whatT' },
+      { sent: `Where ___ ${m.en} practice? — He practices in the studio.`, ja: `${m.name}はどこで練習しますか？ ― スタジオで練習します。`, ans: 'does', wrong: ['do', 'does', 'is', 'are'], f: 'does' },
+      { sent: `What ___ ${m.en} doing now? — He is dancing.`, ja: `${m.name}は今何をしていますか？ ― おどっています。`, ans: 'is', wrong: ['do', 'does', 'is', 'are'], f: 'beQ' },
+    ][t];
+    const set = ['does', 'are', 'beQ'].includes(T.f) ? [WHY.does, WHY.do, WHY.beQ] : [WHY.where, WHY.which, WHY.whatN, WHY.whose, WHY.who, WHY.whatT];
+    const why = T.f === 'are' ? WHY.beQ : WHY[T.f];
+    return Q(Object.assign({ lead: '（　）に入るのは？', why, whyWrong: set,
+      point: { where: 'Where＝どこ。Where is 〜? の答えは It\'s 〜.（場所）', which: 'Which＝どちら。「A or B」がついたら Which。', whatN: `What＋名詞＝何の〜。答えが「${sp[2]}」なので What ${sp[0]}。`,
+        whose: 'Whose＝だれの。Whose＋名詞＋is 〜? の答えは It\'s 〜\'s. や mine など。', who: 'Who＝だれ。', whatT: 'What time＝何時。', does: `疑問詞のあとも、主語が3人称単数の一般動詞の文は does。動詞は原形のまま。`,
+        are: 'shoes（くつ）と these は2つ以上なので are。', beQ: 'doing（〜している）があるので進行形。主語が1人なので is。' }[T.f] }, T));
+  },
+  prog() {
+    const v = Kit.pick(VERBS.filter(x => x[2])), s = subject(), b = beOf(s), t = R(0, 5);
+    const nt = b === 'am' ? 'am not' : b === 'is' ? "isn't" : "aren't";
+    if (t <= 1) return Q({ lead: '（　）に入る正しい形は？', sent: `${cap(s.en)} ${b} ___${objOf(v)} now.`, ja: `${s.ja}は今${v[5][1]}。`, ans: v[2], wrong: [v[2], v[0], v[1], misspell(v)],
+      why: WHY.ing, whyWrong: [WHY.ing, WHY.s, WHY.base], point: `be動詞＋ing＝今〜している。${ingNote(v)}` });
+    if (t === 2) return Q({ lead: '（　）に入るのは？', sent: `${cap(s.en)} ___ ${v[2]}${objOf(v)} now.`, ja: `${s.ja}は今${v[5][1]}。`, ans: b, wrong: ['am', 'is', 'are', 'do'],
+      why: WHY[b], whyWrong: [WHY.am, WHY.is, WHY.are], point: `進行形は be動詞＋ing。be動詞は主語で決まる：「${s.en}」→ ${b}。` });
+    const m = subject(['3', 'pl']), mb = beOf(m), mn = mb === 'is' ? "isn't" : "aren't";
+    if (t === 3) return Q({ lead: '否定文にしよう', sent: `${cap(m.en)} ___ ${v[2]}${objOf(v)} now.`, ja: `${m.ja}は今${v[5][1].replace(/います$/, 'いません')}。`, ans: mn, wrong: ["isn't", "aren't", "doesn't", "don't"],
+      why: WHY.progNeg, whyWrong: [WHY.progNeg, WHY.does, WHY.do], point: `進行形の否定文は be動詞＋not＋ing。doesn't は使わない → ${mn} ${v[2]}。` });
+    if (t === 4) return Q({ lead: '疑問文にしよう', sent: `___ ${m.en} ${v[2]}${objOf(v)} now?`, ja: `${m.ja}は今${v[5][1]}か？`, ans: cap(mb), wrong: ['Is', 'Are', 'Does', 'Do'],
+      why: WHY.progQ, whyWrong: [WHY.progQ, WHY.does, WHY.do], point: `進行形の疑問文は be動詞を前に → ${cap(mb)} ${m.en} ${v[2]} 〜? 答えは Yes, ${pron3(m)} ${mb}. / No, ${pron3(m)} ${mn}.` });
+    const p = pron3(m);
+    return Q({ lead: '答えの文を完成させよう', sent: `${cap(mb)} ${m.en} ${v[2]}${objOf(v)} now? — No, ${p} ___.`, ja: `${m.ja}は今${v[5][1]}か？ ― いいえ、${v[5][1].replace(/います$/, 'いません')}。`, ans: mn, wrong: [mn, "doesn't", "don't", mn === "isn't" ? "aren't" : "isn't"],
+      why: WHY.ansBe, whyWrong: [WHY.ansBe, WHY.ansDo, WHY.s], point: `${cap(mb)} 〜? と be動詞で聞かれたら be動詞で答える → No, ${p} ${mn}.` });
+  },
+  art() {
+    const m = Kit.pick(MEMBERS);
+    const T = Kit.pick([
+      [`I have ___ apple.`, 'わたしはりんごを1つ持っています。', 'an', 'an', 'apple は ア の音 → an apple。'],
+      [`${m.en} eats ___ egg every morning.`, `${m.name}は毎朝たまごを1つ食べます。`, 'an', 'an', 'egg は エ の音 → an egg。'],
+      [`She is ___ English teacher.`, 'かのじょは英語の先生です。', 'an', 'an', 'English は イ の音で始まる → an English teacher。'],
+      [`This is ___ old train.`, 'これは古い電車です。', 'an', 'an', 'old は オ の音 → an old train。a か an かは すぐあとの単語の音で決まる。'],
+      [`I have ___ dog.`, 'わたしは犬を1ぴき飼っています。', 'a', 'a', 'dog は子音（ド）で始まる → a dog。'],
+      [`${m.en} is ___ dancer.`, `${m.name}はダンサーです。`, 'a', 'a', '1人のダンサー → a dancer。'],
+      [`This is ___ uniform.`, 'これは制服です。', 'a', 'a', 'uniform は u でも「ユ」の音（子音）→ a uniform。文字ではなく音で決まる。'],
+      [`${m.en} plays ___ guitar.`, `${m.name}はギターをひきます。`, 'the', 'the', '楽器をひくときは the → play the guitar / play the piano。'],
+      [`Let's play ___ piano.`, 'ピアノをひこう。', 'the', 'the', '楽器には the → play the piano。'],
+      [`I have a cat. ___ cat is very cute.`, 'わたしはねこを飼っています。そのねこはとてもかわいいです。', 'The', 'the', '2回目に出てくるもの（さっき言ったそのねこ）は the。'],
+      [`Look at ___ moon. It's beautiful.`, '月を見て。きれいだよ。', 'the', 'the', '月や太陽のように1つしかないものは the → the moon / the sun。'],
+      [`${m.en} plays ___ soccer.`, `${m.name}はサッカーをします。`, '×', 'none', 'スポーツには a も the もつけない → play soccer。楽器（the）とのちがいに注意。'],
+      [`I study ___ English every day.`, 'わたしは毎日英語を勉強します。', '×', 'none', '教科には a も the もつけない → study English。'],
+      [`Let's eat ___ lunch.`, 'お昼ごはんを食べよう。', '×', 'none', '食事（breakfast・lunch・dinner）には ふつう a も the もつけない。'],
+    ]);
+    const cappd = /^___/.test(T[0]);
+    const opts = cappd ? ['A', 'An', 'The', '×'] : ['a', 'an', 'the', '×'];
+    return Q({ lead: '（　）に入るのは？（なにも入らないときは ×）', sent: T[0], ja: T[1], ans: T[2], wrong: opts,
+      why: WHY[T[3]], whyWrong: [WHY.a, WHY.an, WHY.the, WHY.none], point: T[4] });
+  },
+  imp() {
+    const m = Kit.pick(MEMBERS), v = Kit.pick(VERBS.filter(x => x[2] && x[0] !== 'like'));
+    const T = Kit.pick([
+      [`___ quiet in the library.`, '図書館では静かにしなさい。', 'Be', ['Be', 'Are', 'Is', "Don't"], 'impBe', '命令文は動詞の原形で始める。is / are の原形は be → Be quiet.'],
+      [`___ careful, ${m.en}!`, `${m.name}、気をつけて！`, 'Be', ['Be', 'Are', 'Is', 'Let'], 'impBe', 'Be careful. は「気をつけて」。命令文は原形 be で始める。'],
+      [`___ run in the classroom.`, '教室で走ってはいけません。', "Don't", ["Don't", "Doesn't", 'Not', "Isn't"], 'dont', '「〜してはいけない」は Don\'t＋動詞の原形。主語がないので doesn\'t は使わない。'],
+      [`Don't ___ here.`, 'ここで泳いではいけません。', 'swim', ['swim', 'swims', 'swimming', 'to swim'], 'impBase', 'Don\'t のあとは原形 → Don\'t swim.'],
+      [`___ ${v[0]}${objOf(v)} together!`, `いっしょに${v[5][0].replace(/ます$/, 'ましょう').replace(/です$/, 'でしょう')}！`, "Let's", ["Let's", 'Let', 'Do', 'Are'], 'lets', '「〜しよう」は Let\'s＋動詞の原形。'],
+      [`Let's ___ to the concert.`, 'コンサートに行こう。', 'go', ['go', 'goes', 'going', 'went'], 'impBase', 'Let\'s のあとは原形 → Let\'s go.'],
+      [`___ you help me? — Sure.`, '手伝ってくれる？ ― いいよ。', 'Can', ['Can', 'Do', 'Are', 'Is'], 'canYou', 'Can you 〜? ＝「〜してくれる？」（お願い）。答えは Sure. / OK. / Sorry, I can\'t.'],
+      [`Can you open the window? — ___`, 'まどを開けてくれる？ ― いいよ。', 'Sure.', ['Sure.', 'Yes, I do.', "No, I'm not.", 'Yes, it is.'], 'canYou', 'お願いの Can you 〜? には Sure.（いいよ）や All right. で答える。'],
+      [`Please ___ the door.`, 'ドアを閉めてください。', 'close', ['close', 'closes', 'closing', 'to close'], 'impBase', 'Please がついても命令文。動詞は原形 → Please close the door.'],
+      [`${m.en}, ___ your room.`, `${m.name}、部屋をそうじしなさい。`, 'clean', ['clean', 'cleans', 'cleaning', 'is clean'], 'impBase', '名前で呼びかけても命令文は原形 → clean。'],
+    ]);
+    return Q({ lead: '（　）に入るのは？', sent: T[0], ja: T[1], ans: T[2], wrong: T[3],
+      why: WHY[T[4]], whyWrong: [WHY.impBe, WHY.dont, WHY.lets, WHY.canYou, WHY.impBase], point: T[5] });
+  },
+  order() {
+    const m = Kit.pick(MEMBERS), o = Kit.pick(MEMBERS.filter(x => x !== m));
+    const T = Kit.pick([
+      [`What sport does ${m.en} play?`, `${m.name}は何のスポーツをしますか。`, 'What＋名詞（何の〜）を先頭に、そのあとは does＋主語＋原形。'],
+      [`${m.en} does not like coffee.`, `${m.name}はコーヒーが好きではありません。`, '3単現の否定文：主語＋does not＋動詞の原形（likes ではなく like）。'],
+      [`My brother doesn't play the guitar.`, 'わたしの兄はギターをひきません。', 'doesn\'t＋原形。楽器には the。'],
+      [`Is ${m.en} dancing now?`, `${m.name}は今おどっていますか。`, '進行形の疑問文：Is＋主語＋ing 〜?'],
+      [`${m.en} is not cooking dinner.`, `${m.name}は夕食を作っていません。`, '進行形の否定文：主語＋is not＋ing。'],
+      [`What are you doing now?`, 'あなたは今何をしていますか。', 'What＋進行形の疑問文（are you doing）。'],
+      [`Whose bag is this?`, 'これはだれのかばんですか。', 'Whose＋名詞（だれの〜）を先頭に、そのあと is this。'],
+      [`Whose pen is that?`, 'あれはだれのペンですか。', 'Whose＋名詞＋is＋that。'],
+      [`Where is the station?`, '駅はどこですか。', 'Where（どこ）＋is＋主語。'],
+      [`Which do you like, dogs or cats?`, '犬とねこでは、どちらが好きですか。', 'Which（どちら）＋do you like、のあとに A or B。'],
+      [`Don't run in the classroom.`, '教室で走ってはいけません。', '否定の命令文：Don\'t＋動詞の原形。'],
+      [`Let's sing together.`, 'いっしょに歌おう。', 'Let\'s＋動詞の原形。'],
+      [`Can you help me?`, '手伝ってくれますか。', 'Can you＋動詞の原形 〜?（お願い）'],
+      [`Does ${m.en} study English every day?`, `${m.name}は毎日英語を勉強しますか。`, 'Does＋主語＋原形（studies ではなく study）。'],
+      [`${m.en} and ${o.en} are practicing now.`, `${m.name}と${o.name}は今練習しています。`, '2人なので are＋ing。'],
+    ]);
+    const end = T[0].slice(-1), body = T[0].slice(0, -1);
+    const tokens = body.split(' ');
+    let pool; do { pool = Kit.shuffle(tokens); } while (tokens.length > 2 && pool.join(' ') === body);
+    return { order: true, lead: 'ならべかえて英文にしよう', ja: T[1], tokens, pool, end, ans: T[0], full: T[0], point: T[2],
+      html: E(T[1]), fullHtml: `<mark>${E(T[0])}</mark>`, sent: T[0] };
   },
 };
 function makeQ(kind) {
-  if (kind === 'mix') kind = Kit.pick(['word', 'be', 'third', 'qn', 'pron', 'late']);
+  if (kind === 'mix') kind = Kit.pick(['third', 'third', 'pron', 'wh', 'wh', 'prog', 'prog', 'art', 'imp', 'order']);
   return GEN[kind]();
 }
 
@@ -360,7 +475,7 @@ function paintOshi() {
 function renderSetup() {
   paintOshi();
   $('members').innerHTML = MEMBERS.map((m, i) => `<button class="k-chip mem ${m.light ? 'light' : ''}" data-i="${i}" aria-pressed="${i === pick.m}"><span class="sw" style="background:${m.color}"></span><b>${m.name}</b><small>${m.car}号車</small></button>`).join('');
-  $('subjects').innerHTML = MODES.map(s => `<button class="k-chip subj" data-s="${s.id}" aria-pressed="${s.id === pick.s}"><span>${s.name}</span><small>${E(s.note)}</small></button>`).join('');
+  $('subjects').innerHTML = MODES.map(s => `<button class="k-chip subj" data-s="${s.id}" aria-pressed="${s.id === pick.s}"><span>${s.test ? '📝 ' : ''}${s.name}</span><small>${E(s.note)}</small></button>`).join('');
   const b = Kit.getBest('chotokkyu-' + pick.s);
   $('bestLine').textContent = b == null ? '10駅でライブかいじょうに とうちゃく！ 理由も言えたら ⭐ がもらえるよ' : `このもんだいの最高記録：${b}点（150点満点）`;
   $('station').innerHTML = `<small>${M().car}号車 ${M().name}号</small>しゅっぱつまえ`;
@@ -407,12 +522,34 @@ function next() {
   G.q = q; G.recent = [q.full, ...G.recent].slice(0, 8);
   $('qLead').textContent = `${G.n + 1}駅目：${q.lead}`;
   $('qMain').innerHTML = q.html;
-  $('qJa').textContent = q.ja;
-  $('qJa').hidden = !q.ja;
-  $('answers').className = 'answers';
-  $('answers').innerHTML = q.choices.map(c => `<button class="k-btn" data-a="${E(c)}">${E(c)}</button>`).join('');
+  $('qJa').textContent = q.order ? '' : q.ja;
+  $('qJa').hidden = q.order || !q.ja;
   $('answers').hidden = false; $('explain').hidden = true;
+  if (q.order) { G.build = []; renderOrder(); }
+  else {
+    $('answers').className = 'answers';
+    $('answers').innerHTML = q.choices.map(c => `<button class="k-btn" data-a="${E(c)}">${E(c)}</button>`).join('');
+  }
   step = 'answer'; hud();
+}
+function renderOrder() {
+  const q = G.q, used = new Set(G.build);
+  $('answers').className = 'answers order';
+  $('answers').innerHTML = `<div class="built" aria-label="つくった英文">${G.build.length ? G.build.map((i, k) => `<button class="k-chip tok" data-b="${k}">${E(q.pool[i])}</button>`).join('') : '<span class="k-muted">下の単語を じゅんばんに タップ</span>'}<b class="end">${E(q.end)}</b></div>
+    <div class="pool">${q.pool.map((w, i) => `<button class="k-chip tok" data-p="${i}" ${used.has(i) ? 'disabled' : ''}>${E(w)}</button>`).join('')}</div>
+    <div class="k-row"><button class="k-btn is-small" data-act="clear">やりなおす</button><button class="k-btn is-sun" data-act="check" style="margin-left:auto" ${G.build.length === q.pool.length ? '' : 'disabled'}>こたえあわせ</button></div>`;
+}
+function onOrder(b) {
+  const q = G.q;
+  if (b.dataset.p != null) { G.build.push(+b.dataset.p); Kit.sfx('tap'); }
+  else if (b.dataset.b != null) { G.build.splice(+b.dataset.b, 1); Kit.sfx('tap'); }
+  else if (b.dataset.act === 'clear') G.build = [];
+  else if (b.dataset.act === 'check') {
+    const made = G.build.map(i => q.pool[i]).join(' ') + q.end;
+    q.made = made;
+    return judge(made === q.ans, null);
+  }
+  renderOrder();
 }
 function hud() {
   $('hScore').textContent = G.score; $('hStar').textContent = G.stars; $('hCombo').textContent = G.combo;
@@ -424,6 +561,11 @@ function hud() {
 function onAnswer(btn) {
   const q = G.q, ok = btn.dataset.a === q.ans;
   $('answers').querySelectorAll('button').forEach(b => { b.disabled = true; if (b.dataset.a === q.ans) b.classList.add('ok'); });
+  judge(ok, btn);
+}
+function judge(ok, btn) {
+  const q = G.q;
+  if (q.order) $('answers').querySelectorAll('button').forEach(b => { b.disabled = true; });
   if (ok) {
     G.score++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); G.marks[G.n] = 'ok';
     Kit.sfx(G.combo >= 5 ? 'coin' : 'good'); Kit.vibrate(20); boost(G.combo >= 5 ? 240 : 130, 500);
@@ -432,13 +574,15 @@ function onAnswer(btn) {
   } else {
     G.combo = 0; G.marks[G.n] = 'ng'; target = 15;
     G.misses.push(q);
-    btn.classList.add('ng', 'k-shake'); Kit.sfx('bad'); Kit.vibrate([40, 40, 40]);
+    if (btn) btn.classList.add('ng', 'k-shake');
+    else $('answers').classList.add('k-shake');
+    Kit.sfx('bad'); Kit.vibrate([40, 40, 40]);
   }
   G.n++; hud();
-  if (ok && q.why) { setTimeout(askWhy, 450); return; }
-  if (ok && q.plain) { say(q.speak); setTimeout(() => { if (G && step === 'wait') next(); }, 900); step = 'wait'; return; }
-  setTimeout(() => showExplain(ok, null), 500);
   step = 'wait';
+  if (ok && q.why) { setTimeout(askWhy, 450); return; }
+  if (ok && q.plain) { say(q.speak); setTimeout(() => { if (G && step === 'wait') next(); }, 900); return; }
+  setTimeout(() => showExplain(ok, null), 500);
 }
 function askWhy() {
   if (!G) return;
@@ -459,11 +603,12 @@ function onWhy(btn) {
 function showExplain(ok, whyOk) {
   if (!G) return;
   const q = G.q;
-  const head = !ok ? `😢 ざんねん。正解は「${q.ans}」` : whyOk === false ? '⭕ 答えは正解。理由をもう一度たしかめよう' : whyOk ? '🌟 正解！ 理由もばっちり' : '⭕ 正解！';
+  const head = !ok ? (q.order ? '😢 ざんねん。正解は上の文' : `😢 ざんねん。正解は「${q.ans}」`) : whyOk === false ? '⭕ 答えは正解。理由をもう一度たしかめよう' : whyOk ? '🌟 正解！ 理由もばっちり' : '⭕ 正解！';
   $('answers').hidden = true;
   $('qMain').innerHTML = q.plain ? E(q.sent.replace('___', q.ans)) : q.fullHtml;
   const ex = $('explain'); ex.hidden = false;
   ex.innerHTML = `<div class="res">${E(head)}</div>
+    ${q.order && !ok ? `<div class="k-muted">きみの答え：${E(q.made || '')}</div>` : ''}
     <div class="pt">💡 ${E(q.point)}</div>
     <div class="k-row"><button class="k-btn is-small sayBtn" id="sayBtn">🔊 英語をきく</button>
     <button class="k-btn is-sun" id="nextBtn" style="margin-left:auto">${G.n >= COURSE ? 'ゴールへ 🎤' : 'つぎの駅へ ▶'}</button></div>`;
@@ -475,12 +620,12 @@ function showExplain(ok, whyOk) {
 }
 $('answers').onclick = e => {
   const b = e.target.closest('button'); if (!b || b.disabled || !G) return;
-  if (step === 'answer') onAnswer(b); else if (step === 'why') onWhy(b);
+  if (step === 'answer') { if (G.q.order) onOrder(b); else onAnswer(b); } else if (step === 'why') onWhy(b);
 };
 document.addEventListener('keydown', e => {
   if (!G) return;
   const n = +e.key;
-  if (n >= 1 && n <= 4 && (step === 'answer' || step === 'why')) { const b = $('answers').children[n - 1]; if (b) $('answers').onclick({ target: b }); }
+  if (n >= 1 && n <= 4 && ((step === 'answer' && !G.q.order) || step === 'why')) { const b = $('answers').children[n - 1]; if (b) $('answers').onclick({ target: b }); }
   if (e.key === 'Enter' && step === 'explain') { e.preventDefault(); next(); }
 });
 
