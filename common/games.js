@@ -43,7 +43,7 @@ self.ASOBI_GAMES = [
   { id: 'colors', cat: 'play', name: 'いろあわせ', icon: '🌈', color: 'grape', tag: '一人で', who: '1人', desc: 'まわして、同じ色でキャッチ' },
   { id: 'thread', cat: 'play', name: 'いととおし', icon: '🧵', color: 'sky', tag: '一人で', who: '1人', desc: 'おしてのぼる、はなしておりる' },
   { id: 'swing', cat: 'play', name: 'スイングヒーロー', icon: '🕸️', color: 'orange', tag: '一人で', who: '1人', desc: 'いとをつけて、どこまでのぼれる？' },
-  { id: 'chotokkyu', cat: 'learn', name: '超特急えいごドリル', icon: '🚄', color: 'sky', tag: '一人で', who: '1人', desc: '推しの 新幹線で 中1英語。答えの あとに「なぜ？」も えらんで、理由まで 言えるように なろう' },
+  { id: 'chotokkyu', cat: 'learn', name: '超特急えいごドリル', icon: '🚄', color: 'sky', tag: '一人で', who: '1人', desc: '推しの 新幹線で 中1英語（期末テスト範囲）。3単現・疑問詞・進行形・冠詞・命令文・ならべかえ。「なぜ？」で 理由まで 言えるように' },
   { id: 'doushi', cat: 'learn', name: 'ぷちぷちEnglish', icon: '🔤', color: 'sky', tag: '一人で', who: '1人', desc: '英語の どうしの 形を ぷちぷち わって おぼえよう（中1）' },
   { id: 'hikari', cat: 'learn', name: '光の作図クイズ', icon: '🔦', color: 'grape', tag: '一人で', who: '1人', desc: '定規と 分度器で 光の 線を つないで 引く 作図クイズ（中1）。反射・屈折（3層も）・凸レンズの 作図' },
   { id: 'reji', cat: 'learn', name: 'レジでおかいもの', icon: '👛', color: 'grass', tag: '一人で', who: '1人', desc: 'こぜにが へるように はらう／おつりを わたす' },
