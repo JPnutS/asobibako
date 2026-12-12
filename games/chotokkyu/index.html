@@ -124,7 +124,7 @@
 
   <section id="setup" class="k-stack">
     <div class="k-card k-stack">
-      <span class="k-label">もんだいをえらぶ（📝＝期末テストの範囲）</span>
+      <span class="k-label">もんだいを えらぶと すぐ しゅっぱつ！（📝＝期末テストの範囲）</span>
       <div class="subjects" id="subjects"></div>
     </div>
     <div class="k-card k-stack" id="lyricBox" hidden>
@@ -132,9 +132,8 @@
       <p class="k-muted" style="margin:0;font-size:.9rem">1行に1フレーズ。「英語 | 日本語の意味」と書くと 意味も出ます。入れた歌詞は この端末の中だけに保存され、どこにも送られません。</p>
       <textarea class="k-input" id="lyricText" rows="7" placeholder="（れい）I like to dance with you | あなたとおどるのが好き&#10;（れい）We are running to the light"></textarea>
       <div class="k-row"><span class="k-muted" id="lyricCount"></span><button class="k-btn is-small is-grass" id="lyricSave" style="margin-left:auto">ほぞんする</button></div>
+      <button class="k-btn is-sun is-big is-wide" id="lyricGo">🎤 この歌詞で はじめる</button>
     </div>
-    <button class="k-btn is-sun is-big is-wide" id="startBtn">🚄 しゅっぱつ しんこう！</button>
-    <p class="bestline" id="bestLine"></p>
   </section>
 
   <section id="play" class="k-stack" hidden>
@@ -189,7 +188,6 @@ const SONGS = [
 ];
 const MODES = [
   { id: 'order', name: '⭐ ならべかえ（なぜ？ヒント→ヒントなし）', note: '語順の理由を 読みながら ならべたら、すぐ 同じ文を ヒントなしで', test: true },
-  { id: 'fan', name: '🚄 超特急クイズ', note: 'プロフィール・曲名で 英語（テスト範囲の文法つき）' },
   { id: 'lyric', name: '🎤 マイ歌詞ドリル', note: '手元の歌詞カードの英語を入れて 穴うめ・ならべかえ' },
   { id: 'third', name: '三単現（3人称単数現在）', note: 'plays・doesn’t・Does 〜?', test: true },
   { id: 'pron', name: '代名詞・持ち主', note: 'he / his / him・mine・Whose', test: true },
@@ -197,7 +195,7 @@ const MODES = [
   { id: 'prog', name: '現在進行形', note: '肯定・否定・疑問・答え方・ing', test: true },
   { id: 'art', name: '冠詞 a / an / the', note: '楽器は the・母音は an', test: true },
   { id: 'imp', name: '命令文・Let’s・Can you', note: 'Don’t 〜・Be 〜・Let’s 〜', test: true },
-  { id: 'mix', name: 'テスト範囲ミックス', note: '上の7つ＋超特急クイズをまぜて', test: true },
+  { id: 'mix', name: 'テスト範囲ミックス', note: '上の項目を ぜんぶ まぜて', test: true },
   { id: 'word', name: '単語の意味', note: '英語⇔日本語・号車を英語で' },
   { id: 'be', name: 'be動詞 am / is / are', note: 'きほんのふくしゅう' },
 ];
@@ -462,13 +460,13 @@ const GEN = {
     return Q({ lead: '（　）に入るのは？', sent: T[0], ja: T[1], ans: T[2], wrong: T[3],
       why: WHY[T[4]], whyWrong: [WHY.impBe, WHY.dont, WHY.lets, WHY.canYou, WHY.impBase], point: T[5] });
   },
-  fan() {
-    const m = Kit.pick(Math.random() < .4 ? [M()] : MEMBERS), t = R(0, 9);
+  fan(tt) {
+    const m = Kit.pick(Math.random() < .4 ? [M()] : MEMBERS), t = tt == null ? R(0, 9) : tt;
     const mo = MONTHS[m.bd[0] - 1];
     const others = (f, n = 3) => Kit.shuffle(MEMBERS.filter(x => x !== m)).map(f).filter((v, i, a) => a.indexOf(v) === i && v !== f(m)).slice(0, n);
-    if (t <= 1) {
-      const s = Kit.pick(SONGS);
-      return Q({ lead: '超特急の曲名で英語', sent: `${s[1]} ___`, ja: '', ans: s[2], wrong: s[3], point: s[4], speak: s[0], plain: true });
+    if (t <= 1 || t === 'imp') {
+      const s = t === 'imp' ? SONGS[Kit.pick([1, 2])] : Kit.pick(SONGS);
+      return Q({ lead: '超特急の曲名で英語', sent: s[1].includes('___') ? s[1] : `${s[1]} ___`, ja: '', ans: s[2], wrong: s[3], point: s[4], speak: s[0], plain: true });
     }
     if (t === 2) return Q({ lead: 'プロフィールで英語', sent: `When is ${m.en}'s birthday? — It's ${m.bd[0]}月${m.bd[1]}日. It's in ___.`, ja: `${m.name}の誕生日はいつ？ ― ${m.bd[0]}月${m.bd[1]}日。`, ans: mo,
       wrong: Kit.shuffle(MONTHS.filter(x => x !== mo)), point: `${m.bd[0]}月＝${mo}。月の名前は大文字で書き始める。When＝いつ。`, speak: `${m.en}'s birthday is ${mo} ${m.bd[1]}.`, plain: true });
@@ -524,7 +522,10 @@ const GEN = {
 
 };
 function makeQ(kind) {
-  if (kind === 'mix') kind = Kit.pick(['third', 'third', 'pron', 'wh', 'wh', 'prog', 'prog', 'art', 'imp', 'order', 'fan']);
+  if (kind === 'mix') kind = Kit.pick(['third', 'third', 'pron', 'wh', 'wh', 'prog', 'prog', 'art', 'imp', 'order']);
+  /* 超特急の プロフィール・曲名の問題を、それぞれの項目に まぜる */
+  const FAN_FOR = { third: [4], pron: [6], wh: [3, 5, 2], prog: [9], imp: ['imp'], word: [0, 1, 2, 8], be: [7] };
+  if (FAN_FOR[kind] && Math.random() < .3) return GEN.fan(Kit.pick(FAN_FOR[kind]));
   return GEN[kind]();
 }
 
@@ -546,9 +547,7 @@ function paintOshi() {
 }
 function renderSetup() {
   paintOshi();
-  $('subjects').innerHTML = MODES.map(s => `<button class="k-chip subj" data-s="${s.id}" aria-pressed="${s.id === pick.s}"><span>${s.test ? '📝 ' : ''}${s.name}</span><small>${E(s.note)}</small></button>`).join('');
-  const b = Kit.getBest('chotokkyu-' + pick.s);
-  $('bestLine').textContent = b == null ? '10駅でライブかいじょうに とうちゃく！ 理由も言えたら ⭐ がもらえるよ' : `このもんだいの最高記録：${b}点（150点満点）`;
+  $('subjects').innerHTML = MODES.map(s => `<button class="k-chip subj" data-s="${s.id}" aria-pressed="${s.id === pick.s}"><span>${s.test ? '📝 ' : ''}${s.name}</span><small>${E(s.note)}${Kit.getBest('chotokkyu-' + s.id) != null ? `・🏆${Kit.getBest('chotokkyu-' + s.id)}点` : ''}</small></button>`).join('');
   $('station').innerHTML = `<small>${M().car}号車 ${M().name}号</small>しゅっぱつまえ`;
   $('lyricBox').hidden = pick.s !== 'lyric';
   $('lyricCount').textContent = `ほぞんずみ：${lyricLines().length}行`;
@@ -558,7 +557,13 @@ $('lyricSave').onclick = () => {
   if (!Kit.store.set('chotokkyu:lyrics', $('lyricText').value)) return Kit.toast('保存できませんでした');
   Kit.sfx('good'); Kit.toast(`${lyricLines().length}行 ほぞんしました`); renderSetup();
 };
-$('subjects').onclick = e => { const b = e.target.closest('button'); if (!b) return; pick.s = b.dataset.s; Kit.store.set('chotokkyu:mode', pick.s); Kit.sfx('select'); renderSetup(); if (pick.s === 'lyric') $('lyricBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+/* 項目を おしたら すぐ しゅっぱつ（マイ歌詞だけは 歌詞を入れてから） */
+$('subjects').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  pick.s = b.dataset.s; Kit.store.set('chotokkyu:mode', pick.s);
+  if (pick.s === 'lyric') { Kit.sfx('select'); renderSetup(); $('lyricBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  start();
+};
 
 /* ---------- 車窓のうごき ---------- */
 let scroll = 0, speed = 30, target = 30;
@@ -615,54 +620,64 @@ function next() {
   step = 'answer'; hud();
 }
 /* ---------- ならべかえ（「なぜ？」ヒントつき → 同じ文をヒントなし） ---------- */
-/* 「まとまり|なぜその順番か」を ／ で区切る。{A}{B}＝メンバー名、{F}＝{A}の出身地。さいごの . ? は文の終わり */
+/* 「まとまり|なぜその順番か」を ／ で区切る。{A}{B}＝メンバー名、{V}＝ボーカルのメンバー、{F}＝{A}の出身地、
+   {X}{x}＝入れかえる語句（3つめの要素の [英語, 日本語] から1つ）。ヒントなしの2回目は 同じ形のまま 語句だけ かえる */
 const ORDER_BANK = [
   ['What sport|「何のスポーツ？」とたずねる文。たずねる言葉（What＋名詞）は いちばん前 ／ does|play は一般動詞。主語の{a}は1人（3人称単数）だから do ではなく does ／ {A}|does のあとに 主語（だれが） ／ play|does に s の役目があるので、動詞は s のない原形 ／ ?', '{a}は何のスポーツをしますか。'],
   ['What color|「何色？」とたずねる。What＋名詞（何の〜）は いちばん前 ／ does|like は一般動詞。主語の{a}は1人なので does ／ {A}|つぎに主語 ／ like|does のあとは原形（likes ではない） ／ ?', '{a}は何色が好きですか。'],
-  ['{A}|ふつうの文は 主語（だれが）から ／ does not|「〜しない」。一般動詞の文で 主語が1人なので don\'t ではなく does not ／ like|does not のあとは原形（likes にしない） ／ coffee|何を（好きではない）は 動詞のあと ／ .', '{a}はコーヒーが好きではありません。'],
-  ['My brother|主語は「わたしの兄」。my は「わたしの」 ／ doesn\'t|兄は1人（3人称単数）なので doesn\'t ／ play|doesn\'t のあとは原形 ／ the guitar|楽器をひくときは the をつける。何を は動詞のあと ／ .', 'わたしの兄はギターをひきません。'],
-  ['{A}|主語から ／ doesn\'t|主語が1人の否定文なので doesn\'t ／ go|doesn\'t のあとは原形（goes にしない） ／ to school|どこへ（to＋場所）は 動詞のあと ／ on Sunday|いつ（on＋曜日）は さいご ／ .', '{a}は日曜日には学校へ行きません。'],
-  ['Does|「〜しますか？」とたずねる一般動詞の文。主語が1人なので Does を いちばん前に ／ {A}|Does のつぎに 主語 ／ study|Does があるので 原形（studies ではない） ／ English|何を は動詞のあと ／ every day|いつ は さいご ／ ?', '{a}は毎日英語を勉強しますか。'],
-  ['{A}|主語から ／ practices|主語が1人で「ふだんすること」なので 動詞に s をつける ／ dance|何を は動詞のあと ／ every day|いつ は さいご ／ .', '{a}は毎日ダンスを練習します。'],
-  ['Takashi|主語から ／ sings|主語が1人なので sing に s ／ in 超特急|どこで（in〜）は 動詞のあと ／ .', 'タカシは超特急で歌っています。'],
-  ['Who|「だれが？」とたずねる。Who は いちばん前 ／ sings|Who が主語の役目。主語は1人あつかいなので sings（do / does はいらない） ／ in 超特急|どこで は さいご ／ ?', '超特急で歌うのはだれですか。'],
-  ['She|主語から ／ has|主語が1人なので have は has（とくべつな形） ／ a dog|何を は動詞のあと。1ぴきなので a ／ .', 'かのじょは犬を飼っています。'],
-  ['Is|「今〜していますか？」は進行形の疑問文。be動詞を いちばん前に。主語が1人なので Is ／ {A}|be動詞のつぎに 主語 ／ dancing|進行形なので ing の形 ／ now|いつ（今）は さいご ／ ?', '{a}は今おどっていますか。'],
-  ['Are|進行形の疑問文。主語が they（2人以上）なので Are を前に ／ they|つぎに 主語 ／ playing|進行形なので ing ／ soccer|何を は動詞のあと（スポーツに the はつけない） ／ now|いつ は さいご ／ ?', 'かれらは今サッカーをしていますか。'],
-  ['{A}|主語から ／ is not|「今〜していない」は進行形の否定文。be動詞（is）のあとに not。doesn\'t は使わない ／ cooking|ing の形 ／ dinner|何を は動詞のあと ／ .', '{a}は夕食を作っていません。'],
-  ['He|主語から ／ isn\'t|進行形の否定文。is not をちぢめて isn\'t ／ watching|ing の形 ／ TV|何を ／ now|いつ は さいご ／ .', 'かれは今テレビを見ていません。'],
-  ['{A} and {B}|主語は「{a}と{b}」の2人 ／ are|2人なので be動詞は are ／ singing|「今〜している」なので ing ／ now|いつ は さいご ／ .', '{a}と{b}は今歌っています。'],
-  ['What|「何を？」とたずねる。What は いちばん前 ／ are|進行形の疑問文なので be動詞。主語が you なので are ／ you|つぎに 主語 ／ doing|「している」は doing（do の ing 形） ／ now|いつ は さいご ／ ?', 'あなたは今何をしていますか。'],
+  ['{A}|ふつうの文は 主語（だれが）から ／ does not|「〜しない」。一般動詞の文で 主語が1人なので don\'t ではなく does not ／ like|does not のあとは原形（likes にしない） ／ {X}|何を（好きではない）は 動詞のあと ／ .', '{a}は{x}が好きではありません。', [['coffee', 'コーヒー'], ['milk', '牛乳'], ['tomatoes', 'トマト'], ['natto', '納豆']]],
+  ['My brother|主語は「わたしの兄」。my は「わたしの」 ／ doesn\'t|兄は1人（3人称単数）なので doesn\'t ／ play|doesn\'t のあとは原形 ／ the {X}|楽器をひくときは the をつける。何を は動詞のあと ／ .', 'わたしの兄は{x}をひきません。', [['guitar', 'ギター'], ['piano', 'ピアノ'], ['violin', 'バイオリン']]],
+  ['{A}|主語から ／ doesn\'t|主語が1人の否定文なので doesn\'t ／ go|doesn\'t のあとは原形（goes にしない） ／ to school|どこへ（to＋場所）は 動詞のあと ／ on {X}|いつ（on＋曜日）は さいご ／ .', '{a}は{x}には学校へ行きません。', [['Sunday', '日曜日'], ['Saturday', '土曜日']]],
+  ['Does|「〜しますか？」とたずねる一般動詞の文。主語が1人なので Does を いちばん前に ／ {A}|Does のつぎに 主語 ／ study|Does があるので 原形（studies ではない） ／ {X}|何を は動詞のあと ／ every day|いつ は さいご ／ ?', '{a}は毎日{x}を勉強しますか。', [['English', '英語'], ['math', '数学'], ['science', '理科']]],
+  ['{A}|主語から ／ practices|主語が1人で「ふだんすること」なので 動詞に s をつける ／ {X}|何を は動詞のあと ／ every day|いつ は さいご ／ .', '{a}は毎日{x}を練習します。', [['dance', 'ダンス'], ['English', '英語'], ['tennis', 'テニス']]],
+  ['{V}|主語から ／ sings|主語が1人なので sing に s ／ in 超特急|どこで（in〜）は 動詞のあと ／ .', '{v}は超特急で歌っています。'],
+  ['Who|「だれが？」とたずねる。Who は いちばん前 ／ {X}|Who が主語の役目。主語は1人あつかいなので s がつく（do / does はいらない） ／ in 超特急|どこで は さいご ／ ?', '超特急で{x}のはだれですか。', [['sings', '歌う'], ['dances', 'おどる']]],
+  ['She|主語から ／ has|主語が1人なので have は has（とくべつな形） ／ a {X}|何を は動詞のあと。1つなので a ／ .', 'かのじょは{x}。', [['dog', '犬を飼っています'], ['cat', 'ねこを飼っています'], ['bike', '自転車を持っています']]],
+  ['Is|「今〜していますか？」は進行形の疑問文。be動詞を いちばん前に。主語が1人なので Is ／ {A}|be動詞のつぎに 主語 ／ {X}|進行形なので ing の形 ／ now|いつ（今）は さいご ／ ?', '{a}は今{x}いますか。', [['dancing', 'おどって'], ['singing', '歌って'], ['running', '走って']]],
+  ['Are|進行形の疑問文。主語が they（2人以上）なので Are を前に ／ they|つぎに 主語 ／ playing|進行形なので ing ／ {X}|何を は動詞のあと（スポーツに the はつけない） ／ now|いつ は さいご ／ ?', 'かれらは今{x}をしていますか。', [['soccer', 'サッカー'], ['tennis', 'テニス'], ['baseball', '野球']]],
+  ['{A}|主語から ／ is not|「今〜していない」は進行形の否定文。be動詞（is）のあとに not。doesn\'t は使わない ／ cooking|ing の形 ／ {X}|何を は動詞のあと ／ .', '{a}は{x}を作っていません。', [['dinner', '夕食'], ['lunch', '昼ごはん'], ['breakfast', '朝ごはん']]],
+  ['He|主語から ／ isn\'t|進行形の否定文。is not をちぢめて isn\'t ／ watching|ing の形 ／ {X}|何を ／ now|いつ は さいご ／ .', 'かれは今{x}を見ていません。', [['TV', 'テレビ'], ['a movie', '映画'], ['the game', 'その試合']]],
+  ['{A} and {B}|主語は「{a}と{b}」の2人 ／ are|2人なので be動詞は are ／ {X}|「今〜している」なので ing ／ now|いつ は さいご ／ .', '{a}と{b}は今{x}います。', [['singing', '歌って'], ['dancing', 'おどって'], ['practicing', '練習して']]],
+  ['What|「何を？」とたずねる。What は いちばん前 ／ are|進行形の疑問文なので be動詞。主語が {X} なので are ／ {X}|つぎに 主語 ／ doing|「している」は doing（do の ing 形） ／ now|いつ は さいご ／ ?', '{x}は今何をしていますか。', [['you', 'あなた'], ['they', 'かれら']]],
   ['What|「何を？」 What は いちばん前 ／ is|進行形の疑問文。主語が1人なので is ／ {A}|つぎに 主語 ／ doing|「している」は doing ／ ?', '{a}は何をしていますか。'],
-  ['Whose bag|「だれのかばん？」とたずねる。Whose＋名詞を まとめて いちばん前 ／ is|be動詞の文（これは〜です）。this は1つなので is ／ this|さいごに 主語（これ） ／ ?', 'これはだれのかばんですか。'],
-  ['Whose cap|「だれのぼうし？」 Whose＋名詞を いちばん前 ／ is|that は1つなので is ／ that|さいごに 主語（あれ） ／ ?', 'あれはだれのぼうしですか。'],
-  ['Where|「どこ？」とたずねる。Where は いちばん前 ／ is|be動詞の文。駅は1つなので is ／ the station|さいごに 主語（駅） ／ ?', '駅はどこですか。'],
+  ['Whose {X}|「だれの〜？」とたずねる。Whose＋名詞を まとめて いちばん前 ／ is|be動詞の文（これは〜です）。this は1つなので is ／ this|さいごに 主語（これ） ／ ?', 'これはだれの{x}ですか。', [['bag', 'かばん'], ['pen', 'ペン'], ['book', '本'], ['cap', 'ぼうし']]],
+  ['Whose {X}|「だれの〜？」 Whose＋名詞を いちばん前 ／ is|that は1つなので is ／ that|さいごに 主語（あれ） ／ ?', 'あれはだれの{x}ですか。', [['bike', '自転車'], ['umbrella', 'かさ'], ['notebook', 'ノート']]],
+  ['Where|「どこ？」とたずねる。Where は いちばん前 ／ is|be動詞の文。1つなので is ／ the {X}|さいごに 主語 ／ ?', '{x}はどこですか。', [['station', '駅'], ['library', '図書館'], ['park', '公園']]],
   ['Where|「どこ？」 Where は いちばん前 ／ is|「〜出身です」は be from。be動詞を Where のつぎに ／ {A}|つぎに 主語 ／ from|from（〜から）は さいご ／ ?', '{a}はどこの出身ですか。'],
   ['{A}|主語から ／ is from|「〜出身です」は be from 〜。主語が1人なので is from ／ {F}|出身地は from のあと ／ .', '{a}は{f}出身です。'],
   ['When|「いつ？」とたずねる。When は いちばん前 ／ is|be動詞の文。誕生日は1つなので is ／ {A}\'s birthday|主語は「{a}の誕生日」。〜\'s ＝〜の ／ ?', '{a}の誕生日はいつですか。'],
   ['Where|「どこで？」 Where は いちばん前 ／ does|practice は一般動詞。主語が1人なので does ／ {A}|つぎに 主語 ／ practice|does のあとは原形 ／ ?', '{a}はどこで練習しますか。'],
-  ['Which|「どちら？」とたずねる。Which は いちばん前 ／ do|like は一般動詞。主語が you なので do ／ you like,|主語 → 原形の動詞。そのあとに コンマ ／ dogs or cats|「AかB」は さいごに ／ ?', '犬とねこでは、どちらが好きですか。'],
-  ['What time|「何時？」は What time で ひとまとまり。いちばん前 ／ is|be動詞 ／ it|時刻を言うときの主語は it ／ ?', '何時ですか。'],
-  ['Who|「だれ？」 Who は いちばん前 ／ is|be動詞の文。1人なので is ／ that boy|さいごに 主語（あの男の子） ／ ?', 'あの男の子はだれですか。'],
-  ['Don\'t|「〜してはいけない」は否定の命令文。主語なしで Don\'t から ／ run|Don\'t のあとは原形 ／ in the classroom|どこで は さいご ／ .', '教室で走ってはいけません。'],
-  ['Don\'t|否定の命令文。Don\'t から ／ be|Don\'t のあとは原形。is / are の原形は be ／ late|どんな（おくれて） ／ .', 'おくれてはいけません。'],
-  ['Be|命令文は主語なしで 動詞の原形から。is / are の原形は Be ／ quiet|どんな（静かに） ／ in the library|どこで は さいご ／ .', '図書館では静かにしなさい。'],
-  ['Let\'s|「〜しよう」は Let\'s から ／ sing|Let\'s のあとは原形 ／ together|いっしょに は さいご ／ .', 'いっしょに歌おう。'],
-  ['Let\'s|「〜しよう」は Let\'s から ／ go|Let\'s のあとは原形 ／ to the concert|どこへ（to〜）は さいご ／ .', 'コンサートに行こう。'],
-  ['Can you|「〜してくれる？」とお願いするときは Can you から ／ help|Can のあとは原形 ／ me|「わたしを」は me（動詞のあとの形） ／ ?', '手伝ってくれますか。'],
-  ['Please|ていねいな命令文。Please から ／ open|命令文なので 動詞の原形 ／ the window|何を は動詞のあと ／ .', 'まどを開けてください。'],
-  ['I|主語から ／ have|主語が I なので s はつけない ／ an apple|何を。apple は母音（ア）の音で始まるので a ではなく an ／ .', 'わたしはりんごを1つ持っています。'],
-  ['{A}|主語から ／ plays|主語が1人で ふだんのことなので plays ／ basketball|スポーツには the をつけない ／ after school|いつ（放課後）は さいご ／ .', '{a}は放課後バスケットボールをします。'],
+  ['Which|「どちら？」とたずねる。Which は いちばん前 ／ do|like は一般動詞。主語が you なので do ／ you like,|主語 → 原形の動詞。そのあとに コンマ ／ {X}|「AかB」は さいごに ／ ?', '{x}では、どちらが好きですか。', [['dogs or cats', '犬とねこ'], ['tea or juice', '紅茶とジュース'], ['soccer or tennis', 'サッカーとテニス']]],
+  ['What {X}|「{x}？」は What {X} で ひとまとまり。いちばん前 ／ is|be動詞 ／ it|時刻や曜日を言うときの主語は it ／ ?', '{x}ですか。', [['time', '何時'], ['day', '何曜日']]],
+  ['Who|「だれ？」 Who は いちばん前 ／ is|be動詞の文。1人なので is ／ that {X}|さいごに 主語（あの〜） ／ ?', 'あの{x}はだれですか。', [['boy', '男の子'], ['girl', '女の子'], ['man', '男の人']]],
+  ['Don\'t|「〜してはいけない」は否定の命令文。主語なしで Don\'t から ／ run|Don\'t のあとは原形 ／ in the {X}|どこで は さいご ／ .', '{x}で走ってはいけません。', [['classroom', '教室'], ['library', '図書館'], ['hallway', 'ろうか']]],
+  ['Don\'t|否定の命令文。Don\'t から ／ be|Don\'t のあとは原形。is / are の原形は be ／ {X}|どんな ようすか ／ .', '{x}はいけません。', [['late', 'おくれて'], ['noisy', 'さわがしくして'], ['shy', 'はずかしがって']]],
+  ['Be|命令文は主語なしで 動詞の原形から。is / are の原形は Be ／ quiet|どんな（静かに） ／ in the {X}|どこで は さいご ／ .', '{x}では静かにしなさい。', [['library', '図書館'], ['classroom', '教室'], ['hospital', '病院']]],
+  ['Let\'s|「〜しよう」は Let\'s から ／ {X}|Let\'s のあとは原形 ／ together|いっしょに は さいご ／ .', 'いっしょに{x}。', [['sing', '歌おう'], ['dance', 'おどろう'], ['practice', '練習しよう']]],
+  ['Let\'s|「〜しよう」は Let\'s から ／ go|Let\'s のあとは原形 ／ to the {X}|どこへ（to〜）は さいご ／ .', '{x}に行こう。', [['concert', 'コンサート'], ['park', '公園'], ['station', '駅']]],
+  ['Can you|「〜してくれる？」とお願いするときは Can you から ／ {X}|Can のあとは原形 ／ me|「わたしを・わたしに」は me（動詞のあとの形） ／ ?', '{x}くれますか。', [['help', '手伝って'], ['call', '電話して'], ['teach', '教えて']]],
+  ['Please|ていねいな命令文。Please から ／ open|命令文なので 動詞の原形 ／ the {X}|何を は動詞のあと ／ .', '{x}を開けてください。', [['window', 'まど'], ['door', 'ドア'], ['box', '箱']]],
+  ['I|主語から ／ have|主語が I なので s はつけない ／ an {X}|何を。{X} は母音（ア・イ・ウ・エ・オ）の音で始まるので a ではなく an ／ .', 'わたしは{x}を1つ持っています。', [['apple', 'りんご'], ['egg', 'たまご'], ['orange', 'オレンジ']]],
+  ['{A}|主語から ／ plays|主語が1人で ふだんのことなので plays ／ {X}|スポーツには the をつけない ／ after school|いつ（放課後）は さいご ／ .', '{a}は放課後{x}をします。', [['basketball', 'バスケットボール'], ['tennis', 'テニス'], ['soccer', 'サッカー']]],
 ];
-function makeOrder() {
-  const m = Kit.pick(MEMBERS), o = Kit.pick(MEMBERS.filter(x => x !== m));
-  const T = Kit.pick(ORDER_BANK);
-  const fill = x => x.replace(/\{A\}/g, m.en).replace(/\{B\}/g, o.en).replace(/\{a\}/g, m.name).replace(/\{b\}/g, o.name).replace(/\{F\}/g, m.from[0]).replace(/\{f\}/g, m.from[1]);
+/* ki＝文のばんごう。avoid＝{ m, x }（ヒントなしの2回目で 前とかえる） */
+function makeOrder(ki, avoid) {
+  if (ki == null) ki = R(0, ORDER_BANK.length - 1);
+  const T = ORDER_BANK[ki];
+  const notM = avoid ? MEMBERS.filter(x => x !== avoid.m) : MEMBERS;
+  const m = Kit.pick(notM), o = Kit.pick(MEMBERS.filter(x => x !== m));
+  const vs = MEMBERS.filter(x => x.pos === 'v' && (!avoid || x !== avoid.v)), v = Kit.pick(vs.length ? vs : MEMBERS.filter(x => x.pos === 'v'));
+  const xs = T[2] ? T[2].map((_, i) => i).filter(i => !avoid || i !== avoid.x) : [];
+  const xi = xs.length ? Kit.pick(xs) : -1, X = xi >= 0 ? T[2][xi] : ['', ''];
+  const fill = s => s.replace(/\{A\}/g, m.en).replace(/\{B\}/g, o.en).replace(/\{a\}/g, m.name).replace(/\{b\}/g, o.name)
+    .replace(/\{V\}/g, v.en).replace(/\{v\}/g, v.name).replace(/\{F\}/g, m.from[0]).replace(/\{f\}/g, m.from[1]).replace(/\{X\}/g, X[0]).replace(/\{x\}/g, X[1]);
   const chunks = fill(T[0]).split(' ／ ');
   const end = /^[.?!]$/.test(chunks[chunks.length - 1]) ? chunks.pop() : '';
   const steps = chunks.map(c => { const [w, why] = c.split('|'); return { words: w.split(' '), why }; });
   const toks = steps.flatMap((st, si) => st.words.map(w => ({ w, st: si })));
-  return buildOrder(toks, end, fill(T[1]), '', steps);
+  const q = buildOrder(toks, end, fill(T[1]), '', steps);
+  q.key = { ki, m, v, x: xi };
+  return q;
 }
 function buildOrder(toks, end, ja, point, steps, lyric) {
   const full = toks.map(t => t.w).join(' ') + end;
@@ -705,7 +720,12 @@ function renderOrder() {
 }
 function onOrder(b) {
   const q = G.q;
-  if (b.dataset.act === 'solo') { G.phase = 'solo'; G.slots = q.toks.map(() => null); shufflePool(q); Kit.sfx('select'); return renderOrder(); }
+  if (b.dataset.act === 'solo') {
+    /* ヒントなしの2回目：同じ形の文で、名前や語句だけ かえる */
+    const q2 = q.key ? makeOrder(q.key.ki, q.key) : q;
+    G.q = q2; $('qMain').innerHTML = q2.html;
+    G.phase = 'solo'; G.slots = q2.toks.map(() => null); shufflePool(q2); Kit.sfx('select'); return renderOrder();
+  }
   if (G.phase === 'hint') {
     if (b.dataset.p == null) return;
     const i = G.slots.indexOf(null), k = +b.dataset.p;
@@ -719,7 +739,7 @@ function onOrder(b) {
       renderOrder();
       $('answers').insertAdjacentHTML('afterbegin', `<div class="whybox"><ol class="whyl">${whyList(q, q.steps.length)}</ol></div>`);
       $('answers').querySelectorAll('button').forEach(x => { x.disabled = true; });
-      $('answers').insertAdjacentHTML('beforeend', '<button class="k-btn is-sun is-wide" data-act="solo">ヒントなしで ならべる ▶</button>');
+      $('answers').insertAdjacentHTML('beforeend', '<p class="k-muted" style="margin:0;text-align:center">つぎは 同じ形の文を、ことばを少し かえて ヒントなしで！</p><button class="k-btn is-sun is-wide" data-act="solo">ヒントなしで ならべる ▶</button>');
       step = 'answer';
       return;
     }
@@ -840,12 +860,12 @@ function finish(quit) {
     actions: [{ label: 'もんだいをかえる' }, { label: 'もういちど', primary: true, onClick: () => setTimeout(start, 50) }],
   });
 }
-$('startBtn').onclick = start;
+$('lyricGo').onclick = start;
 $('quitBtn').onclick = async () => { if (G && await Kit.ask('とちゅうで おりますか？', 'おりる', 'つづける')) finish(true); };
 
 Kit.bar({ id: 'chotokkyu', title: '🚄 超特急えいごドリル', guard: { active: () => !!G }, help: `
   <p>もんだいをえらんで しゅっぱつ！ 10駅すすむと ライブかいじょうに とうちゃく。</p>
-  <p><b>⭐ ならべかえ</b>：はじめは ヒントつき。「つぎの語は なぜ その場所に来るのか」の理由が 1つずつ出るので、読んでから 前から じゅんばんに タップしよう（ちがう語は 入らないよ）。ぜんぶ ならべたら 理由の一覧を 読んで、すぐ 同じ文を <b>ヒントなし</b>で。ヒントなしで できたら 1駅すすむ！</p>
+  <p><b>⭐ ならべかえ</b>：はじめは ヒントつき。「つぎの語は なぜ その場所に来るのか」の理由が 1つずつ出るので、読んでから 前から じゅんばんに タップしよう（ちがう語は 入らないよ）。ぜんぶ ならべたら 理由の一覧を 読んで、すぐ 同じ文を <b>ヒントなし</b>で（名前や語句が 少しだけ かわるよ）。ヒントなしで できたら 1駅すすむ！</p>
   <p>4つから答えをえらぶと、正解なら1駅すすみます（10点）。</p>
   <p>文法のもんだいは、正解すると<b>「なぜ？」</b>が出ます。理由も正しくえらべたら ⭐（5点）。<b>理由が言えたら、ほんとうにわかっている</b>しょうこです。</p>
   <p>まちがえたら 解説が出ます。🔊で英文を聞いて、声に出して読んでみよう。</p>
