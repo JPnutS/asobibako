@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>超特急えいごドリル</title>
-<meta name="claude:search" content="推しのメンバーカラーの新幹線を走らせる、中学1年生向けの英語ドリルゲーム。4択で正解すると1駅すすみ、文法の問題では「なぜその答え？」の理由もえらんで説明できるように練習する。三単現、代名詞、疑問詞の疑問文、現在進行形、冠詞、命令文・Let's・Can you、ならべかえなど期末テスト範囲から選べて、英文の読み上げと日本語の意味つき。">
+<meta name="claude:search" content="推しのメンバーカラーの新幹線を走らせる、中学1年生向けの英語ドリルゲーム。4択で正解すると1駅すすみ、文法の問題では「なぜその答え？」の理由もえらんで説明できるように練習する。三単現、代名詞、疑問詞の疑問文、現在進行形、冠詞、命令文・Let's・Can you、ならべかえなど期末テスト範囲や、メンバーのプロフィールと曲名を使った超特急クイズ、手元の歌詞を入れて作るマイ歌詞ドリルから選べて、英文の読み上げと日本語の意味つき。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="../../common/kit.css">
 <style>
@@ -118,6 +118,12 @@
       <span class="k-label">もんだいをえらぶ（📝＝期末テストの範囲）</span>
       <div class="subjects" id="subjects"></div>
     </div>
+    <div class="k-card k-stack" id="lyricBox" hidden>
+      <span class="k-label">🎤 マイ歌詞（歌詞カードを見ながら 英語の部分を入れてね）</span>
+      <p class="k-muted" style="margin:0;font-size:.9rem">1行に1フレーズ。「英語 | 日本語の意味」と書くと 意味も出ます。入れた歌詞は この端末の中だけに保存され、どこにも送られません。</p>
+      <textarea class="k-input" id="lyricText" rows="7" placeholder="（れい）I like to dance with you | あなたとおどるのが好き&#10;（れい）We are running to the light"></textarea>
+      <div class="k-row"><span class="k-muted" id="lyricCount"></span><button class="k-btn is-small is-grass" id="lyricSave" style="margin-left:auto">ほぞんする</button></div>
+    </div>
     <button class="k-btn is-sun is-big is-wide" id="startBtn">🚄 しゅっぱつ しんこう！</button>
     <p class="bestline" id="bestLine"></p>
   </section>
@@ -148,17 +154,33 @@ const $ = id => document.getElementById(id);
 const E = Kit.esc;
 /* 号車とメンバーカラー（2026年の9人体制） */
 const MEMBERS = [
-  { name: 'カイ', en: 'Kai', car: 2, color: '#3d7bff', ce: 'blue' },
-  { name: 'リョウガ', en: 'Ryoga', car: 3, color: '#9b6bff', ce: 'purple' },
-  { name: 'タクヤ', en: 'Takuya', car: 4, color: '#2fb862', ce: 'green' },
-  { name: 'ユーキ', en: 'Yuki', car: 5, color: '#e8384f', ce: 'red' },
-  { name: 'タカシ', en: 'Takashi', car: 7, color: '#ffffff', ce: 'white', light: true },
-  { name: 'シューヤ', en: 'Shuya', car: 11, color: '#4a4a55', ce: '' },
-  { name: 'マサヒロ', en: 'Masahiro', car: 12, color: '#8a5a35', ce: 'brown' },
-  { name: 'アロハ', en: 'Aloha', car: 13, color: '#18c5c0', ce: '', light: true },
-  { name: 'ハル', en: 'Haru', car: 14, color: '#ff8a3d', ce: 'orange', light: true },
+  { name: 'カイ', en: 'Kai', car: 2, color: '#3d7bff', ce: 'blue', bd: [9, 27], from: ['Kanagawa', '神奈川'], pos: 'd' },
+  { name: 'リョウガ', en: 'Ryoga', car: 3, color: '#9b6bff', ce: 'purple', bd: [10, 23], from: ['Kanagawa', '神奈川'], pos: 'd', leader: true },
+  { name: 'タクヤ', en: 'Takuya', car: 4, color: '#2fb862', ce: 'green', bd: [11, 24], from: ['Tokyo', '東京'], pos: 'd' },
+  { name: 'ユーキ', en: 'Yuki', car: 5, color: '#e8384f', ce: 'red', bd: [1, 2], from: ['Tokushima', '徳島'], pos: 'd' },
+  { name: 'タカシ', en: 'Takashi', car: 7, color: '#ffffff', ce: 'white', light: true, bd: [9, 23], from: ['Osaka', '大阪'], pos: 'v' },
+  { name: 'シューヤ', en: 'Shuya', car: 11, color: '#4a4a55', ce: '', bd: [3, 25], from: ['Saitama', '埼玉'], pos: 'v' },
+  { name: 'マサヒロ', en: 'Masahiro', car: 12, color: '#8a5a35', ce: 'brown', bd: [9, 15], from: ['Yamaguchi', '山口'], pos: 'd' },
+  { name: 'アロハ', en: 'Aloha', car: 13, color: '#18c5c0', ce: '', light: true, bd: [10, 26], from: ['Kanagawa', '神奈川'], pos: 'd' },
+  { name: 'ハル', en: 'Haru', car: 14, color: '#ff8a3d', ce: 'orange', light: true, bd: [3, 31], from: ['Kumamoto', '熊本'], pos: 'd' },
+];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/* 曲名クイズ：[曲名, 問い, 答え, まちがい, ポイント] 曲名だけを使い、歌詞は入れない */
+const SONGS = [
+  ['My Buddy', '曲名「My Buddy」の My の意味は？', 'わたしの', ['わたしは', 'わたしを', 'あなたの'], 'my＝わたしの（I / my / me / mine の「〜の」の形）。buddy＝相棒・仲間。'],
+  ['Don\'t Stop 恋', '曲名「Don\'t Stop 恋」の Don\'t Stop は どんな文？', '否定の命令文（〜しないで）', ['否定文（〜しない）', '疑問文（〜しますか）', '現在進行形（〜している）'], 'Don\'t＋動詞の原形＝「〜しないで」。Don\'t stop＝止まらないで。テスト範囲の「否定の命令文」と同じ形！'],
+  ['Stand up', '曲名「Stand up」の意味は？', '立ち上がれ（命令文）', ['立っている', '立ちました', 'すわって'], '主語がなく動詞の原形で始まる → 命令文。Stand up.＝立ち上がって。'],
+  ['Dance Dance Dance', '曲名「Dance Dance Dance」。「カイは毎日おどる」は Kai ___ every day.', 'dances', ['dance', 'dancing', 'danced'], '主語が3人称単数（Kai）なので dances。曲名の Dance は「おどろう・おどれ」の命令文の形。'],
+  ['NINE LIVES', '曲名「NINE LIVES」の nine は いくつ？', '9', ['5', '19', '90'], 'nine＝9。超特急は9人組！ nineteen＝19、ninety＝90 とまちがえないように。'],
+  ['Yell', '曲名「Yell」の yell の意味は？', 'さけぶ・声援', ['歌う', 'おどる', '聞く'], 'yell＝大声でさけぶ・声援（エール）。'],
+  ['Sweet Bell', '曲名「Sweet Bell」の bell の意味は？', 'ベル・鈴', ['ボール', '本', '鳥'], 'bell＝ベル・鈴。sweet＝あまい・すてきな。'],
+  ['Revival Love', '曲名「Revival Love」の love の意味は？', '愛・大好き', ['生活', '光', '時間'], 'love＝愛。I love 〜.＝〜が大好き。'],
+  ['Body Rock', '曲名「Body Rock」の body の意味は？', '体', ['頭', '心', '顔'], 'body＝体。'],
+  ['Just like 超特急', '曲名「Just like 超特急」の like は どんな意味？', '〜のような', ['〜が好き', '〜を見る', '〜と行く'], 'like には「好き（動詞）」のほかに「〜のような」の意味もある。'],
 ];
 const MODES = [
+  { id: 'fan', name: '🚄 超特急クイズ', note: 'プロフィール・曲名で 英語（テスト範囲の文法つき）' },
+  { id: 'lyric', name: '🎤 マイ歌詞ドリル', note: '手元の歌詞カードの英語を入れて 穴うめ・ならべかえ' },
   { id: 'third', name: '三単現（3人称単数現在）', note: 'plays・doesn’t・Does 〜?', test: true },
   { id: 'pron', name: '代名詞・持ち主', note: 'he / his / him・mine・Whose', test: true },
   { id: 'wh', name: '疑問詞の疑問文', note: 'Where・Which・What＋名詞・Whose', test: true },
@@ -166,7 +188,7 @@ const MODES = [
   { id: 'art', name: '冠詞 a / an / the', note: '楽器は the・母音は an', test: true },
   { id: 'imp', name: '命令文・Let’s・Can you', note: 'Don’t 〜・Be 〜・Let’s 〜', test: true },
   { id: 'order', name: 'ならべかえ', note: '単語をタップして英文をつくる', test: true },
-  { id: 'mix', name: 'テスト範囲ミックス', note: '上の7つをぜんぶまぜて', test: true },
+  { id: 'mix', name: 'テスト範囲ミックス', note: '上の7つ＋超特急クイズをまぜて', test: true },
   { id: 'word', name: '単語の意味', note: '英語⇔日本語・号車を英語で' },
   { id: 'be', name: 'be動詞 am / is / are', note: 'きほんのふくしゅう' },
 ];
@@ -274,7 +296,18 @@ function Q(o) {
 
 const misspell = v => /e$/.test(v[0]) || /(run|swim)$/.test(v[0]) ? v[0] + 'ing' : v[3];
 const ingNote = v => /e$/.test(v[0]) && v[2] === v[0].slice(0, -1) + 'ing' ? `${v[0]} は e をとって ing → ${v[2]}。` : v[2] === v[0] + v[0].slice(-1) + 'ing' ? `${v[0]} は さいごの文字を かさねて ing → ${v[2]}。` : '';
-const pron3 = s => s.k === 'I' ? 'I' : s.k === 'you' ? 'I' : s.k === 'pl' ? 'they' : /she|sister|Emi/.test(s.en) ? 'she' : 'he';
+const pron3 = s => s.en === 'we' ? 'we' : s.k === 'I' ? 'I' : s.k === 'you' ? 'I' : s.k === 'pl' ? 'they' : /she|sister|Emi/.test(s.en) ? 'she' : 'he';
+function orderQ(full, ja, point, lyric) {
+  const end = /[.?!]$/.test(full) ? full.slice(-1) : '', body = end ? full.slice(0, -1) : full;
+  const tokens = body.split(' ');
+  let pool, n = 0; do { pool = Kit.shuffle(tokens); n++; } while (tokens.length > 2 && pool.join(' ') === body && n < 20);
+  return { order: true, lead: lyric ? '歌詞をならべかえよう' : 'ならべかえて英文にしよう', ja, tokens, pool, end, ans: full, full, point,
+    html: E(ja), fullHtml: `<mark>${E(full)}</mark>`, sent: full };
+}
+function lyricLines() {
+  return String(Kit.store.get('chotokkyu:lyrics', '')).split(/\r?\n/).map(l => l.split(/\s*[|｜\t]\s*/)).map(([en = '', ja = '']) => [en.trim().replace(/\s+/g, ' '), ja.trim()])
+    .filter(([en]) => /[A-Za-z]/.test(en) && en.split(' ').length >= 2);
+}
 const GEN = {
   word() {
     const r = Math.random();
@@ -425,6 +458,63 @@ const GEN = {
     return Q({ lead: '（　）に入るのは？', sent: T[0], ja: T[1], ans: T[2], wrong: T[3],
       why: WHY[T[4]], whyWrong: [WHY.impBe, WHY.dont, WHY.lets, WHY.canYou, WHY.impBase], point: T[5] });
   },
+  fan() {
+    const m = Kit.pick(Math.random() < .4 ? [M()] : MEMBERS), t = R(0, 9);
+    const mo = MONTHS[m.bd[0] - 1];
+    const others = (f, n = 3) => Kit.shuffle(MEMBERS.filter(x => x !== m)).map(f).filter((v, i, a) => a.indexOf(v) === i && v !== f(m)).slice(0, n);
+    if (t <= 1) {
+      const s = Kit.pick(SONGS);
+      return Q({ lead: '超特急の曲名で英語', sent: `${s[1]} ___`, ja: '', ans: s[2], wrong: s[3], point: s[4], speak: s[0], plain: true });
+    }
+    if (t === 2) return Q({ lead: 'プロフィールで英語', sent: `When is ${m.en}'s birthday? — It's ${m.bd[0]}月${m.bd[1]}日. It's in ___.`, ja: `${m.name}の誕生日はいつ？ ― ${m.bd[0]}月${m.bd[1]}日。`, ans: mo,
+      wrong: Kit.shuffle(MONTHS.filter(x => x !== mo)), point: `${m.bd[0]}月＝${mo}。月の名前は大文字で書き始める。When＝いつ。`, speak: `${m.en}'s birthday is ${mo} ${m.bd[1]}.`, plain: true });
+    if (t === 3) return Q({ lead: '（　）に入るのは？', sent: `___ is ${m.en} from? — He is from ${m.from[0]}.`, ja: `${m.name}はどこの出身ですか？ ― ${m.from[1]}出身です。`, ans: 'Where', wrong: ['Where', 'What', 'Who', 'When'],
+      why: WHY.where, whyWrong: [WHY.where, WHY.who, WHY.whatT], point: `Where is 〜 from?＝〜はどこの出身？ ${m.name}は${m.from[1]}出身。` });
+    if (t === 4) {
+      const sing = m.pos === 'v';
+      return Q({ lead: '（　）に入るのは？', sent: sing ? `${m.en} is a vocalist. He ___ in 超特急.` : `${m.en} is a main dancer. He ___ on the stage.`, ja: sing ? `${m.name}はボーカルです。かれは超特急で歌います。` : `${m.name}はメインダンサーです。かれはステージでおどります。`,
+        ans: sing ? 'sings' : 'dances', wrong: sing ? ['sing', 'sings', 'singing', 'is sing'] : ['dance', 'dances', 'dancing', 'is dance'],
+        why: WHY.s, whyWrong: [WHY.s, WHY.base, WHY.ing0], point: `主語が He（1人）でふだんのこと → s をつける。超特急はメインダンサー7人とボーカル2人（タカシ・シューヤ）。` });
+    }
+    if (t === 5) {
+      const ld = MEMBERS.find(x => x.leader);
+      return Q({ lead: '（　）に入るのは？', sent: `___ is the leader of 超特急? — ${ld.en} is.`, ja: `超特急のリーダーはだれですか？ ― リョウガです。`, ans: 'Who', wrong: ['Who', 'Whose', 'What', 'Where'],
+        why: WHY.who, whyWrong: [WHY.who, WHY.whose, WHY.where], point: 'Who＝だれ。答えは「〜 is.」で短く言える。リーダーは3号車リョウガ。' });
+    }
+    if (t === 6) {
+      const c = Kit.pick(MEMBERS.filter(x => x.ce));
+      return Q({ lead: '（　）に入るのは？', sent: `Whose member color is ${c.ce}? — It's ___.`, ja: `メンバーカラーが${c.ce}なのはだれのですか？ ― ${c.name}のです。`, ans: `${c.en}'s`,
+        wrong: [`${c.en}'s`, c.en, ...Kit.shuffle(MEMBERS.filter(x => x !== c)).slice(0, 2).map(x => `${x.en}'s`)],
+        why: WHY.mine, whyWrong: [WHY.mine, WHY.sub, WHY.obj], point: `Whose 〜?（だれの）には「〜's（〜のもの）」で答える → ${c.en}'s。` });
+    }
+    if (t === 7) {
+      const p = m;
+      return Q({ lead: '（　）に入るのは？', sent: `${p.en} ___ ${p.from[0]}.`, ja: `${p.name}は${p.from[1]}出身です。`, ans: 'is from', wrong: ['is from', 'are from', 'from', 'does from'],
+        why: WHY.is, whyWrong: [WHY.am, WHY.is, WHY.are], point: `「〜出身です」は be from 〜。主語が1人なので is from。` });
+    }
+    if (t === 8) {
+      const n = NUMS[m.car];
+      return Q({ lead: '号車を英語で', sent: `${m.en} is car number ___.（${m.car}号車）`, ja: '', ans: n, wrong: Kit.shuffle(Object.values(NUMS).filter(x => x !== n).concat(NUM_TRAPS)), point: `${m.car} = ${n}。超特急のファンは 8号車（car number eight）！`, speak: `${m.en} is car number ${n}.`, plain: true });
+    }
+    const v = m.pos === 'v' ? 'singing' : 'dancing';
+    return Q({ lead: '（　）に入るのは？', sent: `Look! ${m.en} ___ ${v} on the stage now.`, ja: `見て！ ${m.name}が今ステージで${m.pos === 'v' ? '歌っている' : 'おどっている'}よ。`, ans: 'is', wrong: ['is', 'are', 'does', 'am'],
+      why: WHY.is, whyWrong: [WHY.am, WHY.is, WHY.are], point: `Look!（見て）＋ now → 現在進行形。主語が1人なので is＋${v}。` });
+  },
+  lyric() {
+    const L = lyricLines();
+    const [en, ja] = Kit.pick(L);
+    const words = en.split(/\s+/);
+    const clean = w => w.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '');
+    const plainLine = en.replace(/[.!?。！？,]+$/, '');
+    if (words.length >= 3 && words.length <= 9 && Math.random() < .4) return orderQ(plainLine + (/[?!.]$/.test(en) ? en.slice(-1) : '.'), ja || '（意味は入っていないよ。英語のじゅんばんを思い出そう）', ja ? `意味：${ja}` : '声に出して読んでみよう。', true);
+    const idx = words.map((w, i) => i).filter(i => clean(words[i]).length >= 2);
+    const i = Kit.pick(idx.length ? idx : [0]);
+    const ans = clean(words[i]);
+    const pool = [...new Set(L.flatMap(l => l[0].split(/\s+/).map(clean)).filter(w => w.length >= 2 && w.toLowerCase() !== ans.toLowerCase()))];
+    const wrong = Kit.shuffle(pool).concat(Kit.shuffle(['love', 'dream', 'night', 'heart', 'dance', 'time', 'light', 'star']).filter(w => w !== ans.toLowerCase()));
+    const sent = words.map((w, k) => k === i ? w.replace(ans, '___') : w).join(' ');
+    return Q({ lead: '歌詞の（　）に入る単語は？', sent, ja: ja || '', ans, wrong: [ans, ...wrong], point: ja ? `意味：${ja}` : '声に出して読んでみよう。🔊で発音も聞けるよ。' });
+  },
   order() {
     const m = Kit.pick(MEMBERS), o = Kit.pick(MEMBERS.filter(x => x !== m));
     const T = Kit.pick([
@@ -444,15 +534,12 @@ const GEN = {
       [`Does ${m.en} study English every day?`, `${m.name}は毎日英語を勉強しますか。`, 'Does＋主語＋原形（studies ではなく study）。'],
       [`${m.en} and ${o.en} are practicing now.`, `${m.name}と${o.name}は今練習しています。`, '2人なので are＋ing。'],
     ]);
-    const end = T[0].slice(-1), body = T[0].slice(0, -1);
-    const tokens = body.split(' ');
-    let pool; do { pool = Kit.shuffle(tokens); } while (tokens.length > 2 && pool.join(' ') === body);
-    return { order: true, lead: 'ならべかえて英文にしよう', ja: T[1], tokens, pool, end, ans: T[0], full: T[0], point: T[2],
-      html: E(T[1]), fullHtml: `<mark>${E(T[0])}</mark>`, sent: T[0] };
+    return orderQ(T[0], T[1], T[2]);
   },
+
 };
 function makeQ(kind) {
-  if (kind === 'mix') kind = Kit.pick(['third', 'third', 'pron', 'wh', 'wh', 'prog', 'prog', 'art', 'imp', 'order']);
+  if (kind === 'mix') kind = Kit.pick(['third', 'third', 'pron', 'wh', 'wh', 'prog', 'prog', 'art', 'imp', 'order', 'fan']);
   return GEN[kind]();
 }
 
@@ -479,9 +566,16 @@ function renderSetup() {
   const b = Kit.getBest('chotokkyu-' + pick.s);
   $('bestLine').textContent = b == null ? '10駅でライブかいじょうに とうちゃく！ 理由も言えたら ⭐ がもらえるよ' : `このもんだいの最高記録：${b}点（150点満点）`;
   $('station').innerHTML = `<small>${M().car}号車 ${M().name}号</small>しゅっぱつまえ`;
+  $('lyricBox').hidden = pick.s !== 'lyric';
+  $('lyricCount').textContent = `ほぞんずみ：${lyricLines().length}行`;
 }
+$('lyricText').value = Kit.store.get('chotokkyu:lyrics', '');
+$('lyricSave').onclick = () => {
+  if (!Kit.store.set('chotokkyu:lyrics', $('lyricText').value)) return Kit.toast('保存できませんでした');
+  Kit.sfx('good'); Kit.toast(`${lyricLines().length}行 ほぞんしました`); renderSetup();
+};
 $('members').onclick = e => { const b = e.target.closest('button'); if (!b) return; pick.m = +b.dataset.i; Kit.store.set('chotokkyu:pick', pick); Kit.sfx('select'); renderSetup(); };
-$('subjects').onclick = e => { const b = e.target.closest('button'); if (!b) return; pick.s = b.dataset.s; Kit.store.set('chotokkyu:pick', pick); Kit.sfx('select'); renderSetup(); };
+$('subjects').onclick = e => { const b = e.target.closest('button'); if (!b) return; pick.s = b.dataset.s; Kit.store.set('chotokkyu:pick', pick); Kit.sfx('select'); renderSetup(); if (pick.s === 'lyric') $('lyricBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
 /* ---------- 車窓のうごき ---------- */
 let scroll = 0, speed = 30, target = 30;
@@ -506,6 +600,10 @@ function boost(v, ms) { target = v; setTimeout(() => { target = G && G.combo >= 
 /* ---------- ゲーム ---------- */
 let G = null, step = 'idle';
 function start() {
+  if (pick.s === 'lyric') {
+    if ($('lyricText').value !== Kit.store.get('chotokkyu:lyrics', '')) Kit.store.set('chotokkyu:lyrics', $('lyricText').value);
+    if (lyricLines().length < 2) { Kit.toast('英語の歌詞を2行いじょう入れて「ほぞんする」をおしてね', 3000); $('lyricText').focus(); return; }
+  }
   G = { kind: pick.s, n: 0, score: 0, stars: 0, whyAsked: 0, combo: 0, maxCombo: 0, misses: [], marks: [], recent: [], q: null };
   $('setup').hidden = true; $('play').hidden = false;
   Kit.sfx('whoosh'); Kit.keepAwake(true);
