@@ -29,6 +29,13 @@
   .big { text-align: center; font: 400 3rem 'Dela Gothic One', sans-serif; line-height: 1; color: #2a8ae0; }
   .big small { font: 900 1rem 'Zen Maru Gothic', sans-serif; color: #5b7a96; }
   .row { display: flex; gap: 8px; } .row .k-btn { flex: 1; padding-inline: 6px; }
+  .chars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .chars[hidden] { display: none; }
+  .chars button { appearance: none; border: 3px solid #cfe2f2; background: #fff; border-radius: 14px; padding: 4px 2px 6px; font: 900 .85rem 'Zen Maru Gothic', sans-serif; color: #12385a; cursor: pointer; display: grid; justify-items: center; gap: 2px; }
+  .chars button canvas { width: 46px; height: 46px; }
+  .chars button.on { border-color: #2a8ae0; background: #e3f4ff; box-shadow: 0 0 0 2px #2a8ae0 inset; }
+  .cdesc { text-align: center; font-weight: 700; font-size: .82rem; color: #12385a; background: #fff; border-radius: 12px; padding: 6px 8px; }
+  .cdesc[hidden] { display: none; }
   .zukan { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; text-align: center; }
   .zukan div { background: #fff; border-radius: 12px; padding: 4px 0; font-size: 1.5rem; box-shadow: 0 2px 0 #cfe2f2; }
   .zukan div small { display: block; font: 900 .62rem 'Zen Maru Gothic', sans-serif; color: #5b7a96; }
@@ -44,6 +51,9 @@
     <div class="ladder" id="ladder"></div>
     <div class="lbl">あそびかた</div>
     <div class="chips" id="tChips"></div>
+    <div class="lbl" id="chLbl">ねこ（わざが ちがうよ）</div>
+    <div class="chars" id="cChips"></div>
+    <div class="cdesc" id="cDesc"></div>
     <div class="lbl" id="spLbl">はやさ</div>
     <div class="chips" id="mChips"></div>
     <div class="sub" id="mBest"></div>
@@ -57,7 +67,8 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+const stage = $('stage'), cv = $('cv');
+let ctx = cv.getContext('2d');
 const { Engine, Bodies, Body, Composite } = Matter;
 
 /* ---------- なかま（小さい じゅん） ---------- */
@@ -82,6 +93,16 @@ const W = 360, H = 640, JX = 10, JW = 340, JTOP = 120, JBOT = 628, LINE = 150;  
 const LINK = 16;   // つなげられる すきま
 /* けす モード（60びょう）：おなじ 大きさの 5しゅるい、3こ いじょう つないで けす */
 const CR = 27, CKINDS = 5, CTIME = 60, CFILL = 46, FEVER_N = 32;
+/* けす モードの ねこ：つかう ねこで わざが ちがう */
+const CHARS = [
+  { id: 'puchi', n: 'ぷっちー', col: '#ffd9a0', ear: '#f0b878', eye: '#12385a', w: 'ぱくぱく', s: 'いちばん おおい なかまを ぜんぶ たべる', g: .028 },
+  { id: 'gure', n: 'グレ', col: '#b9bfcc', ear: '#8e95a6', eye: '#12385a', w: 'ビーム', s: 'よこ 1れつを ビームで けす', g: .032 },
+  { id: 'kuro', n: 'クロ', col: '#4a4858', ear: '#2e2c38', eye: '#ffd84a', w: 'だいばくはつ', s: 'いちばん こんでいる ところを ドカン', g: .026 },
+  { id: 'shiro', n: 'シロ', col: '#ffffff', ear: '#ffd0dc', eye: '#3a7ad6', w: 'へんしん', s: '2ばんめに おおい なかまを いちばん おおい なかまに かえる', g: .04 },
+];
+const BGM_CLEAR = { bpm: 150, type: 'triangle', vol: .024, lead: [659, 0, 784, 0, 880, 0, 784, 659, 587, 0, 659, 0, 523, 0, 587, 0, 659, 0, 784, 0, 988, 0, 880, 784, 880, 0, 784, 0, 659, 0, 0, 0], bass: [131, 0, 196, 0, 165, 0, 196, 0, 147, 0, 220, 0, 196, 0, 247, 0] };
+const BGM_FEVER = { bpm: 176, type: 'square', vol: .018, lead: [784, 988, 1175, 988, 784, 988, 1319, 0, 1175, 988, 880, 988, 784, 0, 659, 0], bass: [196, 0, 196, 0, 247, 0, 220, 0] };
+const BGM_MERGE = { bpm: 96, type: 'sine', vol: .03, lead: [523, 0, 0, 659, 0, 0, 784, 0, 659, 0, 0, 0, 587, 0, 0, 698, 0, 0, 880, 0, 698, 0, 0, 0, 523, 0, 0, 659, 0, 0, 784, 0, 1047, 0, 988, 0, 880, 0, 784, 0, 659, 0, 0, 0, 0, 0, 0, 0], bass: [131, 0, 0, 0, 175, 0, 0, 0, 147, 0, 0, 0, 196, 0, 0, 0] };
 const TYPES = [{ id: 'merge', n: '🐳 がったい', s: 'あふれるまで そだてる' }, { id: 'clear', n: '✨ けす', s: '60びょうで スコア' }];
 
 /* ---------- がめん ---------- */
@@ -108,6 +129,7 @@ const SPR = KINDS.map(k => {
 /* ---------- きろく ---------- */
 let MODE = Kit.store.get('gattai:mode', 0); if (!MODES[MODE]) MODE = 0;
 let TYPE = Kit.store.get('gattai:type', 0); if (!TYPES[TYPE]) TYPE = 0;
+let CHAR = Kit.store.get('gattai:char', 0); if (!CHARS[CHAR]) CHAR = 0;
 const seen = Kit.store.get('gattai:seen', [0]);
 
 /* ---------- ゲーム ---------- */
@@ -122,14 +144,15 @@ function newGame() {
     Bodies.rectangle(JX + JW + 20, (JTOP + JBOT) / 2, 40, JBOT - JTOP + 200, o),
   ]);
   G = { engine, type: TYPE, pend: [], items: [], chain: [], fly: [], fx: [], floats: [], score: 0, t: 0, acc: 0, drip: 0, next: [], over: false, danger: 0, merges: 0, best: 0, combo: 0, comboT: 0, skill: 0, mode: MODES[MODE], made: 0,
-    time: CTIME, fever: 0, feverT: 0, maxCh: 0, maxCombo: 0, last: 0 };
+    time: CTIME, fever: 0, feverT: 0, maxCh: 0, maxCombo: 0, last: 0, ch: TYPE === 1 ? CHARS[CHAR] : CHARS[0], idleT: 0, hint: null, hintT: 0, noChainT: 0, chkT: 0 };
   if (G.type === 1) {
     for (let k = 0; k < CFILL; k++) spawn(pickKind(), JX + CR + Math.random() * (JW - 2 * CR), JBOT - 30 - Math.random() * 420);
-    tipBanner('3こ いじょう つないで けそう！');
+    tipBanner('3こ いじょう つないで けそう！'); Kit.music.play(BGM_CLEAR);
   } else {
     for (let k = 0; k < 3; k++) G.next.push(pickKind());
     // はじめの なかま
     for (let k = 0; k < 26; k++) spawn(pickKind(), JX + 30 + Math.random() * (JW - 60), JBOT - 40 - Math.random() * 300);
+    Kit.music.play(BGM_MERGE);
   }
   $('menuOv').hidden = true; $('resOv').hidden = true; Kit.busy(true);
 }
@@ -164,7 +187,7 @@ cv.addEventListener('pointerdown', e => {
   const b = itemAt(p); if (!b) return;
   if (b.plugin.bomb) { explode(b); return; }
   pid = e.pointerId; cv.setPointerCapture(pid); finger = p;
-  G.chain = [b]; chainTone();
+  G.chain = [b]; chainTone(); G.hint = null; G.idleT = 0;
 });
 cv.addEventListener('pointermove', e => {
   if (e.pointerId !== pid || !G) return;
@@ -191,9 +214,9 @@ function up(e) {
 function refill(n, delay = .15) { for (let k = 0; k < n; k++) G.pend.push({ t: G.t + delay + k * .06, lv: pickKind(), spots: [{ x: JX + CR + Math.random() * (JW - 2 * CR), y: JTOP - 8 - (k % 3) * 20 }], drop: 1 }); }
 function mulNow() { return (1 + Math.min(G.combo, 30) * .05) * (G.feverT > 0 ? 3 : 1); }
 function gain(n) {
-  G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 2.2; G.maxCombo = Math.max(G.maxCombo, G.combo);
-  G.skill = Math.min(1, G.skill + n * .035);
-  if (G.feverT <= 0) { G.fever += n; if (G.fever >= FEVER_N) { G.fever = 0; G.feverT = 7; G.time += 5; Kit.sfx('win'); G.floats.push({ x: W / 2, y: 300, s: '🎉 フィーバー！ +5びょう', c: '#ff5d8f', z: 28, t: -.1 }); } }
+  G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 2.2; G.maxCombo = Math.max(G.maxCombo, G.combo); G.idleT = 0; G.hint = null;
+  G.skill = Math.min(1, G.skill + n * G.ch.g);
+  if (G.feverT <= 0) { G.fever += n; if (G.fever >= FEVER_N) { G.fever = 0; G.feverT = 7; G.time += 5; Kit.sfx('win'); Kit.music.play(BGM_FEVER); G.floats.push({ x: W / 2, y: 300, s: '🎉 フィーバー！ +5びょう', c: '#ff5d8f', z: 28, t: -.1 }); } }
 }
 function clearChain(ch) {
   const n = ch.length, last = ch[n - 1], x = last.position.x, y = last.position.y;
@@ -228,7 +251,7 @@ function explode(b) {
   refill(n + 1, .1);
 }
 function timeUp() {
-  G.over = true; G.chain = []; pid = null;
+  G.over = true; G.chain = []; pid = null; Kit.music.stop();
   const bombs = G.items.filter(b => b.plugin.bomb);
   G.floats.push({ x: W / 2, y: 320, s: bombs.length ? 'タイムアップ！ のこりの ボムが…' : 'タイムアップ！', c: '#12385a', z: 24, t: -.1 });
   Kit.sfx('alarm');
@@ -270,13 +293,34 @@ const CAT = { x: 300, y: 62, r: 30 };
 function skillHit(p) { return Math.hypot(p.x - CAT.x, p.y - CAT.y) < CAT.r + 8; }
 function useSkill() {
   if (G.over) return;
-  if (G.skill < 1) { Kit.tone(200, .08, { type: 'square', vol: .06 }); G.floats.push({ x: CAT.x - 40, y: CAT.y + 40, s: 'まだ おなか いっぱい', c: '#6a8aa8', z: 12, t: 0 }); return; }
-  G.skill = 0;
-  let eat;
-  if (G.type === 1) {   // いちばん おおい しゅるいを ぜんぶ たべる
-    const cnt = Array(CKINDS).fill(0); G.items.forEach(b => { if (b.plugin.lv >= 0) cnt[b.plugin.lv]++; });
-    const want = cnt.indexOf(Math.max(...cnt)); eat = G.items.filter(b => b.plugin.lv === want);
-  } else eat = G.items.filter(b => b.plugin.lv <= 1);
+  if (G.skill < 1) { Kit.tone(200, .08, { type: 'square', vol: .06 }); G.floats.push({ x: CAT.x - 40, y: CAT.y + 40, s: 'まだ たまって ないよ', c: '#6a8aa8', z: 12, t: 0 }); return; }
+  G.skill = 0; G.idleT = 0; G.hint = null;
+  if (G.type === 0) return skillEat(G.items.filter(b => b.plugin.lv <= 1));
+  const cnt = Array(CKINDS).fill(0); G.items.forEach(b => { if (b.plugin.lv >= 0) cnt[b.plugin.lv]++; });
+  const order = cnt.map((c, i) => [c, i]).sort((a, b) => b[0] - a[0]);
+  const id = G.ch.id;
+  if (id === 'puchi') return skillEat(G.items.filter(b => b.plugin.lv === order[0][1]));
+  if (id === 'gure') {   // いちばん たくさん ならんでいる よこ 1れつ
+    let by = JBOT - 60, bn = -1;
+    for (let y = JTOP + 40; y < JBOT; y += 10) { const n = G.items.filter(b => Math.abs(b.position.y - y) < 40).length; if (n > bn) { bn = n; by = y; } }
+    const hit = G.items.filter(b => !b.plugin.bomb && Math.abs(b.position.y - by) < 40);
+    G.fx.push({ k: 'beam', y: by, t: 0 }); Kit.sfx('whoosh'); Kit.tone(220, .5, { type: 'sawtooth', vol: .08, slide: 900 });
+    return blast(hit, W / 2, by, 'ビーム！');
+  }
+  if (id === 'kuro') {   // いちばん こんでいる ところ
+    let best = null, bn = -1;
+    for (const c of G.items) { const n = G.items.filter(b => Math.hypot(b.position.x - c.position.x, b.position.y - c.position.y) < 140).length; if (n > bn) { bn = n; best = c; } }
+    const x = best.position.x, y = best.position.y, hit = G.items.filter(b => !b.plugin.bomb && Math.hypot(b.position.x - x, b.position.y - y) < 140);
+    G.fx.push({ k: 'boom', x, y, t: 0, rad: 140 }); Kit.sfx('boom');
+    return blast(hit, x, y, 'だいばくはつ！');
+  }
+  // シロ：2ばんめに おおい なかまを いちばん おおい なかまに
+  const from = order[1][1], to = order[0][1];
+  for (const b of G.items) if (b.plugin.lv === from) { b.plugin.lv = to; b.plugin.pop = 1; G.fx.push({ k: 'spark', x: b.position.x, y: b.position.y, t: 0 }); }
+  G.eatT = 1.2; Kit.sfx('coin');
+  G.floats.push({ x: W / 2, y: 300, s: `へんしん！ ${KINDS[from].e}→${KINDS[to].e}`, c: '#3a7ad6', z: 22, t: 0 });
+}
+function skillEat(eat) {
   let pts = 0;
   for (const b of eat) { Composite.remove(G.engine.world, b); G.fly.push({ lv: b.plugin.lv, x: b.position.x, y: b.position.y, tx: CAT.x, ty: CAT.y, t: 0, eat: 1, s: b.plugin.r / KINDS[b.plugin.lv].r }); pts += (b.plugin.lv + 1) * 20; }
   G.items = G.items.filter(b => !eat.includes(b));
@@ -284,6 +328,36 @@ function useSkill() {
   G.score += pts; G.eatT = 1.2;
   G.floats.push({ x: CAT.x - 30, y: CAT.y + 46, s: `ぱくぱく！ +${pts}`, c: '#ff5d8f', z: 18, t: 0 });
   Kit.sfx('whoosh'); for (let k = 0; k < 5; k++) Kit.tone(500 + k * 80, .06, { type: 'square', vol: .06, delay: .1 + k * .09 });
+}
+function blast(hit, x, y, label) {
+  for (const o of hit) { Composite.remove(G.engine.world, o); G.fly.push({ lv: o.plugin.lv, x: o.position.x, y: o.position.y, tx: o.position.x + (o.position.x - x) * .8, ty: o.position.y - 60, t: 0, s: CR / KINDS[o.plugin.lv].r }); }
+  G.items = G.items.filter(o => !hit.includes(o));
+  gain(hit.length); G.eatT = 1.2;
+  const pts = Math.round(hit.length * 80 * mulNow());
+  G.score += pts;
+  G.floats.push({ x, y, s: `${label} +${pts}`, c: '#ff7a45', z: 22, t: 0 });
+  refill(hit.length, .3);
+}
+/* 3こ つながる ところが あるか（a-b-c） */
+function nbrs(b) { return G.items.filter(o => o !== b && !o.plugin.bomb && o.plugin.lv === b.plugin.lv && touching(b, o)); }
+function hasChain() {
+  for (const a of G.items) { if (a.plugin.bomb) continue; const n = nbrs(a); if (n.length >= 2) return true; }
+  return false;
+}
+/* なければ、となりあう 3こを おなじ なかまに する（まぜまぜ） */
+function mixUp() {
+  const cand = G.items.filter(a => !a.plugin.bomb && a.position.y > JTOP && G.items.filter(o => o !== a && !o.plugin.bomb && touching(a, o)).length >= 2);
+  if (!cand.length) return;
+  const a = cand[Math.floor(Math.random() * cand.length)];
+  const two = G.items.filter(o => o !== a && !o.plugin.bomb && touching(a, o)).slice(0, 2);
+  for (const b of [a, ...two]) { b.plugin.lv = a.plugin.lv; b.plugin.pop = 1; G.fx.push({ k: 'spark', x: b.position.x, y: b.position.y, t: 0 }); }
+  G.floats.push({ x: a.position.x, y: a.position.y - 40, s: 'まぜまぜ！', c: '#b05cff', z: 18, t: 0 }); Kit.sfx('select');
+}
+/* ヒント：いちばん ながく つなげる ところ */
+function findHint() {
+  let best = [];
+  for (const s of G.items) { if (s.plugin.bomb) continue; const ch = [s]; let cur = s; while (ch.length < 12) { const n = nbrs(cur).find(o => !ch.includes(o)); if (!n) break; ch.push(n); cur = n; } if (ch.length > best.length) best = ch; }
+  return best.length >= 3 ? best : null;
 }
 
 /* ---------- まいフレーム ---------- */
@@ -323,6 +397,7 @@ function step(dt) {
   if (G.danger > 2.5) gameOver();
   else if (high && Math.floor(G.danger * 4) !== Math.floor((G.danger - dt) * 4)) Kit.tone(880, .06, { type: 'square', vol: .05 });
 }
+function calmNow() { return G.items.every(b => b.speed < 1.5); }
 function stepClear(dt) {
   for (const q of G.pend) if (G.t >= q.t) {
     if (q.boom) explode(q.boom);
@@ -330,7 +405,18 @@ function stepClear(dt) {
     q.done = 1;
   }
   G.pend = G.pend.filter(q => !q.done);
-  if (G.feverT > 0) G.feverT -= dt;
+  if (G.feverT > 0) { G.feverT -= dt; if (G.feverT <= 0) Kit.music.play(BGM_CLEAR); }
+  // つながる ところが ないか 0.4びょうごとに しらべる
+  G.chkT -= dt;
+  if (G.chkT <= 0) {
+    G.chkT = .4;
+    const calm = !G.pend.length && G.items.every(b => b.speed < 1.5);
+    if (calm && !hasChain()) { G.noChainT += .4; if (G.noChainT >= 1.2) { G.noChainT = 0; mixUp(); } } else G.noChainT = 0;
+    if (G.hint && G.hint.some(b => !G.items.includes(b))) G.hint = null;
+  }
+  // しばらく つながないと ヒント
+  if (!G.chain.length) G.idleT += dt;
+  if (G.idleT > 4 && !G.hint && calmNow()) G.hint = findHint();
   const before = G.time; G.time -= dt;
   if (G.time <= 5 && Math.ceil(G.time) !== Math.ceil(before)) Kit.sfx('tick');
   if (G.time <= 0) { G.time = 0; timeUp(); }
@@ -350,7 +436,7 @@ function finish() {
   $('rMenu').onclick = () => { Kit.sfx('tap'); showMenu(); };
 }
 function gameOver() {
-  G.over = true; Kit.busy(false); Kit.sfx('lose');
+  G.over = true; Kit.busy(false); Kit.sfx('lose'); Kit.music.stop();
   const key = 'gattai:best:' + G.mode.id, prev = Kit.store.get(key, 0), isNew = G.score > prev;
   if (isNew) Kit.store.set(key, G.score);
   setTimeout(() => {
@@ -388,18 +474,24 @@ function drawCat(t) {
   // ゲージ
   ctx.strokeStyle = 'rgba(18,56,90,.2)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, r + 5, 0, 7); ctx.stroke();
   ctx.strokeStyle = full ? '#ffb400' : '#ff8fb0'; ctx.beginPath(); ctx.arc(0, 0, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (G ? G.skill : 0)); ctx.stroke();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = '#12385a'; ctx.fillStyle = '#ffd9a0';
-  [-1, 1].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx * r * .75, -r * .45); ctx.lineTo(sx * r * .55, -r * 1.2); ctx.lineTo(sx * r * .12, -r * .8); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-  ctx.beginPath(); ctx.ellipse(0, 0, r, r * .92, 0, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ff9fb8'; [-1, 1].forEach(sx => { ctx.beginPath(); ctx.ellipse(sx * r * .58, r * .25, r * .16, r * .1, 0, 0, 7); ctx.fill(); });
-  ctx.fillStyle = '#12385a';
-  if (full || eating) { ctx.lineWidth = 2.5; [-1, 1].forEach(sx => { ctx.beginPath(); ctx.arc(sx * r * .36, -r * .1, r * .13, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }); }
-  else [-1, 1].forEach(sx => { ctx.beginPath(); ctx.ellipse(sx * r * .36, -r * .12, r * .1, r * .14, 0, 0, 7); ctx.fill(); });
-  if (eating) { ctx.fillStyle = '#c04a5a'; ctx.beginPath(); ctx.ellipse(0, r * .42, r * .2, r * (.12 + Math.abs(Math.sin(t * 16)) * .18), 0, 0, 7); ctx.fill(); ctx.stroke(); }
-  else { ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r * .2, r * .32); ctx.quadraticCurveTo(-r * .1, r * .45, 0, r * .32); ctx.quadraticCurveTo(r * .1, r * .45, r * .2, r * .32); ctx.stroke(); }
+  const C = G ? G.ch : CHARS[0];
+  catFace(r, C, full || eating, eating, t);
   ctx.restore();
   ctx.fillStyle = '#12385a'; ctx.font = "900 10px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'center';
-  ctx.fillText(full ? (G.type === 1 ? 'タップで いちばん おおいのを ぱくぱく！' : 'タップで ぱくぱく！') : 'ぷっちー', G && G.type === 1 && full ? x - 60 : x, y + r + 20);
+  ctx.fillText(full ? `タップで ${G.type === 1 ? C.w : 'ぱくぱく'}！` : C.n, x, y + r + 20);
+}
+function catFace(r, C, happy, eating, t) {
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#12385a'; ctx.fillStyle = C.col;
+  [-1, 1].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx * r * .75, -r * .45); ctx.lineTo(sx * r * .55, -r * 1.2); ctx.lineTo(sx * r * .12, -r * .8); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+  ctx.beginPath(); ctx.ellipse(0, 0, r, r * .92, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = C.ear; ctx.beginPath(); ctx.moveTo(-r * .2, -r * .9); ctx.lineTo(0, -r * .55); ctx.lineTo(r * .2, -r * .9); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ff9fb8'; [-1, 1].forEach(sx => { ctx.beginPath(); ctx.ellipse(sx * r * .58, r * .25, r * .16, r * .1, 0, 0, 7); ctx.fill(); });
+  ctx.fillStyle = C.eye; ctx.strokeStyle = C.eye;
+  if (happy) { ctx.lineWidth = 2.5; [-1, 1].forEach(sx => { ctx.beginPath(); ctx.arc(sx * r * .36, -r * .1, r * .13, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }); }
+  else [-1, 1].forEach(sx => { ctx.beginPath(); ctx.ellipse(sx * r * .36, -r * .12, r * .1, r * .14, 0, 0, 7); ctx.fill(); });
+  ctx.strokeStyle = C.id === 'kuro' ? '#ffd84a' : '#12385a';
+  if (eating) { ctx.fillStyle = '#c04a5a'; ctx.beginPath(); ctx.ellipse(0, r * .42, r * .2, r * (.12 + Math.abs(Math.sin(t * 16)) * .18), 0, 0, 7); ctx.fill(); ctx.stroke(); }
+  else { ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r * .2, r * .32); ctx.quadraticCurveTo(-r * .1, r * .45, 0, r * .32); ctx.quadraticCurveTo(r * .1, r * .45, r * .2, r * .32); ctx.stroke(); }
 }
 function draw(t) {
   // うみの あお
@@ -420,20 +512,36 @@ function draw(t) {
     if (warn) { ctx.fillStyle = '#e03030'; ctx.font = "900 13px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'left'; ctx.fillText('あふれそう！', JX + 6, LINE - 6); }
     }
     if (G.feverT > 0) { ctx.fillStyle = `rgba(255,110,170,${.12 + Math.sin(t * 8) * .05})`; rr(JX, JTOP - 14, JW, JBOT - JTOP + 14, 20); ctx.fill(); }
-    // つないでいる せん
-    const ch = G.chain;
+    const ch = G.chain, kind = ch.length ? ch[0].plugin.lv : -2;
+    // なかま（つないでいる あいだは ほかの なかまを うすく）
+    for (const b of G.items) {
+      const lv = b.plugin.lv, inCh = ch.includes(b), s = 1 + b.plugin.pop * .3 + (inCh ? .08 : 0);
+      if (b.plugin.bomb) { drawBomb(b, t, s); continue; }
+      ctx.globalAlpha = kind > -2 && lv !== kind ? .35 : 1;
+      sprite(lv, b.position.x, b.position.y, s * b.plugin.r / KINDS[lv].r, b.angle * .3);
+      ctx.globalAlpha = 1;
+    }
+    // ヒント
+    if (G.hint && !ch.length) {
+      const a = .55 + Math.sin(t * 7) * .35;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([2, 12]);
+      ctx.beginPath(); G.hint.forEach((b, k) => k ? ctx.lineTo(b.position.x, b.position.y) : ctx.moveTo(b.position.x, b.position.y));
+      ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 7; ctx.stroke(); ctx.setLineDash([]);
+      for (const b of G.hint) { ctx.strokeStyle = `rgba(255,90,150,${a})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(b.position.x, b.position.y, b.plugin.r + 3 + Math.sin(t * 7) * 2, 0, 7); ctx.stroke(); }
+      const h = G.hint[0]; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👆', h.position.x + 6, h.position.y + 30 + Math.sin(t * 7) * 4);
+    }
+    // つないでいる せん（玉の 上に、ふとく はっきり）
     if (ch.length) {
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ch.forEach((b, k) => k ? ctx.lineTo(b.position.x, b.position.y) : ctx.moveTo(b.position.x, b.position.y));
       if (finger) ctx.lineTo(finger.x, finger.y);
-      ctx.strokeStyle = '#12385a'; ctx.lineWidth = 12; ctx.stroke(); ctx.strokeStyle = '#fff36b'; ctx.lineWidth = 7; ctx.stroke();
-    }
-    // なかま
-    for (const b of G.items) {
-      const lv = b.plugin.lv, inCh = ch.includes(b), s = 1 + b.plugin.pop * .3 + (inCh ? .1 + Math.sin(t * 20) * .03 : 0);
-      if (b.plugin.bomb) { drawBomb(b, t, s); continue; }
-      if (inCh) { ctx.fillStyle = 'rgba(255,243,107,.7)'; ctx.beginPath(); ctx.arc(b.position.x, b.position.y, b.plugin.r + 6, 0, 7); ctx.fill(); }
-      sprite(lv, b.position.x, b.position.y, s * b.plugin.r / KINDS[lv].r, b.angle * .3);
+      ctx.strokeStyle = '#12385a'; ctx.lineWidth = 15; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 6; ctx.stroke();
+      ch.forEach((b, k) => {
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(b.position.x, b.position.y, b.plugin.r + 2, 0, 7); ctx.stroke();
+        ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = '#ff4d8d'; ctx.beginPath(); ctx.arc(b.position.x + b.plugin.r * .62, b.position.y - b.plugin.r * .62, 9, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = "900 11px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(k + 1, b.position.x + b.plugin.r * .62, b.position.y - b.plugin.r * .62 + .5); ctx.textBaseline = 'alphabetic';
+      });
     }
     // つなげる あいて（おなじ なかまで となり）を うすく しらせる
     if (ch.length) { const last = ch[ch.length - 1]; for (const b of G.items) if (!ch.includes(b) && b.plugin.lv === last.plugin.lv && touching(last, b)) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(b.position.x, b.position.y, b.plugin.r + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]); } }
@@ -441,6 +549,8 @@ function draw(t) {
     else if (ch.length >= 2) { const last = ch[ch.length - 1], up = Math.min(TOP, ch[0].plugin.lv + 1), n = ch.length >> 1; ctx.globalAlpha = .92; sprite(up, last.position.x + 28, last.position.y - 36, .5); ctx.globalAlpha = 1; ctx.fillStyle = '#12385a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.font = "900 13px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'left'; const tx = `×${n}`; ctx.strokeText(tx, last.position.x + 44, last.position.y - 32); ctx.fillText(tx, last.position.x + 44, last.position.y - 32); }
     // とんでいく
     for (const f of G.fly) { const e = f.t * f.t; sprite(f.lv, f.x + (f.tx - f.x) * e, f.y + (f.ty - f.y) * e, (1 - f.t * .6) * (f.s || 1)); }
+    for (const f of G.fx) if (f.k === 'beam') { const a = 1 - f.t / 1.2; ctx.fillStyle = `rgba(255,255,255,${a * .8})`; ctx.fillRect(JX, f.y - 40 * a, JW, 80 * a); ctx.fillStyle = `rgba(120,200,255,${a * .6})`; ctx.fillRect(JX, f.y - 46 * a, JW, 92 * a); }
+    else if (f.k === 'spark') { const a = 1 - f.t / 1.2; ctx.font = `${16 + f.t * 10}px sans-serif`; ctx.textAlign = 'center'; ctx.globalAlpha = a; ctx.fillText('✨', f.x, f.y - f.t * 20); ctx.globalAlpha = 1; }
     for (const f of G.fx) if (f.k === 'pop') { ctx.strokeStyle = `rgba(255,243,107,${1 - f.t})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(f.x, f.y, 20 + f.t * (60 + f.n * 6), 0, 7); ctx.stroke(); }
     else if (f.k === 'boom') { ctx.fillStyle = `rgba(255,160,60,${.5 * (1 - f.t / 1.2)})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.rad * Math.min(1, f.t * 4), 0, 7); ctx.fill(); }
     for (const f of G.fx) if (f.k === 'rainbow') { for (let k = 0; k < 7; k++) { ctx.strokeStyle = `hsla(${k * 50},90%,60%,${1 - f.t / 1.2})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(f.x, f.y, 30 + f.t * 160 + k * 8, Math.PI, 0); ctx.stroke(); } }
@@ -471,13 +581,23 @@ function draw(t) {
 
 /* ---------- メニュー ---------- */
 function showMenu() {
-  G = null; Kit.busy(false); $('resOv').hidden = true;
+  G = null; Kit.busy(false); Kit.music.stop(); $('resOv').hidden = true;
   $('ladder').innerHTML = KINDS.map((k, i) => `<span title="${k.n}">${seen.includes(i) ? k.e : '❓'}</span>`).join('<i>→</i>');
   const tc = $('tChips'); tc.innerHTML = '';
   TYPES.forEach((m, i) => { const b = Kit.el(`<button class="${i === TYPE ? 'on' : ''}">${m.n}<small>${m.s}</small></button>`); b.onclick = () => { TYPE = i; Kit.store.set('gattai:type', i); Kit.sfx('select'); showMenu(); }; tc.appendChild(b); });
   $('mDesc').innerHTML = TYPE === 1 ? 'おなじ なかまを 3こ いじょう なぞると きえるよ。<br>60びょうで どれだけ けせるかな？<br>ながく つなぐと 💣ボム！' : 'おなじ なかまを ゆびで なぞって つなぐと、<br>1つ 大きな なかまに がったい！<br>ビンから あふれないように、クジラを めざそう。';
   $('ladder').hidden = TYPE === 1;
-  $('spLbl').hidden = TYPE === 1; $('mChips').hidden = TYPE === 1;
+  $('spLbl').hidden = TYPE === 1;
+  $('chLbl').hidden = $('cChips').hidden = $('cDesc').hidden = TYPE !== 1;
+  const cc = $('cChips'); cc.innerHTML = '';
+  CHARS.forEach((C, i) => {
+    const b = Kit.el(`<button class="${i === CHAR ? 'on' : ''}"><canvas width="92" height="92"></canvas>${C.n}</button>`);
+    const g = b.querySelector('canvas').getContext('2d'), keep = ctx;
+    ctx = g; g.setTransform(2, 0, 0, 2, 46, 52); catFace(17, C, false, false, 0); ctx = keep;
+    b.onclick = () => { CHAR = i; Kit.store.set('gattai:char', i); Kit.sfx('select'); showMenu(); };
+    cc.appendChild(b);
+  });
+  $('cDesc').innerHTML = `${CHARS[CHAR].n}の わざ「<b>${CHARS[CHAR].w}</b>」：${CHARS[CHAR].s}`; $('mChips').hidden = TYPE === 1;
   const c = $('mChips'); c.innerHTML = '';
   MODES.forEach((m, i) => { const b = Kit.el(`<button class="${i === MODE ? 'on' : ''}">${m.n}<small>${m.s}</small></button>`); b.onclick = () => { MODE = i; Kit.store.set('gattai:mode', i); Kit.sfx('select'); showMenu(); }; c.appendChild(b); });
   const best = TYPE === 1 ? Kit.store.get('gattai:cbest', 0) : Kit.store.get('gattai:best:' + MODES[MODE].id, 0);
@@ -506,11 +626,12 @@ Kit.bar({ id: 'gattai', title: '🐳 つなぐと がったい', help: `
     <li>おなじ なかまを 3こ いじょう つなぐと きえて、上から あたらしく ふってくる</li>
     <li>ながく つなぐほど 大きな てんすう。7こ いじょうで 💣ボム（タップで まわりを まとめて けす）</li>
     <li>つづけて けすと コンボ。ゲージが たまると フィーバー（てんすう ×3、じかん +5びょう）</li>
-    <li>ぷっちーの ゲージが たまったら タップ。いちばん おおい なかまを ぜんぶ たべる</li>
+    <li>ねこを えらべる。ゲージが たまったら ねこを タップで わざ（ぷっちー：いちばん おおい なかまを たべる／グレ：よこ 1れつ ビーム／クロ：だいばくはつ／シロ：へんしん）</li>
+    <li>しばらく つながないと ヒントが でる。3こ つなげる ところが なくなったら 「まぜまぜ」で つくるよ</li>
     <li>のこった ボムは タイムアップの あとに ばくはつするよ</li>
   </ul>` });
 resize(); showMenu(); requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__g = { get G() { return G; }, newGame, merge, spawn, drop, step, KINDS, touching, setMode: i => { MODE = i; }, setType: i => { TYPE = i; }, clearChain, explode };
+if (location.hash === '#debug') window.__g = { get G() { return G; }, newGame, merge, spawn, drop, step, KINDS, touching, setMode: i => { MODE = i; }, setType: i => { TYPE = i; }, setChar: i => { CHAR = i; }, clearChain, explode, useSkill, hasChain, findHint };
 </script>
 </body>
 </html>
