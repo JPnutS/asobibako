@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>はぐるま パズル</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; background: #2b2f3a; }
+  .stage { flex: 1; position: relative; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .pal { flex: none; display: flex; gap: 6px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: #1f222b; border-top: 3px solid #12141a; overflow-x: auto; touch-action: none; align-items: stretch; }
+  .pal[hidden] { display: none; }
+  .pal .g { flex: none; position: relative; width: 62px; height: 66px; border-radius: 14px; background: #343946; border: 2px solid #4a5060; display: grid; place-items: center; cursor: grab; touch-action: none; }
+  .pal .g canvas { width: 54px; height: 54px; pointer-events: none; }
+  .pal .g b { position: absolute; right: 3px; bottom: 1px; font: 900 .85rem 'Zen Maru Gothic', sans-serif; color: #ffd84a; text-shadow: 0 1px 0 #000; }
+  .pal .g.empty { opacity: .3; }
+  .pal .t { flex: none; min-width: 58px; border-radius: 14px; background: #343946; border: 2px solid #4a5060; color: #fff; font: 900 .72rem 'Zen Maru Gothic', sans-serif; display: grid; place-items: center; padding: 2px 4px; cursor: pointer; text-align: center; line-height: 1.2; }
+  .pal .t big { font-size: 1.35rem; display: block; }
+  .pal .t.on { background: #ffb400; color: #2b2f3a; border-color: #fff; }
+  .pal .sp { flex: 1; }
+  .pal.free { flex-wrap: wrap; justify-content: center; overflow: visible; }
+  .pal.free .g { width: 56px; height: 56px; } .pal.free .g canvas { width: 46px; height: 46px; }
+  .pal.free .t { min-width: 0; flex: 1; padding: 4px 2px; } .pal.free .t big { font-size: 1.1rem; }
+  .pal .br { flex-basis: 100%; height: 0; }
+  .over { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 12px; overflow: auto; background: rgba(10,12,20,.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .over[hidden] { display: none; }
+  .card { width: min(430px, calc(100vw - 24px)); box-sizing: border-box; background: #fbf6ea; color: #2b2f3a; border: 3px solid #12141a; border-radius: 24px; padding: 16px 14px; display: grid; gap: 10px; box-shadow: 0 8px 0 #12141a; }
+  .card h2 { margin: 0; text-align: center; font: 400 1.7rem 'Dela Gothic One', sans-serif; color: #e08a1e; -webkit-text-stroke: 1.2px #2b2f3a; }
+  .card p { margin: 0; line-height: 1.6; font-weight: 700; font-size: .9rem; text-align: center; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .grid button { appearance: none; aspect-ratio: 1; min-width: 0; border: 3px solid #2b2f3a; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 #2b2f3a; cursor: pointer; display: grid; place-items: center; align-content: center; color: #2b2f3a; padding: 2px; }
+  .grid button b { font: 400 1.3rem 'Dela Gothic One', sans-serif; line-height: 1.1; }
+  .grid button i { font-style: normal; font-size: .9rem; min-height: 1em; }
+  .grid button.clr { background: #fff1c9; }
+  .grid button:disabled { opacity: .35; }
+  .sub { text-align: center; font-weight: 900; color: #7a6a4a; font-size: .85rem; }
+  .row { display: flex; gap: 8px; } .row .k-btn { flex: 1; padding-inline: 6px; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="over" id="menuOv"><div class="card">
+    <h2>はぐるま パズル</h2>
+    <p>はぐるまを ならべて、⚡モーターの ちからを つたえよう。<br>🚩の はぐるまを やじるしの むきに まわせたら クリア！</p>
+    <button class="k-btn is-orange is-wide" id="mFree">🛠️ じゆうに つくる</button>
+    <div class="grid" id="lvGrid"></div>
+    <div class="sub" id="mSum"></div>
+  </div></div>
+  <div class="over" id="clrOv" hidden><div class="card">
+    <h2>クリア！</h2>
+    <p id="cMsg"></p>
+    <div class="row"><button class="k-btn" id="cList">📋 いちらん</button><button class="k-btn is-orange" id="cNext">つぎへ ▶</button></div>
+  </div></div>
+</div>
+<div class="pal" id="pal" hidden></div>
+<script src="../../common/kit.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cv = $('cv');
+const ctx = cv.getContext('2d');
+
+/* ---------- ばん ---------- */
+const COLS = 12, ROWS = 16, U = 28, BX = 12, BY = 84;   // こうしの かず・1マスの おおきさ・ばんの いち（せかい ざひょう）
+const W = 360, H = BY + ROWS * U + 14;
+const TEETH = 10;            // はんけい 1 あたりの はの かず（どの はぐるまも はの おおきさが おなじ）
+const SIZES = [1, 2, 3, 4];
+const COLORS = { 1: '#ffb84a', 2: '#5ab0ff', 3: '#7ed36a', 4: '#c58aff' };
+const NAMES = { 1: 'ちいさい', 2: 'ふつう', 3: 'おおきい', 4: 'とても おおきい' };
+
+/* ---------- ステージ ----------
+   motor:[x,y,r] goals:[[x,y,r,むき]]（1=とけいまわり ↻, -1=はんたい ↺） stops:[[x,y,r]]（まわしちゃ だめ）
+   fixed:[[x,y,r]]（さいしょから ある） rocks:[[x,y]] inv:{はんけい: こすう} sol：こたえの れい */
+const LEVELS = [
+  { n: 'つないでみよう', tip: 'はぐるまを したの たなから ひっぱって おこう',
+    motor: [2, 8, 1], goals: [[6, 8, 1, 1]], inv: { 1: 1 }, sol: [[4, 8, 1]] },
+  { n: 'まわる むき', tip: 'となりの はぐるまは はんたいに まわるよ',
+    motor: [2, 3, 1], goals: [[2, 9, 1, -1]], inv: { 1: 2, 2: 1 }, sol: [[2, 5, 1], [2, 7, 1]] },
+  { n: 'おおきな はぐるま', tip: 'おおきい はぐるまは とおくまで とどく',
+    motor: [2, 8, 1], goals: [[10, 8, 1, 1]], inv: { 3: 1, 1: 1 }, sol: [[6, 8, 3]] },
+  { n: 'ふたつの めあて', tip: 'どっちも やじるしの むきに',
+    motor: [6, 8, 2], goals: [[1, 8, 1, 1], [6, 15, 1, -1]], inv: { 1: 3, 2: 1 }, sol: [[3, 8, 1], [6, 11, 1], [6, 13, 1]] },
+  { n: 'ななめに つなぐ', tip: 'よこ 3・たて 4 の ななめは ちょうど 5。おおきさの たしざんが 5 なら かみあうよ',
+    motor: [2, 2, 2], goals: [[8, 13, 1, -1]], rocks: [[6, 1], [1, 6]], inv: { 3: 1, 2: 1, 1: 1 }, sol: [[5, 6, 3], [8, 10, 2]] },
+  { n: 'まわしちゃ だめ', tip: '✋の はぐるまは とまったままに しておこう',
+    motor: [1, 2, 1], goals: [[11, 2, 1, -1]], stops: [[6, 2, 1]], inv: { 1: 3, 2: 1, 3: 2 }, sol: [[3, 2, 1], [3, 6, 3], [9, 6, 3], [9, 2, 1]] },
+  { n: 'ガチッ！', tip: '3つで わに なって かみあうと、ガチッと うごかなく なるよ',
+    motor: [4, 3, 1], goals: [[4, 13, 1, -1]], fixed: [[7, 3, 2]], inv: { 3: 1, 1: 3 }, sol: [[4, 5, 1], [4, 9, 3]] },
+  { n: 'いわの かべ', tip: 'かべの すきまを とおって まわりこもう',
+    motor: [2, 13, 1], goals: [[2, 3, 1, -1]], rocks: [[0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [6, 8], [7, 8], [8, 8]], inv: { 1: 2, 2: 2, 3: 2 }, sol: [[6, 13, 3], [10, 10, 2], [10, 6, 2], [6, 3, 3]] },
+  { n: 'みっつの めあて', tip: 'むきに ちゅうい！ ひとつずつ たしかめよう',
+    motor: [6, 8, 1], goals: [[1, 5, 1, -1], [11, 3, 1, 1], [6, 14, 1, 1]], inv: { 1: 3, 2: 2, 3: 1 }, sol: [[6, 5, 2], [3, 5, 1], [9, 5, 1], [9, 3, 1], [6, 11, 2]] },
+  { n: 'ぐるっと まわりみち', tip: '✋を よけながら',
+    motor: [2, 14, 2], goals: [[10, 14, 2, 1]], stops: [[6, 14, 1], [6, 10, 1]], rocks: [[6, 12]], inv: { 1: 2, 2: 3, 3: 2 }, sol: [[2, 11, 1], [2, 9, 1], [2, 6, 2], [7, 6, 3], [10, 10, 2]] },
+];
+
+/* ---------- がめん ---------- */
+let SC = 1, OX = 0, OY = 0, dpr = 1;
+function resize() {
+  const r = stage.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
+  SC = Math.min(r.width / W, r.height / H); OX = (r.width - W * SC) / 2; OY = (r.height - H * SC) / 2;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+}
+addEventListener('resize', resize);
+function toWorld(e) { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left - OX) / SC, y: (e.clientY - r.top - OY) / SC }; }
+const gx = x => BX + x * U, gy = y => BY + y * U;
+
+/* はぐるまの え（さきに つくる） */
+function gearPath(g, R, n, hole) {
+  const ro = R + U * .16, ri = R - U * .2;
+  g.beginPath();
+  for (let k = 0; k < n; k++) {
+    const a = k / n * Math.PI * 2, d = Math.PI / n;
+    const pts = [[ri, a - d * .5], [ro, a - d * .28], [ro, a + d * .28], [ri, a + d * .5]];
+    pts.forEach(([r, b], i) => { const x = Math.cos(b) * r, y = Math.sin(b) * r; (k || i) ? g.lineTo(x, y) : g.moveTo(x, y); });
+  }
+  g.closePath();
+  if (hole) { g.moveTo(hole, 0); g.arc(0, 0, hole, 0, Math.PI * 2, true); }
+}
+const SPR = {};
+function gearSprite(r, col) {
+  const key = r + col; if (SPR[key]) return SPR[key];
+  const R = r * U, s = Math.ceil((R + U * .2) * 2 * 2) + 4, c = document.createElement('canvas'); c.width = c.height = s;
+  const g = c.getContext('2d'); g.translate(s / 2, s / 2); g.scale(2, 2);
+  gearPath(g, R, r * TEETH, 0); g.fillStyle = col; g.fill('evenodd'); g.lineWidth = 2; g.strokeStyle = '#12141a'; g.stroke();
+  // あな と スポーク
+  g.fillStyle = 'rgba(0,0,0,.22)';
+  if (r >= 2) for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * R * .52, Math.sin(a) * R * .52, R * .2, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(0, 0, R * .78, Math.PI * 1.1, Math.PI * 1.6); g.lineTo(0, 0); g.fill();
+  g.fillStyle = '#dfe3ea'; g.strokeStyle = '#12141a'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, U * .22, 0, 7); g.fill(); g.stroke();
+  // 1ぽん しるし（まわっているのが わかるように）
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(U * .3, 0); g.lineTo(R * .72, 0); g.stroke();
+  return (SPR[key] = c);
+}
+
+/* ---------- じょうたい ---------- */
+const stars = Kit.store.get('haguruma:clear', {});
+let G = null;
+function newGame(i) {
+  const free = i < 0, L = free ? null : LEVELS[i];
+  G = { i, L, free, gears: [], inv: free ? null : Object.assign({}, L.inv), T: 0, drag: null, okT: 0, cleared: false, showSpd: Kit.store.get('haguruma:spd', false), jam: false, fx: [], msgT: 0 };
+  if (free) {
+    const saved = Kit.store.get('haguruma:free', null);
+    if (saved && saved.length) saved.forEach(g => G.gears.push(mk(g.x, g.y, g.r, g.k || 'user', g.motor ? { motor: g.motor } : {})));
+    else G.gears.push(mk(3, 8, 2, 'user', { motor: 1 }));
+  } else {
+    G.gears.push(mk(L.motor[0], L.motor[1], L.motor[2], 'motor', { motor: 1 }));
+    for (const t of L.goals) G.gears.push(mk(t[0], t[1], t[2], 'goal', { want: t[3] }));
+    for (const t of L.stops || []) G.gears.push(mk(t[0], t[1], t[2], 'stop'));
+    for (const t of L.fixed || []) G.gears.push(mk(t[0], t[1], t[2], 'fixed'));
+  }
+  $('menuOv').hidden = true; $('clrOv').hidden = true; $('pal').hidden = false;
+  buildPal(); resize(); solve();
+  if (!free) msg(L.tip, 4);
+  else msg('はぐるまを おいて じゆうに うごかそう。⚡を はぐるまに おくと モーターに なる', 4);
+  Kit.busy(true);
+}
+function mk(x, y, r, kind, o = {}) { return Object.assign({ x, y, r, kind, w: 0, ph: 0, a: 0, motor: 0, on: false, jam: false }, o); }
+const rocks = () => (G.L && G.L.rocks) || [];
+function msg(s, sec = 3) { G.msg = s; G.msgT = sec; }
+
+/* ---------- おけるか ---------- */
+function fits(x, y, r, ignore) {
+  if (x - r < 0 || y - r < 0 || x + r > COLS || y + r > ROWS) return false;
+  for (const g of G.gears) { if (g === ignore) continue; if (Math.hypot(g.x - x, g.y - y) < g.r + r - .01) return false; }
+  for (const k of rocks()) if (Math.hypot(k[0] - x, k[1] - y) < r + .45) return false;
+  return true;
+}
+const meshes = (a, b) => Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - (a.r + b.r)) < .01;
+
+/* ---------- まわる けいさん：モーターから たどって、むき・はやさ・はの いちを きめる ---------- */
+function solve() {
+  const gs = G.gears;
+  for (const g of gs) { g.on = false; g.jam = false; g.w = 0; g.ph = 0; }
+  const nb = gs.map(a => gs.filter(b => b !== a && meshes(a, b)));
+  const seen = new Set();
+  G.jam = false;
+  for (const m of gs) {
+    if (!m.motor || seen.has(m)) continue;
+    // つながっている なかま
+    const comp = [], q = [m]; seen.add(m);
+    m.on = true; m.w = .9 * m.motor / m.r * (G.free ? G.speed || 1 : 1); m.ph = 0;
+    let bad = false;
+    while (q.length) {
+      const a = q.shift(); comp.push(a);
+      for (const b of nb[gs.indexOf(a)]) {
+        const w = -a.w * a.r / b.r;
+        if (b.on) { if (Math.abs(b.w - w) > 1e-6) bad = true; continue; }
+        if (b.motor && Math.abs(.9 * b.motor / b.r * (G.free ? G.speed || 1 : 1) - w) > 1e-6) bad = true;   // モーター どうしが けんか
+        // かみあう はの いち
+        const al = Math.atan2(b.y - a.y, b.x - a.x), Nb = b.r * TEETH;
+        b.w = w; b.ph = -(a.r / b.r) * (a.ph - al) + al + Math.PI + Math.PI / Nb;
+        b.on = true; seen.add(b); q.push(b);
+      }
+    }
+    if (bad) { G.jam = true; for (const g of comp) { g.jam = true; g.w = 0; } }
+  }
+  // かみあって いない はぐるまの いちは そのまま
+  checkGoal();
+}
+function checkGoal() {
+  if (G.free) return;
+  const ok = !G.jam && G.gears.filter(g => g.kind === 'goal').every(g => g.on && !g.jam && Math.sign(g.w) === g.want)
+    && G.gears.filter(g => g.kind === 'stop').every(g => !g.on);
+  G.ok = ok;
+}
+
+/* ---------- たな（したの パレット） ---------- */
+function buildPal() {
+  const p = $('pal'); p.innerHTML = ''; p.classList.toggle('free', G.free);
+  for (const r of G.free ? SIZES : SIZES.filter(r => G.inv[r] != null)) {
+    const n = G.free ? null : G.inv[r];
+    const el = Kit.el(`<div class="g ${n === 0 ? 'empty' : ''}" data-r="${r}"><canvas width="108" height="108"></canvas>${n == null ? '' : `<b>×${n}</b>`}</div>`);
+    const c = el.querySelector('canvas'), g = c.getContext('2d'), sp = gearSprite(r, COLORS[r]), k = Math.min(1, 100 / sp.width);
+    g.drawImage(sp, 54 - sp.width * k / 2, 54 - sp.height * k / 2, sp.width * k, sp.height * k);
+    el.addEventListener('pointerdown', e => { if (n === 0) return; e.preventDefault(); Kit.audio(); startDrag(e, { r, from: 'pal' }); });
+    p.appendChild(el);
+  }
+  if (G.free) {
+    const motor = Kit.el(`<div class="g" data-tool="motor" style="color:#fff;font-size:1.6rem">⚡<b style="color:#fff;font-size:.6rem">モーター</b></div>`);
+    motor.addEventListener('pointerdown', e => { e.preventDefault(); Kit.audio(); startDrag(e, { tool: 'motor', from: 'pal' }); });
+    p.appendChild(motor);
+    p.appendChild(Kit.el('<div class="br"></div>'));
+    const sp = Kit.el(`<div class="t ${G.showSpd ? 'on' : ''}"><big>🔢</big>はやさ</div>`);
+    sp.onclick = () => { G.showSpd = !G.showSpd; Kit.store.set('haguruma:spd', G.showSpd); Kit.sfx('tap'); buildPal(); };
+    p.appendChild(sp);
+    const sp2 = Kit.el(`<div class="t"><big>${(G.speed || 1) >= 2 ? '⏩' : (G.speed || 1) <= .5 ? '🐢' : '▶️'}</big>${(G.speed || 1) >= 2 ? 'はやい' : (G.speed || 1) <= .5 ? 'ゆっくり' : 'ふつう'}</div>`);
+    sp2.onclick = () => { G.speed = (G.speed || 1) >= 2 ? .5 : (G.speed || 1) <= .5 ? 1 : 2; Kit.sfx('tap'); solve(); buildPal(); };
+    p.appendChild(sp2);
+    const clr = Kit.el(`<div class="t"><big>🗑️</big>ぜんぶ けす</div>`);
+    clr.onclick = () => Kit.ask('はぐるまを ぜんぶ けす？', 'けす', 'やめる').then(y => { if (!y) return; G.gears = [mk(3, 8, 2, 'user', { motor: 1 })]; save(); solve(); Kit.sfx('drop'); });
+    p.appendChild(clr);
+  } else {
+    p.appendChild(Kit.el('<div class="sp"></div>'));
+    const rs = Kit.el(`<div class="t"><big>🔄</big>やりなおし</div>`); rs.onclick = () => { Kit.sfx('tap'); newGame(G.i); }; p.appendChild(rs);
+    const ls = Kit.el(`<div class="t"><big>📋</big>いちらん</div>`); ls.onclick = () => { Kit.sfx('tap'); showMenu(); }; p.appendChild(ls);
+  }
+  if (G.free) { const ls = Kit.el(`<div class="t"><big>📋</big>もどる</div>`); ls.onclick = () => { Kit.sfx('tap'); showMenu(); }; p.appendChild(ls); }
+}
+function save() { if (G.free) Kit.store.set('haguruma:free', G.gears.map(g => ({ x: g.x, y: g.y, r: g.r, motor: g.motor }))); }
+
+/* ---------- ドラッグ ---------- */
+let pid = null;
+function startDrag(e, d) {
+  pid = e.pointerId; G.drag = Object.assign({ p: toWorld(e), sx: e.clientX, sy: e.clientY, moved: false }, d);
+  try { (e.target.setPointerCapture ? e.target : cv).setPointerCapture(pid); } catch (er) { /* なし */ }
+  snap();
+}
+function snap() {
+  const d = G.drag; if (!d || d.tool) return;
+  d.gx = Math.round((d.p.x - BX) / U); d.gy = Math.round((d.p.y - BY) / U);
+  d.ok = fits(d.gx, d.gy, d.r, d.g);
+}
+function gearAt(p) {
+  let best = null, bd = 1e9;
+  for (const g of G.gears) { const d = Math.hypot(gx(g.x) - p.x, gy(g.y) - p.y); if (d < g.r * U + 4 && d < bd) { bd = d; best = g; } }
+  return best;
+}
+cv.addEventListener('pointerdown', e => {
+  if (!G || pid !== null) return;
+  e.preventDefault(); Kit.audio();
+  const p = toWorld(e), g = gearAt(p);
+  if (!g) return;
+  if (g.kind !== 'user') { G.fx.push({ k: 'nope', g, t: 0 }); Kit.tone(200, .08, { type: 'square', vol: .06 }); msg(g.kind === 'motor' ? '⚡モーターは うごかせないよ' : g.kind === 'goal' ? '🚩は うごかせないよ' : 'この はぐるまは うごかせないよ', 1.6); return; }
+  startDrag(e, { r: g.r, g, from: 'board', motor: g.motor });
+});
+addEventListener('pointermove', e => {
+  if (e.pointerId !== pid || !G || !G.drag) return;
+  const d = G.drag; d.p = toWorld(e);
+  if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 8) d.moved = true;
+  const before = d.gx + ',' + d.gy; snap();
+  if (d.moved && !d.tool && before !== d.gx + ',' + d.gy) Kit.tone(d.ok ? 700 : 300, .03, { type: 'triangle', vol: .05 });
+});
+function endDrag(e) {
+  if (e.pointerId !== pid || !G) return; pid = null;
+  const d = G.drag; G.drag = null; if (!d) return;
+  if (d.tool === 'motor') {   // モーターを はぐるまに つける・はずす
+    const g = gearAt(d.p);
+    if (g && g.kind === 'user') { G.gears.forEach(o => { if (o !== g && o.motor && o.kind === 'user' && false) o.motor = 0; }); g.motor = g.motor ? 0 : 1; Kit.sfx(g.motor ? 'coin' : 'tap'); save(); solve(); }
+    return;
+  }
+  if (d.from === 'board' && !d.moved) {   // タップ：じゆうモードなら モーターの むきを かえる
+    if (G.free && d.g.motor) { d.g.motor = -d.g.motor; Kit.sfx('select'); msg(d.g.motor > 0 ? 'とけいまわり ↻' : 'はんたいまわり ↺', 1.2); save(); solve(); }
+    else if (G.free) msg('ひっぱると うごかせる。そとに だすと けせるよ', 1.6);
+    return;
+  }
+  const inBoard = d.p.y < BY + ROWS * U + 10 && d.p.y > BY - 20;
+  if (d.from === 'board') {
+    if (inBoard && d.ok) { d.g.x = d.gx; d.g.y = d.gy; Kit.sfx('pop'); }
+    else if (!inBoard) { G.gears = G.gears.filter(g => g !== d.g); if (!G.free) G.inv[d.r]++; Kit.sfx('drop'); }
+    else Kit.tone(220, .1, { type: 'square', vol: .06 });
+  } else if (inBoard && d.ok) {
+    G.gears.push(mk(d.gx, d.gy, d.r, 'user')); if (!G.free) G.inv[d.r]--; Kit.sfx('pop');
+  } else if (inBoard) { Kit.tone(220, .1, { type: 'square', vol: .06 }); msg('そこには おけないよ（ほかの はぐるまや いわと かさなる）', 1.6); }
+  buildPal(); save(); solve();
+}
+addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+
+/* ---------- まいフレーム ---------- */
+let lastT = performance.now(), clickT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  if (G) step(dt);
+  draw(now / 1000);
+}
+function step(dt) {
+  G.T += dt; if (G.msgT > 0) G.msgT -= dt;
+  for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < 1);
+  for (const g of G.gears) g.a = g.on && !g.jam ? g.w * G.T + g.ph : g.a;
+  // カチカチ おと
+  clickT -= dt;
+  if (clickT <= 0 && G.gears.some(g => g.on && !g.jam && g.motor)) { clickT = .35; Kit.tone(1800, .015, { type: 'square', vol: .015 }); }
+  if (G.jam && Math.floor(G.T * 3) !== Math.floor((G.T - dt) * 3)) Kit.tone(110, .06, { type: 'sawtooth', vol: .05 });
+  if (!G.free && !G.cleared) {
+    G.okT = G.ok && !G.drag ? G.okT + dt : 0;
+    if (G.okT > 1.2) win();
+  }
+}
+function win() {
+  G.cleared = true; Kit.busy(false);
+  const used = G.gears.filter(g => g.kind === 'user').length;
+  stars[G.i] = true; Kit.store.set('haguruma:clear', stars);
+  Kit.sfx('win'); Kit.confetti(1600);
+  $('cMsg').textContent = `${used}この はぐるまで つながったね！`;
+  $('cNext').textContent = G.i + 1 < LEVELS.length ? 'つぎへ ▶' : 'いちらん';
+  setTimeout(() => { if (G && G.cleared) $('clrOv').hidden = false; }, 600);
+}
+$('cNext').onclick = () => { Kit.sfx('tap'); if (G.i + 1 < LEVELS.length) newGame(G.i + 1); else showMenu(); };
+$('cList').onclick = () => { Kit.sfx('tap'); showMenu(); };
+$('mFree').onclick = () => { Kit.sfx('select'); newGame(-1); };
+
+/* ---------- えがく ---------- */
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function drawGear(g, x, y, a, alpha = 1, col) {
+  const sp = gearSprite(g.r, col || (g.kind === 'stop' ? '#ff6b6b' : g.kind === 'goal' ? '#ffe36b' : g.kind === 'fixed' ? '#a7adbb' : g.motor ? '#ff9a5a' : COLORS[g.r]));
+  const s = sp.width / 2;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(sp, -s / 2, -s / 2, s, s); ctx.restore();
+}
+function arrowRing(x, y, R, dir, col, t) {
+  ctx.save(); ctx.translate(x, y); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  const a0 = -Math.PI * .85, a1 = -Math.PI * .15, rr2 = R + U * .45;
+  ctx.beginPath(); ctx.arc(0, 0, rr2, a0, a1); ctx.stroke();
+  const ae = dir > 0 ? a1 : a0, tx = Math.cos(ae) * rr2, ty = Math.sin(ae) * rr2, tg = ae + (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+  ctx.beginPath(); ctx.moveTo(tx + Math.cos(tg) * 9, ty + Math.sin(tg) * 9); ctx.lineTo(tx + Math.cos(tg + 2.3) * 8, ty + Math.sin(tg + 2.3) * 8); ctx.lineTo(tx + Math.cos(tg - 2.3) * 8, ty + Math.sin(tg - 2.3) * 8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function draw(t) {
+  ctx.fillStyle = '#2b2f3a'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!G) return;
+  ctx.save(); ctx.setTransform(dpr * SC, 0, 0, dpr * SC, dpr * OX, dpr * OY);
+  // ばん
+  ctx.fillStyle = '#3a4150'; rr(BX - 8, BY - 8, COLS * U + 16, ROWS * U + 16, 14); ctx.fill();
+  ctx.fillStyle = '#454d5e'; rr(BX - 4, BY - 4, COLS * U + 8, ROWS * U + 8, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.18)';
+  for (let x = 0; x <= COLS; x++) for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.arc(gx(x), gy(y), 1.8, 0, 7); ctx.fill(); }
+  // いわ
+  for (const k of rocks()) { ctx.fillStyle = '#7a6a5a'; ctx.strokeStyle = '#12141a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(gx(k[0]), gy(k[1]), U * .42, U * .36, .3, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.ellipse(gx(k[0]) - 4, gy(k[1]) - 4, 4, 3, .3, 0, 7); ctx.fill(); }
+  // はぐるま
+  const d = G.drag;
+  for (const g of G.gears) {
+    if (d && d.g === g && d.moved) continue;
+    const shake = g.jam ? Math.sin(t * 60) * .04 : 0;
+    drawGear(g, gx(g.x), gy(g.y), g.a + shake);
+  }
+  // しるし（モーター・めあて・とまれ）
+  for (const g of G.gears) {
+    if (d && d.g === g && d.moved) continue;
+    const x = gx(g.x), y = gy(g.y), R = g.r * U;
+    if (g.motor) { ctx.fillStyle = '#ff5a3a'; ctx.strokeStyle = '#12141a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, U * .36, 0, 7); ctx.fill(); ctx.stroke(); ctx.font = `${U * .45}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⚡', x, y + 1); if (G.free) arrowRing(x, y, R * .5, g.motor, 'rgba(255,120,80,.8)', t); }
+    if (g.kind === 'goal') {
+      const good = g.on && !g.jam && Math.sign(g.w) === g.want;
+      arrowRing(x, y, R, g.want, good ? '#5ad06a' : '#ffd84a', t);
+      ctx.font = `${U * .55}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(good ? '✅' : '🚩', x, y + 1);
+    }
+    if (g.kind === 'stop') { ctx.font = `${U * .55}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g.on ? '😱' : '✋', x, y + 1); }
+    if (g.kind === 'fixed') { ctx.fillStyle = '#12141a'; ctx.font = `${U * .4}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('📌', x, y + 1); }
+    if (g.jam) { ctx.font = "900 13px 'Zen Maru Gothic', sans-serif"; ctx.fillStyle = '#ff5a5a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.textAlign = 'center'; ctx.strokeText('ガチッ', x, y - R - 6); ctx.fillText('ガチッ', x, y - R - 6); }
+    if (G.free && G.showSpd && g.on && !g.jam) {
+      const rpm = g.w / (Math.PI * 2) * 60;
+      const tx = `${rpm > 0 ? '↻' : '↺'} ${Math.abs(rpm).toFixed(1)}`;
+      ctx.font = "900 11px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(tx).width + 10; ctx.fillStyle = 'rgba(0,0,0,.65)'; rr(x - w / 2, y + U * .32, w, 16, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(tx, x, y + U * .32 + 8.5);
+    }
+  }
+  // ドラッグ中
+  if (d && (d.moved || d.from === 'pal')) {
+    if (d.tool === 'motor') { ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⚡', d.p.x, d.p.y - 20); }
+    else {
+      const inB = d.p.y < BY + ROWS * U + 10 && d.p.y > BY - 20;
+      if (inB) {
+        const x = gx(d.gx), y = gy(d.gy);
+        ctx.strokeStyle = d.ok ? 'rgba(120,255,140,.9)' : 'rgba(255,90,90,.9)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(x, y, d.r * U, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+        // かみあう あいて
+        if (d.ok) for (const g of G.gears) if (g !== d.g && meshes(g, { x: d.gx, y: d.gy, r: d.r })) { ctx.strokeStyle = 'rgba(120,255,140,.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(gx(g.x), gy(g.y), g.r * U + 6, 0, 7); ctx.stroke(); }
+      } else { ctx.fillStyle = 'rgba(255,90,90,.9)'; ctx.font = "900 13px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = 'center'; ctx.fillText(d.from === 'board' ? 'はなすと もどす' : '', d.p.x, d.p.y - d.r * U - 10); }
+      drawGear({ r: d.r, kind: 'user', motor: d.motor }, d.p.x, d.p.y - 6, 0, .85);
+    }
+  }
+  // うえの もじ
+  ctx.fillStyle = '#1f222b'; rr(8, 8, W - 16, 64, 14); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  if (G.free) { ctx.font = "400 17px 'Dela Gothic One', sans-serif"; ctx.fillText('🛠️ じゆうに つくる', 18, 34); }
+  else { ctx.font = "400 17px 'Dela Gothic One', sans-serif"; ctx.fillText(`${G.i + 1}. ${G.L.n}`, 18, 34); }
+  ctx.font = "900 11.5px 'Zen Maru Gothic', sans-serif"; ctx.fillStyle = G.jam ? '#ff8a8a' : '#cfd6e4';
+  const line = G.msgT > 0 ? G.msg : G.jam ? (G.free ? 'ガチッ！ わに なったり モーターどうしが けんかして うごけない' : 'ガチッ！ わに なって うごけない はぐるまが あるよ') : G.free ? `はぐるま ${G.gears.length}こ・⚡を タップで むきを かえる` : (G.ok ? 'できた！ そのまま…' : '🚩を やじるしの むきに まわそう' + ((G.L.stops || []).length ? '・✋は まわさない' : ''));
+  wrapText(line, 18, 54, W - 36, 14);
+  ctx.restore();
+}
+function wrapText(s, x, y, w, lh) {
+  let cur = '', yy = y;
+  for (const ch of s) { if (ctx.measureText(cur + ch).width > w) { ctx.fillText(cur, x, yy); cur = ch; yy += lh; } else cur += ch; }
+  ctx.fillText(cur, x, yy);
+}
+
+/* ---------- メニュー ---------- */
+function showMenu() {
+  G = null; Kit.busy(false); $('pal').hidden = true; $('clrOv').hidden = true;
+  const g = $('lvGrid'); g.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const b = Kit.el(`<button class="${stars[i] ? 'clr' : ''}"><b>${i + 1}</b><i>${stars[i] ? '⚙️' : ''}</i></button>`);
+    b.onclick = () => { Kit.sfx('select'); newGame(i); };
+    g.appendChild(b);
+  });
+  $('mSum').textContent = `クリア ${Object.keys(stars).length} / ${LEVELS.length}`;
+  $('menuOv').hidden = false; resize();
+}
+
+Kit.bar({ id: 'haguruma', title: '⚙️ はぐるま パズル', help: `
+  <p>はぐるまを ならべて、⚡モーターの ちからを つたえよう。</p>
+  <ul>
+    <li>したの たなから はぐるまを ひっぱって ばんに おく。おいた はぐるまは ひっぱって うごかせる。ばんの そとに だすと もどる</li>
+    <li>はが ぴったり あうと かみあって まわる。となりの はぐるまは はんたいむきに まわる</li>
+    <li>ちいさい はぐるまは はやく、おおきい はぐるまは ゆっくり まわる</li>
+    <li>わに なって かみあうと「ガチッ」と うごかなく なることも</li>
+    <li>パズル：🚩を やじるしの むきに まわせたら クリア。✋は まわしちゃ だめ</li>
+    <li>じゆうに つくる：はぐるまは いくつでも。⚡を はぐるまに ひっぱると モーター（もう いちど で はずす）。⚡の はぐるまを タップで むきが かわる。🔢で はやさ（1ぷんに なんかい）が でる</li>
+  </ul>` });
+resize(); showMenu(); requestAnimationFrame(frame);
+if (location.hash === '#debug') window.__h = {
+  get G() { return G; }, LEVELS, newGame, solve, fits, meshes, mk,
+  /* こたえを おいて ためす */
+  test(i, sol) { newGame(i); for (const [x, y, r] of sol) { if (!fits(x, y, r)) return 'nofit ' + [x, y, r]; G.gears.push(mk(x, y, r, 'user')); G.inv[r]--; } solve(); const inv = Object.values(G.inv).every(v => v >= 0); return (G.ok ? 'OK' : 'NG') + (inv ? '' : ' overinv') + (G.jam ? ' jam' : ''); },
+};
+</script>
+</body>
+</html>
