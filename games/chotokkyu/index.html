@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>超特急えいごドリル</title>
-<meta name="claude:search" content="超特急のメンバーカラーの新幹線を走らせる、中学1年生向けの英語ドリルゲーム。メインは「なぜこの順番か」の理由ヒントを読みながら英文をならべかえたあと、同じ文をヒントなしでならべる2段階のならべかえ。4択で正解すると1駅すすみ、文法の問題では「なぜその答え？」の理由もえらんで説明できるように練習する。三単現、代名詞、疑問詞の疑問文、現在進行形、冠詞、命令文・Let's・Can you、ならべかえなど期末テスト範囲や、メンバーのプロフィールと曲名を使った超特急クイズ、手元の歌詞を入れて作るマイ歌詞ドリルから選べて、英文の読み上げと日本語の意味つき。">
+<meta name="claude:search" content="超特急のメンバーカラーの新幹線を走らせる、中学1年生向けの英語ドリルゲーム。メインは「yes/noで答える疑問文だね」「主語が1人だからDoesだよ」のような気づきと誘導のヒントを読みながら英文をならべかえたあと、語句だけ入れかえた同じ形の文をヒントなしでならべる2段階のならべかえ。4択で正解すると1駅すすみ、文法の問題では「なぜその答え？」の理由もえらんで説明できるように練習する。三単現、代名詞、疑問詞の疑問文、現在進行形、冠詞、命令文・Let's・Can you、ならべかえなど期末テスト範囲や、メンバーのプロフィールと曲名を使った超特急クイズ、手元の歌詞を入れて作るマイ歌詞ドリルから選べて、英文の読み上げと日本語の意味つき。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="../../common/kit.css">
 <style>
@@ -91,7 +91,8 @@
   .whyl.done { color: var(--muted); font-size: .85rem; }
   .whyl b { white-space: nowrap; }
   .whynow { background: var(--sun); color: #2a2238; border: 3px solid var(--line); border-radius: 14px; padding: 8px 12px; font-weight: 900; box-shadow: 0 3px 0 var(--line); }
-  .whynow span { font-weight: 700; }
+  .whynow span { font-weight: 700; font-size: 1rem; }
+  .whynow small { font-size: .78rem; }
   .tok.fixed { background: var(--soft); }
   .tok.nope { opacity: .6; }
   .review li { border-bottom: 2px dashed var(--soft); padding: 4px 0; display: grid; }
@@ -187,7 +188,7 @@ const SONGS = [
   ['Just like 超特急', '曲名「Just like 超特急」の like は どんな意味？', '〜のような', ['〜が好き', '〜を見る', '〜と行く'], 'like には「好き（動詞）」のほかに「〜のような」の意味もある。'],
 ];
 const MODES = [
-  { id: 'order', name: '⭐ ならべかえ（なぜ？ヒント→ヒントなし）', note: '語順の理由を 読みながら ならべたら、すぐ 同じ文を ヒントなしで', test: true },
+  { id: 'order', name: '⭐ ならべかえ（ヒント→ヒントなし）', note: 'ヒントを 読みながら ならべたら、すぐ ことばを かえて ヒントなしで', test: true },
   { id: 'lyric', name: '🎤 マイ歌詞ドリル', note: '手元の歌詞カードの英語を入れて 穴うめ・ならべかえ' },
   { id: 'third', name: '三単現（3人称単数現在）', note: 'plays・doesn’t・Does 〜?', test: true },
   { id: 'pron', name: '代名詞・持ち主', note: 'he / his / him・mine・Whose', test: true },
@@ -619,46 +620,46 @@ function next() {
   }
   step = 'answer'; hud();
 }
-/* ---------- ならべかえ（「なぜ？」ヒントつき → 同じ文をヒントなし） ---------- */
-/* 「まとまり|なぜその順番か」を ／ で区切る。{A}{B}＝メンバー名、{V}＝ボーカルのメンバー、{F}＝{A}の出身地、
+/* ---------- ならべかえ（誘導ヒントつき → 同じ形でヒントなし） ---------- */
+/* 「まとまり|ヒント（気付き→誘導）」を ／ で区切る。{A}{B}＝メンバー名、{V}＝ボーカルのメンバー、{F}＝{A}の出身地、
    {X}{x}＝入れかえる語句（3つめの要素の [英語, 日本語] から1つ）。ヒントなしの2回目は 同じ形のまま 語句だけ かえる */
 const ORDER_BANK = [
-  ['What sport|「何のスポーツ？」とたずねる文。たずねる言葉（What＋名詞）は いちばん前 ／ does|play は一般動詞。主語の{a}は1人（3人称単数）だから do ではなく does ／ {A}|does のあとに 主語（だれが） ／ play|does に s の役目があるので、動詞は s のない原形 ／ ?', '{a}は何のスポーツをしますか。'],
-  ['What color|「何色？」とたずねる。What＋名詞（何の〜）は いちばん前 ／ does|like は一般動詞。主語の{a}は1人なので does ／ {A}|つぎに主語 ／ like|does のあとは原形（likes ではない） ／ ?', '{a}は何色が好きですか。'],
-  ['{A}|ふつうの文は 主語（だれが）から ／ does not|「〜しない」。一般動詞の文で 主語が1人なので don\'t ではなく does not ／ like|does not のあとは原形（likes にしない） ／ {X}|何を（好きではない）は 動詞のあと ／ .', '{a}は{x}が好きではありません。', [['coffee', 'コーヒー'], ['milk', '牛乳'], ['tomatoes', 'トマト'], ['natto', '納豆']]],
-  ['My brother|主語は「わたしの兄」。my は「わたしの」 ／ doesn\'t|兄は1人（3人称単数）なので doesn\'t ／ play|doesn\'t のあとは原形 ／ the {X}|楽器をひくときは the をつける。何を は動詞のあと ／ .', 'わたしの兄は{x}をひきません。', [['guitar', 'ギター'], ['piano', 'ピアノ'], ['violin', 'バイオリン']]],
-  ['{A}|主語から ／ doesn\'t|主語が1人の否定文なので doesn\'t ／ go|doesn\'t のあとは原形（goes にしない） ／ to school|どこへ（to＋場所）は 動詞のあと ／ on {X}|いつ（on＋曜日）は さいご ／ .', '{a}は{x}には学校へ行きません。', [['Sunday', '日曜日'], ['Saturday', '土曜日']]],
-  ['Does|「〜しますか？」とたずねる一般動詞の文。主語が1人なので Does を いちばん前に ／ {A}|Does のつぎに 主語 ／ study|Does があるので 原形（studies ではない） ／ {X}|何を は動詞のあと ／ every day|いつ は さいご ／ ?', '{a}は毎日{x}を勉強しますか。', [['English', '英語'], ['math', '数学'], ['science', '理科']]],
-  ['{A}|主語から ／ practices|主語が1人で「ふだんすること」なので 動詞に s をつける ／ {X}|何を は動詞のあと ／ every day|いつ は さいご ／ .', '{a}は毎日{x}を練習します。', [['dance', 'ダンス'], ['English', '英語'], ['tennis', 'テニス']]],
-  ['{V}|主語から ／ sings|主語が1人なので sing に s ／ in 超特急|どこで（in〜）は 動詞のあと ／ .', '{v}は超特急で歌っています。'],
-  ['Who|「だれが？」とたずねる。Who は いちばん前 ／ {X}|Who が主語の役目。主語は1人あつかいなので s がつく（do / does はいらない） ／ in 超特急|どこで は さいご ／ ?', '超特急で{x}のはだれですか。', [['sings', '歌う'], ['dances', 'おどる']]],
-  ['She|主語から ／ has|主語が1人なので have は has（とくべつな形） ／ a {X}|何を は動詞のあと。1つなので a ／ .', 'かのじょは{x}。', [['dog', '犬を飼っています'], ['cat', 'ねこを飼っています'], ['bike', '自転車を持っています']]],
-  ['Is|「今〜していますか？」は進行形の疑問文。be動詞を いちばん前に。主語が1人なので Is ／ {A}|be動詞のつぎに 主語 ／ {X}|進行形なので ing の形 ／ now|いつ（今）は さいご ／ ?', '{a}は今{x}いますか。', [['dancing', 'おどって'], ['singing', '歌って'], ['running', '走って']]],
-  ['Are|進行形の疑問文。主語が they（2人以上）なので Are を前に ／ they|つぎに 主語 ／ playing|進行形なので ing ／ {X}|何を は動詞のあと（スポーツに the はつけない） ／ now|いつ は さいご ／ ?', 'かれらは今{x}をしていますか。', [['soccer', 'サッカー'], ['tennis', 'テニス'], ['baseball', '野球']]],
-  ['{A}|主語から ／ is not|「今〜していない」は進行形の否定文。be動詞（is）のあとに not。doesn\'t は使わない ／ cooking|ing の形 ／ {X}|何を は動詞のあと ／ .', '{a}は{x}を作っていません。', [['dinner', '夕食'], ['lunch', '昼ごはん'], ['breakfast', '朝ごはん']]],
-  ['He|主語から ／ isn\'t|進行形の否定文。is not をちぢめて isn\'t ／ watching|ing の形 ／ {X}|何を ／ now|いつ は さいご ／ .', 'かれは今{x}を見ていません。', [['TV', 'テレビ'], ['a movie', '映画'], ['the game', 'その試合']]],
-  ['{A} and {B}|主語は「{a}と{b}」の2人 ／ are|2人なので be動詞は are ／ {X}|「今〜している」なので ing ／ now|いつ は さいご ／ .', '{a}と{b}は今{x}います。', [['singing', '歌って'], ['dancing', 'おどって'], ['practicing', '練習して']]],
-  ['What|「何を？」とたずねる。What は いちばん前 ／ are|進行形の疑問文なので be動詞。主語が {X} なので are ／ {X}|つぎに 主語 ／ doing|「している」は doing（do の ing 形） ／ now|いつ は さいご ／ ?', '{x}は今何をしていますか。', [['you', 'あなた'], ['they', 'かれら']]],
-  ['What|「何を？」 What は いちばん前 ／ is|進行形の疑問文。主語が1人なので is ／ {A}|つぎに 主語 ／ doing|「している」は doing ／ ?', '{a}は何をしていますか。'],
-  ['Whose {X}|「だれの〜？」とたずねる。Whose＋名詞を まとめて いちばん前 ／ is|be動詞の文（これは〜です）。this は1つなので is ／ this|さいごに 主語（これ） ／ ?', 'これはだれの{x}ですか。', [['bag', 'かばん'], ['pen', 'ペン'], ['book', '本'], ['cap', 'ぼうし']]],
-  ['Whose {X}|「だれの〜？」 Whose＋名詞を いちばん前 ／ is|that は1つなので is ／ that|さいごに 主語（あれ） ／ ?', 'あれはだれの{x}ですか。', [['bike', '自転車'], ['umbrella', 'かさ'], ['notebook', 'ノート']]],
-  ['Where|「どこ？」とたずねる。Where は いちばん前 ／ is|be動詞の文。1つなので is ／ the {X}|さいごに 主語 ／ ?', '{x}はどこですか。', [['station', '駅'], ['library', '図書館'], ['park', '公園']]],
-  ['Where|「どこ？」 Where は いちばん前 ／ is|「〜出身です」は be from。be動詞を Where のつぎに ／ {A}|つぎに 主語 ／ from|from（〜から）は さいご ／ ?', '{a}はどこの出身ですか。'],
-  ['{A}|主語から ／ is from|「〜出身です」は be from 〜。主語が1人なので is from ／ {F}|出身地は from のあと ／ .', '{a}は{f}出身です。'],
-  ['When|「いつ？」とたずねる。When は いちばん前 ／ is|be動詞の文。誕生日は1つなので is ／ {A}\'s birthday|主語は「{a}の誕生日」。〜\'s ＝〜の ／ ?', '{a}の誕生日はいつですか。'],
-  ['Where|「どこで？」 Where は いちばん前 ／ does|practice は一般動詞。主語が1人なので does ／ {A}|つぎに 主語 ／ practice|does のあとは原形 ／ ?', '{a}はどこで練習しますか。'],
-  ['Which|「どちら？」とたずねる。Which は いちばん前 ／ do|like は一般動詞。主語が you なので do ／ you like,|主語 → 原形の動詞。そのあとに コンマ ／ {X}|「AかB」は さいごに ／ ?', '{x}では、どちらが好きですか。', [['dogs or cats', '犬とねこ'], ['tea or juice', '紅茶とジュース'], ['soccer or tennis', 'サッカーとテニス']]],
-  ['What {X}|「{x}？」は What {X} で ひとまとまり。いちばん前 ／ is|be動詞 ／ it|時刻や曜日を言うときの主語は it ／ ?', '{x}ですか。', [['time', '何時'], ['day', '何曜日']]],
-  ['Who|「だれ？」 Who は いちばん前 ／ is|be動詞の文。1人なので is ／ that {X}|さいごに 主語（あの〜） ／ ?', 'あの{x}はだれですか。', [['boy', '男の子'], ['girl', '女の子'], ['man', '男の人']]],
-  ['Don\'t|「〜してはいけない」は否定の命令文。主語なしで Don\'t から ／ run|Don\'t のあとは原形 ／ in the {X}|どこで は さいご ／ .', '{x}で走ってはいけません。', [['classroom', '教室'], ['library', '図書館'], ['hallway', 'ろうか']]],
-  ['Don\'t|否定の命令文。Don\'t から ／ be|Don\'t のあとは原形。is / are の原形は be ／ {X}|どんな ようすか ／ .', '{x}はいけません。', [['late', 'おくれて'], ['noisy', 'さわがしくして'], ['shy', 'はずかしがって']]],
-  ['Be|命令文は主語なしで 動詞の原形から。is / are の原形は Be ／ quiet|どんな（静かに） ／ in the {X}|どこで は さいご ／ .', '{x}では静かにしなさい。', [['library', '図書館'], ['classroom', '教室'], ['hospital', '病院']]],
-  ['Let\'s|「〜しよう」は Let\'s から ／ {X}|Let\'s のあとは原形 ／ together|いっしょに は さいご ／ .', 'いっしょに{x}。', [['sing', '歌おう'], ['dance', 'おどろう'], ['practice', '練習しよう']]],
-  ['Let\'s|「〜しよう」は Let\'s から ／ go|Let\'s のあとは原形 ／ to the {X}|どこへ（to〜）は さいご ／ .', '{x}に行こう。', [['concert', 'コンサート'], ['park', '公園'], ['station', '駅']]],
-  ['Can you|「〜してくれる？」とお願いするときは Can you から ／ {X}|Can のあとは原形 ／ me|「わたしを・わたしに」は me（動詞のあとの形） ／ ?', '{x}くれますか。', [['help', '手伝って'], ['call', '電話して'], ['teach', '教えて']]],
-  ['Please|ていねいな命令文。Please から ／ open|命令文なので 動詞の原形 ／ the {X}|何を は動詞のあと ／ .', '{x}を開けてください。', [['window', 'まど'], ['door', 'ドア'], ['box', '箱']]],
-  ['I|主語から ／ have|主語が I なので s はつけない ／ an {X}|何を。{X} は母音（ア・イ・ウ・エ・オ）の音で始まるので a ではなく an ／ .', 'わたしは{x}を1つ持っています。', [['apple', 'りんご'], ['egg', 'たまご'], ['orange', 'オレンジ']]],
-  ['{A}|主語から ／ plays|主語が1人で ふだんのことなので plays ／ {X}|スポーツには the をつけない ／ after school|いつ（放課後）は さいご ／ .', '{a}は放課後{x}をします。', [['basketball', 'バスケットボール'], ['tennis', 'テニス'], ['soccer', 'サッカー']]],
+  ['What sport|「何のスポーツ？」ってたずねているね。たずねる言葉が いちばん前だよ。「何の〜」は What＋名詞の 2語セット ／ does|play は「する」という動きの言葉（一般動詞）だね。一般動詞でたずねるときは do か does。主語の{a}は1人だから… does だね ／ {A}|does のあとには「だれが」が来るよ ／ play|does に s のはたらきがあるから、動詞は s のつかない もとの形だよ ／ ?', '{a}は何のスポーツをしますか。'],
+  ['What color|「何色？」ってたずねているね。What＋名詞（What color）を いちばん前に ／ does|like は一般動詞だね。主語の{a}は1人だから does ／ {A}|つぎは「だれが」だよ ／ like|does があるから、likes じゃなくて もとの形 ／ ?', '{a}は何色が好きですか。'],
+  ['{A}|「〜は…しません」っていう ふつうの文だね。まずは「だれが」から ／ does not|「しない」の文だね。like は一般動詞で、主語は1人。だから don\'t じゃなくて does not ／ like|does があるときは、動詞は s のつかない もとの形だよ ／ {X}|さいごに「何が（好きではない）」 ／ .', '{a}は{x}が好きではありません。', [['coffee', 'コーヒー'], ['milk', '牛乳'], ['tomatoes', 'トマト'], ['natto', '納豆']]],
+  ['My brother|まずは「だれが」。「わたしの兄」は My brother だね ／ doesn\'t|「ひきません」は「しない」の文。兄は1人だから doesn\'t ／ play|doesn\'t のあとは もとの形だよ ／ the {X}|楽器を「ひく」ときは the をつけるんだったね ／ .', 'わたしの兄は{x}をひきません。', [['guitar', 'ギター'], ['piano', 'ピアノ'], ['violin', 'バイオリン']]],
+  ['{A}|ふつうの文だね。まずは「だれが」から ／ doesn\'t|「行きません」は「しない」の文。主語は1人だから doesn\'t だね ／ go|doesn\'t のあとは もとの形。goes にしないよ ／ to school|つぎは「どこへ」。to＋場所だね ／ on {X}|「いつ」は さいご。曜日の前は on ／ .', '{a}は{x}には学校へ行きません。', [['Sunday', '日曜日'], ['Saturday', '土曜日']]],
+  ['Does|「〜しますか？」は yes / no で答える疑問文だね。study は一般動詞で、主語の{a}は1人。だから Does から始めよう ／ {A}|Does のつぎは「だれが」だよ ／ study|Does があるから、studies じゃなくて もとの形 ／ {X}|つぎは「何を」 ／ every day|「いつ」は さいご ／ ?', '{a}は毎日{x}を勉強しますか。', [['English', '英語'], ['math', '数学'], ['science', '理科']]],
+  ['{A}|ふつうの文だね。まずは「だれが」 ／ practices|主語は1人で、毎日すること。動詞に s がつくね ／ {X}|つぎは「何を」 ／ every day|「いつ」は さいご ／ .', '{a}は毎日{x}を練習します。', [['dance', 'ダンス'], ['English', '英語'], ['tennis', 'テニス']]],
+  ['{V}|ふつうの文だね。まずは「だれが」 ／ sings|主語は1人だから、sing に s がつくね ／ in 超特急|さいごに「どこで」 ／ .', '{v}は超特急で歌っています。'],
+  ['Who|「だれが？」ってたずねているね。Who を いちばん前に ／ {X}|Who が「だれが」の役目をしているから、すぐ動詞が来るよ。1人あつかいだから s がつくね ／ in 超特急|さいごに「どこで」 ／ ?', '超特急で{x}のはだれですか。', [['sings', '歌う'], ['dances', 'おどる']]],
+  ['She|まずは「だれが」 ／ has|「持っている・飼っている」は have。でも主語が1人だから… has になるんだったね ／ a {X}|つぎは「何を」。1つだから a ／ .', 'かのじょは{x}。', [['dog', '犬を飼っています'], ['cat', 'ねこを飼っています'], ['bike', '自転車を持っています']]],
+  ['Is|「今〜していますか？」は yes / no で答える疑問文だね。「している」の文は be動詞を使うよ。主語は1人だから Is から始めよう ／ {A}|つぎは「だれが」 ／ {X}|「している」は ing の形だね ／ now|「今」は さいご ／ ?', '{a}は今{x}いますか。', [['dancing', 'おどって'], ['singing', '歌って'], ['running', '走って']]],
+  ['Are|yes / no で答える疑問文だね。「している」の文だから be動詞を前に。主語は they（何人も）だから Are ／ they|つぎは「だれが」 ／ playing|「している」は ing の形 ／ {X}|つぎは「何を」。スポーツには the をつけないよ ／ now|「今」は さいご ／ ?', 'かれらは今{x}をしていますか。', [['soccer', 'サッカー'], ['tennis', 'テニス'], ['baseball', '野球']]],
+  ['{A}|ふつうの文だね。まずは「だれが」 ／ is not|「今〜していない」だね。「している」の文は be動詞。だから is のあとに not。doesn\'t は使わないよ ／ cooking|ing の形 ／ {X}|さいごに「何を」 ／ .', '{a}は{x}を作っていません。', [['dinner', '夕食'], ['lunch', '昼ごはん'], ['breakfast', '朝ごはん']]],
+  ['He|まずは「だれが」 ／ isn\'t|「今〜していない」だね。be動詞の is に not。ちぢめると isn\'t ／ watching|ing の形 ／ {X}|つぎは「何を」 ／ now|「今」は さいご ／ .', 'かれは今{x}を見ていません。', [['TV', 'テレビ'], ['a movie', '映画'], ['the game', 'その試合']]],
+  ['{A} and {B}|まずは「だれが」。「{a}と{b}」は A and B だね ／ are|2人だから、be動詞は are だね ／ {X}|「今〜している」は ing の形 ／ now|「今」は さいご ／ .', '{a}と{b}は今{x}います。', [['singing', '歌って'], ['dancing', 'おどって'], ['practicing', '練習して']]],
+  ['What|「何を？」ってたずねているね。What を いちばん前に ／ are|「している」の文だから be動詞。主語が {X} だから are ／ {X}|つぎは「だれが」 ／ doing|「している」は doing（do に ing） ／ now|「今」は さいご ／ ?', '{x}は今何をしていますか。', [['you', 'あなた'], ['they', 'かれら']]],
+  ['What|「何を？」ってたずねているね。What を いちばん前に ／ is|「している」の文だから be動詞。主語は1人だから is ／ {A}|つぎは「だれが」 ／ doing|「している」は doing ／ ?', '{a}は何をしていますか。'],
+  ['Whose {X}|「だれの〜？」ってたずねているね。Whose＋もの を2語セットで いちばん前に ／ is|「これは〜です」の文だから be動詞。this は1つだから is ／ this|さいごに「これ」 ／ ?', 'これはだれの{x}ですか。', [['bag', 'かばん'], ['pen', 'ペン'], ['book', '本'], ['cap', 'ぼうし']]],
+  ['Whose {X}|「だれの〜？」だね。Whose＋もの を いちばん前に ／ is|that は1つだから is ／ that|さいごに「あれ」 ／ ?', 'あれはだれの{x}ですか。', [['bike', '自転車'], ['umbrella', 'かさ'], ['notebook', 'ノート']]],
+  ['Where|「どこ？」ってたずねているね。Where を いちばん前に ／ is|「〜はどこですか」は be動詞の文。1つだから is ／ the {X}|さいごに「何が」 ／ ?', '{x}はどこですか。', [['station', '駅'], ['library', '図書館'], ['park', '公園']]],
+  ['Where|「どこの出身？」ってたずねているね。Where を いちばん前に ／ is|「〜出身」は be from。だから be動詞の is ／ {A}|つぎは「だれが」 ／ from|from（〜から）は さいごに残るよ ／ ?', '{a}はどこの出身ですか。'],
+  ['{A}|ふつうの文だね。まずは「だれが」 ／ is from|「〜出身です」は be from。主語は1人だから is from ／ {F}|さいごに 出身地 ／ .', '{a}は{f}出身です。'],
+  ['When|「いつ？」ってたずねているね。When を いちばん前に ／ is|「〜はいつですか」は be動詞の文。誕生日は1つだから is ／ {A}\'s birthday|さいごに「{a}の誕生日」。「〜の」は \'s だね ／ ?', '{a}の誕生日はいつですか。'],
+  ['Where|「どこで？」ってたずねているね。Where を いちばん前に ／ does|practice は一般動詞。主語は1人だから does ／ {A}|つぎは「だれが」 ／ practice|does があるから もとの形 ／ ?', '{a}はどこで練習しますか。'],
+  ['Which|「どちら？」ってたずねているね。Which を いちばん前に ／ do|like は一般動詞。主語は you だから do ／ you like,|「あなたは好き」のあとに コンマ ／ {X}|さいごに「AかB」 ／ ?', '{x}では、どちらが好きですか。', [['dogs or cats', '犬とねこ'], ['tea or juice', '紅茶とジュース'], ['soccer or tennis', 'サッカーとテニス']]],
+  ['What {X}|「{x}？」ってたずねているね。What {X} の2語セットを いちばん前に ／ is|be動詞の文だよ ／ it|時刻や曜日のときは、主語に it を使うんだったね ／ ?', '{x}ですか。', [['time', '何時'], ['day', '何曜日']]],
+  ['Who|「だれ？」ってたずねているね。Who を いちばん前に ／ is|「〜はだれですか」は be動詞の文。1人だから is ／ that {X}|さいごに「あの〜」 ／ ?', 'あの{x}はだれですか。', [['boy', '男の子'], ['girl', '女の子'], ['man', '男の人']]],
+  ['Don\'t|「〜してはいけません」だね。これは 命令文の「しない」バージョン。だれが？ はいらないから Don\'t から始めよう ／ run|Don\'t のあとは もとの形 ／ in the {X}|さいごに「どこで」 ／ .', '{x}で走ってはいけません。', [['classroom', '教室'], ['library', '図書館'], ['hallway', 'ろうか']]],
+  ['Don\'t|「〜してはいけません」だね。Don\'t から始めよう ／ be|Don\'t のあとは もとの形。is や are のもとの形は be だったね ／ {X}|さいごに「どんなようす」 ／ .', '{x}はいけません。', [['late', 'おくれて'], ['noisy', 'さわがしくして'], ['shy', 'はずかしがって']]],
+  ['Be|「〜しなさい」だね。命令文は「だれが」をつけずに、動詞のもとの形から始めるよ。is のもとの形は… Be ／ quiet|つぎは「どんなようす」（静かに） ／ in the {X}|さいごに「どこで」 ／ .', '{x}では静かにしなさい。', [['library', '図書館'], ['classroom', '教室'], ['hospital', '病院']]],
+  ['Let\'s|「〜しよう」ってさそっているね。さそうときは Let\'s から ／ {X}|Let\'s のあとは もとの形だよ ／ together|「いっしょに」は さいご ／ .', 'いっしょに{x}。', [['sing', '歌おう'], ['dance', 'おどろう'], ['practice', '練習しよう']]],
+  ['Let\'s|「〜しよう」ってさそっているね。Let\'s から ／ go|Let\'s のあとは もとの形 ／ to the {X}|さいごに「どこへ」。to＋場所だね ／ .', '{x}に行こう。', [['concert', 'コンサート'], ['park', '公園'], ['station', '駅']]],
+  ['Can you|「〜してくれる？」ってお願いしているね。お願いは Can you から始めるんだったね ／ {X}|Can のあとは もとの形 ／ me|「わたしを・わたしに」は me だね ／ ?', '{x}くれますか。', [['help', '手伝って'], ['call', '電話して'], ['teach', '教えて']]],
+  ['Please|「〜してください」だね。ていねいにお願いする命令文は Please から ／ open|命令文だから、動詞のもとの形 ／ the {X}|さいごに「何を」 ／ .', '{x}を開けてください。', [['window', 'まど'], ['door', 'ドア'], ['box', '箱']]],
+  ['I|ふつうの文だね。まずは「だれが」 ／ have|主語が I だから、s はつけないよ ／ an {X}|さいごに「何を」。{X} は ア・イ・ウ・エ・オ の音で始まるから、a じゃなくて an だね ／ .', 'わたしは{x}を1つ持っています。', [['apple', 'りんご'], ['egg', 'たまご'], ['orange', 'オレンジ']]],
+  ['{A}|ふつうの文だね。まずは「だれが」 ／ plays|主語は1人で、いつもすること。s がつくね ／ {X}|つぎは「何を」。スポーツには the をつけないよ ／ after school|「いつ（放課後）」は さいご ／ .', '{a}は放課後{x}をします。', [['basketball', 'バスケットボール'], ['tennis', 'テニス'], ['soccer', 'サッカー']]],
 ];
 /* ki＝文のばんごう。avoid＝{ m, x }（ヒントなしの2回目で 前とかえる） */
 function makeOrder(ki, avoid) {
@@ -682,7 +683,7 @@ function makeOrder(ki, avoid) {
 function buildOrder(toks, end, ja, point, steps, lyric) {
   const full = toks.map(t => t.w).join(' ') + end;
   return { order: true, hinted: !!steps, steps, toks, end, ja, ans: full, full, sent: full,
-    point: point || (steps ? 'じゅんばんの理由を 上から読んで、声に出して言ってみよう。' : ''),
+    point: point || (steps ? 'ヒントを 上から読みなおして、英文を 声に出して言ってみよう。' : ''),
     lead: lyric ? '歌詞をならべかえよう' : 'ならべかえて英文にしよう', html: E(ja), fullHtml: `<mark>${E(full)}</mark>` };
 }
 function orderQ(full, ja, point, lyric) {
@@ -694,7 +695,7 @@ function shufflePool(q) {
   let p, n = 0; do { p = Kit.shuffle(idx); n++; } while (idx.length > 2 && p.every((v, i) => q.toks[v].w === q.toks[i].w) && n < 20);
   q.pool = p;
 }
-const whyList = (q, upto) => q.steps.slice(0, upto).map(st => `<li><b>${E(st.words.join(' '))}</b>：${E(st.why)}</li>`).join('');
+const whyList = (q, upto) => q.steps.slice(0, upto).map(st => `<li><b>${E(st.words.join(' '))}</b>　${E(st.why)}</li>`).join('');
 function startOrder(q) {
   G.phase = q.hinted ? 'hint' : 'solo'; G.slots = q.toks.map(() => null); shufflePool(q); renderOrder();
 }
@@ -707,7 +708,7 @@ function renderOrder() {
     const cur = q.toks[filled].st, st = q.steps[cur];
     const left = st.words.length - (filled - q.toks.findIndex(t => t.st === cur));
     hintBox = `<div class="whybox">${cur ? `<ol class="whyl done">${whyList(q, cur)}</ol>` : ''}
-      <div class="whynow">👉 つぎの${left > 1 ? ` ${left}語` : ' 1語'}は？<br><span>なぜ？ ${E(st.why)}</span></div></div>`;
+      <div class="whynow"><small>👉 つぎの ${left > 1 ? `${left}語` : '1語'}</small><br><span>💡 ${E(st.why)}</span></div></div>`;
   }
   $('answers').className = 'answers order';
   $('answers').innerHTML = `${hintBox}
@@ -865,7 +866,7 @@ $('quitBtn').onclick = async () => { if (G && await Kit.ask('とちゅうで お
 
 Kit.bar({ id: 'chotokkyu', title: '🚄 超特急えいごドリル', guard: { active: () => !!G }, help: `
   <p>もんだいをえらんで しゅっぱつ！ 10駅すすむと ライブかいじょうに とうちゃく。</p>
-  <p><b>⭐ ならべかえ</b>：はじめは ヒントつき。「つぎの語は なぜ その場所に来るのか」の理由が 1つずつ出るので、読んでから 前から じゅんばんに タップしよう（ちがう語は 入らないよ）。ぜんぶ ならべたら 理由の一覧を 読んで、すぐ 同じ文を <b>ヒントなし</b>で（名前や語句が 少しだけ かわるよ）。ヒントなしで できたら 1駅すすむ！</p>
+  <p><b>⭐ ならべかえ</b>：はじめは ヒントつき。つぎの語に 気づける ヒントが 1つずつ出るので、読んでから 前から じゅんばんに タップしよう（ちがう語は 入らないよ）。ぜんぶ ならべたら ヒントの一覧を 読んで、すぐ 同じ文を <b>ヒントなし</b>で（名前や語句が 少しだけ かわるよ）。ヒントなしで できたら 1駅すすむ！</p>
   <p>4つから答えをえらぶと、正解なら1駅すすみます（10点）。</p>
   <p>文法のもんだいは、正解すると<b>「なぜ？」</b>が出ます。理由も正しくえらべたら ⭐（5点）。<b>理由が言えたら、ほんとうにわかっている</b>しょうこです。</p>
   <p>まちがえたら 解説が出ます。🔊で英文を聞いて、声に出して読んでみよう。</p>
