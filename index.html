@@ -155,7 +155,7 @@ const $ = id => document.getElementById(id);
 function bestLabel(g) {
   const b = Kit.getBest(g.id);
   if (b == null) return '';
-  const units = { flick: '点', colors: '点', thread: '点', swing: 'm', babanuki: '回勝ち', connect4: '回勝ち', brawl: '回勝ち', snowball: '回勝ち', sandpile: '回勝ち', dots: '回勝ち' };
+  const units = { chotokkyu: '点', flick: '点', colors: '点', thread: '点', swing: 'm', babanuki: '回勝ち', connect4: '回勝ち', brawl: '回勝ち', snowball: '回勝ち', sandpile: '回勝ち', dots: '回勝ち' };
   return `<span class="pill best">🏆 ${b}${units[g.id] || ''}</span>`;
 }
 function render() {
