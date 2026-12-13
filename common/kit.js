@@ -100,16 +100,24 @@
     timer: null, step: 0, opts: null,
     play(opts) {
       this.stop();
-      this.opts = Object.assign({ bpm: 120, lead: [], bass: [], type: 'triangle', vol: 0.06 }, opts);
-      const ms = 60000 / this.opts.bpm / 2;
+      // div：1はくを いくつに わけるか（2=8ぶ、4=16ぶ）。drum：'k'=キック 's'=スネア 'h'=ハイハット 'o'=オープン。arp：うすい ならし
+      this.opts = Object.assign({ bpm: 120, lead: [], bass: [], arp: [], drum: '', div: 2, type: 'triangle', vol: 0.06, len: 0.9 }, opts);
+      const ms = 60000 / this.opts.bpm / this.opts.div;
       this.step = 0;
       this.timer = setInterval(() => {
         if (!settings.music || document.hidden) return;
-        const o = this.opts, i = this.step++;
+        const o = this.opts, i = this.step++, sec = ms / 1000;
         const n = o.lead.length ? o.lead[i % o.lead.length] : 0;
         const b = o.bass.length ? o.bass[i % o.bass.length] : 0;
-        if (n) tone(n, ms / 1000 * 0.9, { type: o.type, vol: o.vol });
-        if (b) tone(b, ms / 1000 * 1.6, { type: 'sine', vol: o.vol * 1.4 });
+        const r = o.arp.length ? o.arp[i % o.arp.length] : 0;
+        const d = o.drum ? o.drum[i % o.drum.length] : '.';
+        if (n) tone(n, sec * (o.div > 2 ? 1.6 : 0.9) * o.len, { type: o.type, vol: o.vol });
+        if (b) tone(b, sec * (o.div > 2 ? 1.8 : 1.6), { type: o.bassType || 'sine', vol: o.vol * (o.bassVol || 1.4) });
+        if (r) tone(r, sec * 0.8, { type: 'square', vol: o.vol * 0.35 });
+        if (d === 'k' || d === 'x') tone(160, 0.14, { type: 'sine', vol: o.vol * 6, slide: -115 });
+        if (d === 's' || d === 'x') noise(0.12, { vol: o.vol * 4, freq: 2200, filter: 'bandpass' });
+        if (d === 'h') noise(0.03, { vol: o.vol * 1.6, freq: 7000, filter: 'highpass' });
+        if (d === 'o') noise(0.14, { vol: o.vol * 1.6, freq: 6000, filter: 'highpass' });
       }, ms);
     },
     stop() { if (this.timer) clearInterval(this.timer); this.timer = null; },
