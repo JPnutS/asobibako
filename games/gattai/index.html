@@ -91,7 +91,8 @@ const MODES = [
 ];
 const W = 360, H = 640, JX = 10, JW = 340, JTOP = 120, JBOT = 628, LINE = 150;   // ビンの なか（せかい ざひょう）
 const LINK = 16;   // つなげられる すきま
-/* けす モード（60びょう）：おなじ 大きさの 5しゅるい、3こ いじょう つないで けす */
+/* けす モード（60びょう）：おなじ 大きさの 4しゅるい（カニなし）、3こ いじょう つないで けす */
+const CLV = [0, 2, 3, 4];   // けす モードの なかま（カニは エビと にていて まぎらわしいので なし）
 const CR = 27, CKINDS = 5, CTIME = 60, CFILL = 46, FEVER_N = 32;
 /* けす モードの ねこ：つかう ねこで わざが ちがう */
 const CHARS = [
@@ -171,7 +172,7 @@ function newGame() {
   }
   $('menuOv').hidden = true; $('resOv').hidden = true; Kit.busy(true);
 }
-function pickKind() { if (G && G.type === 1) return Math.floor(Math.random() * CKINDS); const r = Math.random(); return r < .5 ? 0 : r < .82 ? 1 : 2; }
+function pickKind() { if (G && G.type === 1) return CLV[Math.floor(Math.random() * CLV.length)]; const r = Math.random(); return r < .5 ? 0 : r < .82 ? 1 : 2; }
 function tipBanner(s) { G.floats.push({ x: W / 2, y: 330, s, c: '#2a8ae0', z: 20, t: -.3 }); }
 function spawn(lv, x, y) {
   const r = lv < 0 ? CR : G.type === 1 ? CR : KINDS[lv].r;
