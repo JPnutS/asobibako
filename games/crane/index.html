@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ふわふわ クレーン</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; background: #3b1f4f; }
+  .stage { flex: 1; position: relative; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ctl { flex: none; display: flex; gap: 14px; justify-content: center; align-items: center; padding: 10px 10px calc(12px + env(safe-area-inset-bottom)); background: #2a1538; border-top: 3px solid #160a20; touch-action: none; }
+  .ctl[hidden] { display: none; }
+  .bt { appearance: none; width: 92px; height: 92px; border-radius: 50%; border: 4px solid #160a20; box-shadow: 0 6px 0 #160a20; font: 900 2.2rem sans-serif; color: #fff; cursor: pointer; position: relative; touch-action: none; display: grid; place-items: center; line-height: 1; }
+  .bt small { display: block; font: 900 .7rem 'Zen Maru Gothic', sans-serif; margin-top: -10px; }
+  .bt.r { background: radial-gradient(circle at 35% 30%, #7ad0ff, #1f86d8); }
+  .bt.d { background: radial-gradient(circle at 35% 30%, #ff9fc0, #e0306a); }
+  .bt:disabled { filter: grayscale(.85) brightness(.6); box-shadow: 0 2px 0 #160a20; transform: translateY(4px); }
+  .bt.hold { transform: translateY(4px); box-shadow: 0 2px 0 #160a20; }
+  .bt.pulse:not(:disabled) { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 6px 0 #160a20, 0 0 0 8px rgba(255,255,255,.35); } }
+  .coins { min-width: 80px; text-align: center; color: #ffd84a; font: 900 .8rem 'Zen Maru Gothic', sans-serif; }
+  .coins b { display: block; font: 400 1.6rem 'Dela Gothic One', sans-serif; }
+  .over { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 12px; overflow: auto; background: rgba(20,8,30,.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .over[hidden] { display: none; }
+  .card { width: min(430px, calc(100vw - 24px)); box-sizing: border-box; background: #fff7fb; color: #3b1f4f; border: 3px solid #160a20; border-radius: 24px; padding: 16px 14px; display: grid; gap: 10px; box-shadow: 0 8px 0 #160a20; }
+  .card h2 { margin: 0; text-align: center; font: 400 1.7rem 'Dela Gothic One', sans-serif; color: #ff5d8f; -webkit-text-stroke: 1.2px #3b1f4f; }
+  .card p { margin: 0; line-height: 1.6; font-weight: 700; font-size: .9rem; text-align: center; }
+  .zk { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .zk div { aspect-ratio: 1; border: 2px solid #3b1f4f; border-radius: 12px; background: #fff; display: grid; place-items: center; align-content: center; font-size: 1.7rem; line-height: 1.1; }
+  .zk div i { font: 900 .65rem 'Zen Maru Gothic', sans-serif; font-style: normal; color: #7a5a8a; }
+  .zk div.no { background: #e9dff0; color: #b9a6c8; font: 400 1.4rem 'Dela Gothic One', sans-serif; }
+  .zk div.rare { background: #fff3c4; }
+  .got { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 2rem; min-height: 2.4rem; }
+  .row { display: flex; gap: 8px; } .row .k-btn { flex: 1; padding-inline: 6px; }
+  .sub { text-align: center; font-weight: 900; color: #8a6a9a; font-size: .85rem; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="over" id="menuOv"><div class="card">
+    <h2>ふわふわ クレーン</h2>
+    <p>🔵を おしている あいだ クレーンが みぎへ。<br>🔴を おしている あいだ さがって、はなすと つかむ！<br>ぬいぐるみを とりだしぐちに おとそう。</p>
+    <button class="k-btn is-orange is-wide" id="mStart">🪙 10かい あそぶ</button>
+    <button class="k-btn is-wide" id="mZukan">📖 ずかん</button>
+    <div class="sub" id="mSum"></div>
+  </div></div>
+  <div class="over" id="endOv" hidden><div class="card">
+    <h2 id="eTitle">おしまい！</h2>
+    <p id="eMsg"></p>
+    <div class="got" id="eGot"></div>
+    <div class="row"><button class="k-btn" id="eZukan">📖 ずかん</button><button class="k-btn is-orange" id="eAgain">もういちど</button></div>
+  </div></div>
+  <div class="over" id="zkOv" hidden><div class="card">
+    <h2>📖 ずかん</h2>
+    <div class="zk" id="zkGrid"></div>
+    <div class="sub" id="zkSum"></div>
+    <button class="k-btn is-wide" id="zkClose">とじる</button>
+  </div></div>
+</div>
+<div class="ctl" id="ctl" hidden>
+  <button class="bt r" id="bR">▶<small>みぎへ</small></button>
+  <div class="coins">のこり<b id="coin">10</b></div>
+  <button class="bt d" id="bD">▼<small>おろす</small></button>
+</div>
+<script src="../../common/kit.js"></script>
+<script src="../../common/vendor/matter.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const { Engine, Bodies, Body, Composite, Query, Constraint } = Matter;
+const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+
+/* ---------- せかい ---------- */
+const W = 360, H = 640;
+const TOP = 64, FLOOR = 600, GUARD_X = 88, GUARD_TOP = 446, HOME_X = 46, HOME_Y = 104, MAX_X = 318;
+const L = 80;                      // アームの ながさ
+const OPEN = .62, SHUT = .03;      // アームの ひらき（ラジアン）
+const MOVE_V = 95, DOWN_V = 110, UP_V = 90, BACK_V = 120, CLOSE_V = 1.7;
+const SQ = .06;                    // ぶつかってから さらに しめる
+const WEAK = .035;                  // もちあげる ときに すこし ゆるむ
+const PLAYS = 10, PILE = 18, HOLD = .55;   // HOLD：まんなかで つかんだ ときに はなさない かくりつ
+
+/* ぬいぐるみ（オリジナルの どうぶつ ぬいぐるみ） */
+const PRIZES = [
+  { e: '🐻', n: 'くまさん', r: 27, w: 10 }, { e: '🐰', n: 'うさぎ', r: 26, w: 10 }, { e: '🐼', n: 'パンダ', r: 27, w: 9 },
+  { e: '🐸', n: 'かえる', r: 25, w: 9 }, { e: '🐥', n: 'ひよこ', r: 23, w: 10 }, { e: '🐷', n: 'ぶた', r: 26, w: 9 },
+  { e: '🐨', n: 'コアラ', r: 27, w: 8 }, { e: '🦊', n: 'きつね', r: 26, w: 8 }, { e: '🐶', n: 'いぬ', r: 26, w: 9 },
+  { e: '🐱', n: 'ねこ', r: 26, w: 9 }, { e: '🐧', n: 'ペンギン', r: 25, w: 7 }, { e: '🐹', n: 'ハムスター', r: 22, w: 7 },
+  { e: '🦄', n: 'ユニコーン', r: 28, w: 3, rare: 1 }, { e: '🐳', n: 'くじら', r: 30, w: 3, rare: 1 }, { e: '🐙', n: 'たこ', r: 26, w: 3, rare: 1 },
+  { e: '🦖', n: 'きょうりゅう', r: 29, w: 2, rare: 1 }, { e: '🐉', n: 'ドラゴン', r: 29, w: 1, rare: 2 }, { e: '👑', n: 'おうかん', r: 20, w: 1, rare: 2 },
+  { e: '💎', n: 'ほうせき', r: 18, w: 1, rare: 2 }, { e: '🌈', n: 'にじ', r: 24, w: 1, rare: 2 },
+];
+const WSUM = PRIZES.reduce((s, p) => s + p.w, 0);
+function pickKind(rnd) { let v = rnd() * WSUM; for (let i = 0; i < PRIZES.length; i++) { v -= PRIZES[i].w; if (v < 0) return i; } return 0; }
+
+/* えもじの え */
+const SPR = {};
+function sprite(i) {
+  if (SPR[i]) return SPR[i];
+  const p = PRIZES[i], s = Math.ceil(p.r * 2.5 * 2), c = document.createElement('canvas'); c.width = c.height = s;
+  const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `${p.r * 1.95 * 2}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.fillText(p.e, s / 2, s / 2 + p.r * .12 * 2);
+  return (SPR[i] = c);
+}
+
+/* ---------- じょうたい ---------- */
+const zukan = Kit.store.get('crane:zukan', {});
+let G = null, rnd = Math.random;
+const CAT_WALL = 1, CAT_ARM = 2, CAT_PRIZE = 4;
+
+function makeArm(side) {   // side -1 = ひだり（つめは みぎむき）、1 = みぎ
+  const shaft = Bodies.rectangle(0, L / 2, 8, L, { chamfer: { radius: 3 } });
+  const hook = Bodies.rectangle(-side * 8, L - 3, 18, 8, { chamfer: { radius: 3 } });
+  const knuckle = Bodies.rectangle(-side * 3, L * .62, 8, 10);
+  const b = Body.create({ parts: [shaft, hook, knuckle], friction: 1, frictionStatic: 2, frictionAir: 0, restitution: 0, collisionFilter: { category: CAT_ARM, mask: CAT_PRIZE } });
+  b.c0 = { x: b.position.x, y: b.position.y };    // ささえ（0,0）からの ずれ
+  Body.setMass(b, 400); Body.setInertia(b, Infinity);
+  b.side = side;
+  return b;
+}
+function armPose(b, px, py, th) {   // th = ひらき。ひだりの アームは +、みぎは −
+  const a = b.side < 0 ? th : -th, c = Math.cos(a), s = Math.sin(a);
+  return { x: px + b.c0.x * c - b.c0.y * s, y: py + b.c0.x * s + b.c0.y * c, a };
+}
+
+function newWorld() {
+  const eng = Engine.create({ positionIterations: 10, velocityIterations: 8 });
+  eng.gravity.y = 1;
+  const wall = (x, y, w, h) => Bodies.rectangle(x, y, w, h, { isStatic: true, friction: .6, collisionFilter: { category: CAT_WALL, mask: CAT_PRIZE } });
+  Composite.add(eng.world, [
+    wall(W + 20, H / 2, 40, H * 2), wall(-20, H / 2, 40, H * 2), wall(W / 2, TOP - 20, W * 2, 40),
+    wall((GUARD_X + W) / 2, FLOOR + 20, W - GUARD_X, 40),
+    wall(GUARD_X + 3, (GUARD_TOP + FLOOR) / 2, 6, FLOOR - GUARD_TOP),
+  ]);
+  return eng;
+}
+function addPrize(k, x, y) {
+  const p = PRIZES[k];
+  const b = Bodies.circle(x, y, p.r, { friction: .9, frictionStatic: 1.2, restitution: .05, density: .0012, frictionAir: .01, collisionFilter: { category: CAT_PRIZE, mask: CAT_WALL | CAT_ARM | CAT_PRIZE } });
+  b.kind = k; Composite.add(G.eng.world, b); G.prizes.push(b); return b;
+}
+function fillPile(n) {
+  const per = 4, gap = (W - GUARD_X - 40) / per;
+  for (let i = 0; i < n; i++) addPrize(pickKind(rnd), GUARD_X + 32 + gap * (i % per + (Math.floor(i / per) % 2) * .5) + (rnd() - .5) * 8, FLOOR - 34 - Math.floor(i / per) * 52);
+  for (let t = 0; t < 300; t++) physics(1 / 60, true);   // おちつかせる
+  // くばるときに おちた ものは なし
+  for (const b of G.prizes.slice()) if (b.position.x < GUARD_X || b.position.y > FLOOR) removePrize(b);
+}
+function removePrize(b) { if (G.held && G.held.b === b) letGo(); if (G.loose && G.loose.b === b) G.loose = null; Composite.remove(G.eng.world, b); G.prizes = G.prizes.filter(o => o !== b); }
+
+function newGame(opt = {}) {
+  G = {
+    eng: null, prizes: [], held: null, loose: null, T: 0, ph: 'ready', x: HOME_X, y: HOME_Y, th: OPEN * .35, coins: PLAYS, got: [], fx: [],
+    in: { r: false, d: false }, drop: [], hold: 0, contact: 0, phT: 0, msg: '', msgT: 0, bot: !!opt.bot, gotThis: 0,
+  };
+  G.eng = newWorld();
+  G.armL = makeArm(-1); G.armR = makeArm(1);
+  for (const a of [G.armL, G.armR]) { const p = armPose(a, G.x - (a.side < 0 ? 9 : -9), G.y, G.th); Body.setPosition(a, p); Body.setAngle(a, p.a); a.tp = p; }
+  Composite.add(G.eng.world, [G.armL, G.armR]);
+  fillPile(PILE);
+  if (!G.bot) {
+    $('menuOv').hidden = true; $('endOv').hidden = true; $('ctl').hidden = false; resize(); updUI();
+    Kit.busy(true); Kit.music.play(BGM);
+    msg('🔵を ながおしして、ぬいぐるみの うえで はなそう', 4);
+  }
+}
+function msg(s, t = 2.5) { G.msg = s; G.msgT = t; }
+
+/* ---------- アームを うごかす（からだを ぴったり うごかして、まわりを おす） ---------- */
+function driveArms(dt) {
+  for (const a of [G.armL, G.armR]) {
+    const tp = armPose(a, G.x + (a.side < 0 ? -9 : 9), G.y, armOpen(a.side));
+    const pv = a.tp;
+    Body.setPosition(a, { x: pv.x, y: pv.y }); Body.setAngle(a, pv.a);
+    a.positionPrev.x = pv.x - (tp.x - pv.x); a.positionPrev.y = pv.y - (tp.y - pv.y); a.anglePrev = pv.a - (tp.a - pv.a);
+    a.velocity.x = tp.x - pv.x; a.velocity.y = tp.y - pv.y;
+    a.force.x = 0; a.force.y = -a.mass * G.eng.gravity.y * G.eng.gravity.scale;   // おもさを けす
+    a.tp = tp;
+  }
+}
+function armTouch(a) { return Query.collides(a, G.prizes).some(c => c.collided !== false); }
+
+/* ---------- すすめる ---------- */
+function physics(dt, settle) {
+  const sub = 3, h = dt / sub;
+  for (let i = 0; i < sub; i++) {
+    if (!settle) driveArms(h);
+    else { for (const a of [G.armL, G.armR]) { Body.setPosition(a, { x: -200, y: -200 }); a.tp = { x: -200, y: -200, a: 0 }; } }
+    if (G.held) { G.held.c.pointA.x = G.x; G.held.c.pointA.y = G.y + G.held.off; }
+    Engine.update(G.eng, h * 1000);
+  }
+  if (settle) for (const a of [G.armL, G.armR]) { const p = armPose(a, G.x + (a.side < 0 ? -9 : 9), G.y, G.th); Body.setPosition(a, p); Body.setAngle(a, p.a); a.tp = p; }
+}
+function setPh(p) { G.ph = p; G.phT = 0; if (!G.bot) updUI(); }
+function step(dt) {
+  G.T += dt; G.phT += dt; if (G.msgT > 0) G.msgT -= dt;
+  const I = G.in;
+  switch (G.ph) {
+    case 'ready': G.th += (OPEN * .35 - G.th) * Math.min(1, dt * 6); if (I.r) setPh('move'); break;
+    case 'move':
+      if (I.r && G.x < MAX_X) { G.x = Math.min(MAX_X, G.x + MOVE_V * dt); if (!G.bot) hum(dt, 260); }
+      else { setPh('wait'); if (!G.bot) { Kit.sfx('tick'); msg('🔴を ながおしで おろす。はなすと つかむよ', 3); } }
+      break;
+    case 'wait': G.th += (OPEN - G.th) * Math.min(1, dt * 5); if (I.d) setPh('down'); break;
+    case 'down': {
+      G.th += (OPEN - G.th) * Math.min(1, dt * 5);
+      // あたまが ぬいぐるみに さわったら とまる（アームは まわりに さしこむ）
+      const touch = G.prizes.some(b => Math.hypot(b.position.x - G.x, b.position.y - (G.y + 8)) < PRIZES[b.kind].r + 3);
+      G.contact = touch ? G.contact + dt : 0;
+      const bottom = G.y + L * Math.cos(OPEN) >= FLOOR - 6;
+      if (!I.d || bottom || G.contact > .05) { setPh('close'); G.lockL = G.lockR = null; if (!G.bot) Kit.tone(300, .12, { type: 'square', vol: .05, slide: 120 }); }
+      else { G.y += DOWN_V * dt; if (!G.bot) hum(dt, 180); }
+      break;
+    }
+    case 'close': {
+      for (const a of [G.armL, G.armR]) {
+        const k = a.side < 0 ? 'lockL' : 'lockR';
+        if (G[k] == null && armTouch(a) && G.phT > .05) G[k] = Math.max(SHUT, armAngle(a) - SQ);
+      }
+      G.th = Math.max(SHUT, G.th - CLOSE_V * dt);
+      if (G.phT > .9 || (G.th <= SHUT + 1e-6 && G.phT > .4)) { G.holdTh = G.th; grab(); setPh('up'); }
+      break;
+    }
+    case 'up':
+      G.y = Math.max(HOME_Y, G.y - UP_V * dt);
+      if (G.y <= HOME_Y + .1 && G.phT > .3) { setPh('top'); }
+      if (!G.bot) hum(dt, 220);
+      break;
+    case 'top': if (G.phT > .35) setPh('back'); break;
+    case 'back':
+      G.x = Math.max(HOME_X, G.x - BACK_V * dt); if (!G.bot) hum(dt, 240);
+      if (G.x <= HOME_X + .1) { G.th = Math.max(armOpen(-1), armOpen(1)); setPh('open'); }
+      break;
+    case 'open':
+      if (G.held) letGo();
+      G.lockL = G.lockR = null; G.th = Math.min(OPEN, G.th + 2.2 * dt);
+      if (G.phT > .9) setPh('settle');
+      break;
+    case 'settle':
+      if (G.phT > 1.1) {
+        G.coins--;
+        if (!G.bot && !G.gotThis) msg(['ざんねん！ もういちど', 'おしい！', 'つぎは とれるかも'][Math.floor(Math.random() * 3)], 2);
+        G.gotThis = 0;
+        if (G.prizes.filter(b => b.position.x > GUARD_X).length < 14) refill();
+        if (G.coins <= 0) { setPh('end'); if (!G.bot) setTimeout(endGame, 700); }
+        else setPh('ready');
+      }
+      break;
+  }
+  // つかんでいる ぬいぐるみ
+  if (G.held) {
+    G.held.t += dt;
+    if (G.held.slip != null && G.held.t >= G.held.slip) { letGo(); if (!G.bot) { Kit.sfx('drop'); msg('あっ！ おちちゃった', 1.6); } }
+  }
+  if (G.loose) { const b = G.loose.b; G.loose.t += dt; if (G.loose.t > 1.2 || Math.hypot(b.position.x - G.x, b.position.y - G.y) > PRIZES[b.kind].r + 70) { b.collisionFilter.mask = CAT_WALL | CAT_ARM | CAT_PRIZE; G.loose = null; } }
+  // ふえる ぬいぐるみは ひとつずつ うえから
+  for (let i = G.drop.length - 1; i >= 0; i--) if ((G.drop[i] -= dt) <= 0) { G.drop.splice(i, 1); addPrize(pickKind(rnd), 150 + rnd() * (W - 180), TOP + 40); }
+  physics(dt);
+  // とりだしぐちに おちた？
+  for (const b of G.prizes.slice()) {
+    if (b.position.y > H + 60 || (b.position.x < GUARD_X - 4 && b.position.y > FLOOR - 10)) {
+      removePrize(b); G.got.push(b.kind); G.gotThis++;
+      if (!G.bot) gotFx(b.kind);
+    }
+  }
+  for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < f.d);
+}
+/* アームの ひらき：つかんだら そこで とまる。もちあげると すこし ゆるむ */
+function armOpen(side) {
+  const k = side < 0 ? 'lockL' : 'lockR';
+  let th = G[k] != null ? Math.max(G[k], G.th) : G.th;
+  if (G.ph === 'up' || G.ph === 'top' || G.ph === 'back') {
+    const lift = Math.min(1, (G.ph === 'up' ? G.phT / 1.2 : 1));
+    th = (G[k] != null ? G[k] : G.holdTh) + WEAK * lift;
+  }
+  return th;
+}
+/* つかむ：アームの あいだに ある ぬいぐるみを ひとつ えらぶ。まんなかで つかむほど おちにくい */
+function grab() {
+  const inside = G.prizes.filter(b => { const r = PRIZES[b.kind].r; return Math.abs(b.position.x - G.x) < r + 6 && b.position.y > G.y && b.position.y < G.y + L + 4; });
+  if (!inside.length) return;
+  const b = inside.sort((a, c) => Math.abs(a.position.x - G.x) - Math.abs(c.position.x - G.x))[0], r = PRIZES[b.kind].r;
+  const dx = Math.abs(b.position.x - G.x) / r;
+  let q = 1 - 1.3 * dx - (r >= 28 ? .12 : 0) - (G.lockL == null || G.lockR == null ? .2 : 0) - (inside.length > 1 ? .08 : 0);
+  q = Math.max(0, Math.min(1, q));
+  const keep = rnd() < Math.pow(q, 1.4) * HOLD;
+  const off = Math.max(r + 10, Math.min(L - 18, b.position.y - G.y));
+  const c = Constraint.create({ pointA: { x: G.x, y: G.y + off }, bodyB: b, pointB: { x: 0, y: 0 }, stiffness: .06, damping: .08, length: 0 });
+  Composite.add(G.eng.world, c);
+  b.collisionFilter.mask = CAT_WALL | CAT_PRIZE;
+  G.held = { b, c, off, t: 0, q, slip: keep ? null : (q < .25 ? .15 + rnd() * .3 : .4 + rnd() * 2.6) };
+}
+function letGo() {
+  const h = G.held; if (!h) return; Composite.remove(G.eng.world, h.c); G.held = null; G.loose = { b: h.b, t: 0 };
+}
+function armAngle(a) { return Math.abs(a.tp.a); }
+
+function refill() {
+  const n = PILE - G.prizes.length;
+  for (let i = 0; i < n; i++) G.drop.push(.35 * i);
+  if (!G.bot) msg('ぬいぐるみが ふえたよ！', 2);
+}
+let humT = 0;
+function hum(dt, f) { humT -= dt; if (humT <= 0) { humT = .12; Kit.tone(f, .1, { type: 'sawtooth', vol: .012 }); } }
+
+function gotFx(k) {
+  const p = PRIZES[k]; zukan[k] = (zukan[k] || 0) + 1; Kit.store.set('crane:zukan', zukan);
+  G.fx.push({ k: 'get', kind: k, t: 0, d: 2.2, isNew: zukan[k] === 1 });
+  Kit.sfx('win'); Kit.confetti(p.rare ? 2200 : 1200);
+  msg(`${p.e} ${p.n} を ゲット！${zukan[k] === 1 ? ' ✨はじめて！' : ''}`, 3);
+  updUI();
+}
+function endGame() {
+  G.ph = 'end'; Kit.busy(false); Kit.music.stop(); $('ctl').hidden = true;
+  const n = G.got.length;
+  $('eTitle').textContent = n ? 'やったね！' : 'おしまい！';
+  $('eMsg').textContent = n ? `${PLAYS}かいで ${n}こ とれたよ！` : 'こんどは とれるかな？ もういちど あそぼう';
+  $('eGot').textContent = G.got.map(k => PRIZES[k].e).join('');
+  $('endOv').hidden = false; Kit.sfx(n ? 'good' : 'lose');
+}
+
+/* ---------- ボタン ---------- */
+function bindHold(el, key) {
+  const on = e => { e.preventDefault(); if (el.disabled || !G) return; Kit.audio(); G.in[key] = true; el.classList.add('hold'); try { el.setPointerCapture(e.pointerId); } catch (er) { /* なし */ } };
+  const off = () => { if (!G) return; G.in[key] = false; el.classList.remove('hold'); };
+  el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+bindHold($('bR'), 'r'); bindHold($('bD'), 'd');
+addEventListener('keydown', e => { if (!G || e.repeat) return; if (e.key === 'ArrowRight') G.in.r = true; if (e.key === 'ArrowDown' || e.key === ' ') G.in.d = true; });
+addEventListener('keyup', e => { if (!G) return; if (e.key === 'ArrowRight') G.in.r = false; if (e.key === 'ArrowDown' || e.key === ' ') G.in.d = false; });
+function updUI() {
+  if (!G || G.bot) return;
+  const r = $('bR'), d = $('bD');
+  r.disabled = !(G.ph === 'ready' || G.ph === 'move'); d.disabled = !(G.ph === 'wait' || G.ph === 'down');
+  r.classList.toggle('pulse', G.ph === 'ready'); d.classList.toggle('pulse', G.ph === 'wait');
+  $('coin').textContent = G.coins;
+}
+
+/* ---------- がめん ---------- */
+let SC = 1, OX = 0, OY = 0, dpr = 1;
+function resize() {
+  const r = stage.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
+  SC = Math.min(r.width / W, r.height / H); OX = (r.width - W * SC) / 2; OY = (r.height - H * SC) / 2;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+}
+addEventListener('resize', resize);
+
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(1 / 30, (now - lastT) / 1000); lastT = now;
+  if (G && G.ph !== 'end' && !G.bot) step(dt);
+  else if (G && G.ph === 'end') physics(dt);
+  draw(now / 1000);
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function drawBody(b, fill) {
+  for (const p of b.parts.length > 1 ? b.parts.slice(1) : [b]) {
+    ctx.beginPath(); p.vertices.forEach((v, i) => i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y)); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
+  }
+}
+function draw(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#3b1f4f'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr * SC, 0, 0, dpr * SC, dpr * OX, dpr * OY);
+  // きょうたい
+  ctx.fillStyle = '#ff7fb0'; rr(0, 0, W, H, 18); ctx.fill();
+  // かんばん
+  ctx.fillStyle = '#ffe36b'; rr(10, 6, W - 20, 46, 14); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#160a20'; ctx.stroke();
+  for (let i = 0; i < 14; i++) { ctx.fillStyle = (Math.floor(t * 4) + i) % 2 ? '#ff5d8f' : '#fff'; ctx.beginPath(); ctx.arc(24 + i * 24, 12, 3.2, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#ff5d8f'; ctx.font = "400 22px 'Dela Gothic One', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#160a20'; ctx.strokeText('ふわふわ クレーン', W / 2, 33); ctx.fillText('ふわふわ クレーン', W / 2, 33);
+  // なか（ガラス）
+  const gIn = ctx.createLinearGradient(0, TOP, 0, FLOOR);
+  gIn.addColorStop(0, '#ffe9f3'); gIn.addColorStop(1, '#ffd0e4');
+  ctx.fillStyle = gIn; ctx.fillRect(6, TOP, W - 12, FLOOR - TOP);
+  // とりだしぐち
+  ctx.fillStyle = '#2a1538'; ctx.fillRect(6, FLOOR - 4, GUARD_X - 6, H - FLOOR + 4);
+  ctx.fillStyle = '#ffe36b'; ctx.font = "900 11px 'Zen Maru Gothic', sans-serif"; ctx.fillText('とりだしぐち', (GUARD_X + 6) / 2, FLOOR + 22);
+  ctx.fillText('▼', (GUARD_X + 6) / 2, FLOOR + 8);
+  ctx.fillStyle = '#c75a8a'; ctx.fillRect(GUARD_X, FLOOR, W - GUARD_X - 6, H - FLOOR);
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = "900 12px 'Zen Maru Gothic', sans-serif"; ctx.fillText(G ? `🪙 のこり ${G.coins}かい ・ とった ${G.got.length}こ` : '', (GUARD_X + W) / 2, FLOOR + 22);
+  if (!G) return;
+  // レール
+  ctx.fillStyle = '#9aa3b5'; ctx.fillRect(10, TOP + 6, W - 20, 8); ctx.strokeStyle = '#160a20'; ctx.lineWidth = 2; ctx.strokeRect(10, TOP + 6, W - 20, 8);
+  // ねらい せん（うすく）
+  if (G.ph === 'move' || G.ph === 'wait' || G.ph === 'ready') { ctx.strokeStyle = 'rgba(255,93,143,.35)'; ctx.setLineDash([5, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(G.x, G.y + 30); ctx.lineTo(G.x, FLOOR); ctx.stroke(); ctx.setLineDash([]); }
+  // ぬいぐるみ
+  for (const b of G.prizes) {
+    const sp = sprite(b.kind), s = sp.width / 2;
+    ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle); ctx.drawImage(sp, -s / 2, -s / 2, s, s); ctx.restore();
+    if (PRIZES[b.kind].rare === 2) { ctx.fillStyle = `rgba(255,255,200,${.5 + Math.sin(t * 6 + b.id) * .4})`; ctx.font = '12px sans-serif'; ctx.fillText('✨', b.position.x + PRIZES[b.kind].r * .7, b.position.y - PRIZES[b.kind].r * .7); }
+  }
+  // ガード（とうめいの いた）
+  ctx.fillStyle = 'rgba(180,230,255,.55)'; ctx.strokeStyle = 'rgba(22,10,32,.6)'; ctx.lineWidth = 1.5; ctx.fillRect(GUARD_X, GUARD_TOP, 6, FLOOR - GUARD_TOP); ctx.strokeRect(GUARD_X, GUARD_TOP, 6, FLOOR - GUARD_TOP);
+  // ワイヤーと クレーン
+  ctx.strokeStyle = '#160a20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(G.x, TOP + 14); ctx.lineTo(G.x, G.y - 16); ctx.stroke();
+  ctx.fillStyle = '#5a6375'; rr(G.x - 16, TOP + 2, 32, 16, 5); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#160a20'; ctx.lineWidth = 2;
+  for (const a of [G.armL, G.armR]) drawBody(a, '#cfd6e4');
+  ctx.fillStyle = '#ffb400'; rr(G.x - 20, G.y - 18, 40, 22, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff5d8f'; ctx.beginPath(); ctx.arc(G.x, G.y - 7, 5, 0, 7); ctx.fill(); ctx.stroke();
+  // ガラスの ひかり
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(W - 90, TOP); ctx.lineTo(W - 60, TOP); ctx.lineTo(W - 150, FLOOR); ctx.lineTo(W - 180, FLOOR); ctx.fill();
+  // ゲット
+  for (const f of G.fx) if (f.k === 'get') {
+    const k = Math.min(1, f.t * 3), sp = sprite(f.kind), s = sp.width / 2 * (1 + k * 1.2), y = 300 - f.t * 20;
+    ctx.save(); ctx.globalAlpha = f.t > f.d - .4 ? (f.d - f.t) / .4 : 1;
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(W / 2, y, s * .62, 0, 7); ctx.fill();
+    ctx.drawImage(sp, W / 2 - s / 2, y - s / 2, s, s);
+    ctx.font = "400 24px 'Dela Gothic One', sans-serif"; ctx.fillStyle = '#ff5d8f'; ctx.lineWidth = 5; ctx.strokeStyle = '#fff';
+    const tx = f.isNew ? 'はじめて ゲット！' : 'ゲット！'; ctx.strokeText(tx, W / 2, y + s * .62 + 18); ctx.fillText(tx, W / 2, y + s * .62 + 18);
+    ctx.restore();
+  }
+  // メッセージ
+  if (G.msgT > 0 && G.msg) {
+    ctx.font = "900 13px 'Zen Maru Gothic', sans-serif"; const w = Math.min(W - 24, ctx.measureText(G.msg).width + 24);
+    ctx.globalAlpha = Math.min(1, G.msgT * 3); ctx.fillStyle = 'rgba(22,10,32,.8)'; rr(W / 2 - w / 2, TOP + 22, w, 26, 13); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(G.msg, W / 2, TOP + 35.5); ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- メニュー・ずかん ---------- */
+function showMenu() {
+  G = null; Kit.busy(false); Kit.music.stop(); $('ctl').hidden = true; $('endOv').hidden = true;
+  const have = Object.keys(zukan).length;
+  $('mSum').textContent = `ずかん ${have} / ${PRIZES.length}`;
+  $('menuOv').hidden = false; resize();
+}
+function showZukan() {
+  const g = $('zkGrid'); g.innerHTML = '';
+  PRIZES.forEach((p, i) => g.appendChild(Kit.el(zukan[i] ? `<div class="${p.rare ? 'rare' : ''}">${p.e}<i>${p.n}${zukan[i] > 1 ? ' ×' + zukan[i] : ''}</i></div>` : `<div class="no">？</div>`)));
+  $('zkSum').textContent = `あつめた しゅるい ${Object.keys(zukan).length} / ${PRIZES.length}`;
+  $('zkOv').hidden = false;
+}
+$('mStart').onclick = () => { Kit.sfx('coin'); newGame(); };
+$('mZukan').onclick = () => { Kit.sfx('tap'); showZukan(); };
+$('eZukan').onclick = () => { Kit.sfx('tap'); showZukan(); };
+$('eAgain').onclick = () => { Kit.sfx('coin'); newGame(); };
+$('zkClose').onclick = () => { Kit.sfx('tap'); $('zkOv').hidden = true; if (G && G.ph === 'end') return; if (!G) showMenu(); };
+
+const BGM = { bpm: 128, type: 'triangle', vol: .02, lead: [784, 0, 659, 0, 784, 0, 1047, 0, 988, 0, 784, 0, 659, 0, 0, 0, 698, 0, 587, 0, 698, 0, 988, 0, 880, 0, 698, 0, 587, 0, 0, 0], bass: [131, 0, 196, 0, 165, 0, 196, 0, 147, 0, 196, 0, 175, 0, 196, 0] };
+
+Kit.bar({ id: 'crane', title: '🧸 ふわふわ クレーン', help: `
+  <p>クレーンで ぬいぐるみを つかんで、ひだりの とりだしぐちに おとそう。</p>
+  <ul>
+    <li>🔵を おしている あいだ、クレーンが みぎへ うごく。はなすと とまる（もどれないよ）</li>
+    <li>🔴を おしている あいだ、クレーンが さがる。はなすか、ぬいぐるみに ぶつかると アームが とじる</li>
+    <li>アームは もちあげると すこし ゆるむ。ぬいぐるみの まんなかを ねらおう。つめを したに ひっかけるのも コツ</li>
+    <li>10かい あそべる。とれた ぬいぐるみは 📖ずかんに のこる。きらきらの レアも あるよ</li>
+  </ul>` });
+resize(); showMenu(); requestAnimationFrame(frame);
+
+/* ---------- テスト ---------- */
+if (location.hash === '#debug') window.__c = {
+  get G() { return G; }, newGame, step, PRIZES,
+  sim(n = 100, seed = 1, aim = 'center') {
+    let s = seed; rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const old = G; this.st = null; newGame({ bot: true }); let tries = 0, got = 0;
+    for (let k = 0; k < n; k++) {
+      // ねらい：いちばん うえに ある ぬいぐるみ
+      const c = G.prizes.filter(b => b.position.x > GUARD_X + 20 && b.position.x < MAX_X + 10).sort((a, b) => a.position.y - b.position.y)[0];
+      const tx = Math.min(MAX_X, c ? c.position.x + (aim === 'rand' ? (rnd() - .5) * 40 : 0) : 200);
+      G.coins = 99; const g0 = G.got.length; let t = 0;
+      G.in.r = true; while (G.ph !== 'wait' && t < 20) { if (G.x >= tx) G.in.r = false; step(1 / 60); t += 1 / 60; }
+      G.in.r = false; G.in.d = true; let held = 0, carried = 0; while (G.ph !== 'ready' && t < 40) { if (G.ph !== 'down' && G.ph !== 'wait') G.in.d = false; step(1 / 60); t += 1 / 60; if (G.ph === 'top' && G.prizes.some(b => b.position.y < 260)) held = 1; if (G.ph === 'back' && G.x < 110 && G.prizes.some(b => b.position.y < 260)) carried = 1; }
+      this.st = this.st || { held: 0, carried: 0 }; this.st.held += held; this.st.carried += carried;
+      G.in.d = false; tries++; got += G.got.length - g0 > 0 ? 1 : 0;
+    }
+    rnd = Math.random; const res = { st: this.st, tries, got, rate: (got / tries).toFixed(2), kinds: G.got.map(k => PRIZES[k].e).join('') }; G = old; return res;
+  },
+};
+</script>
+</body>
+</html>

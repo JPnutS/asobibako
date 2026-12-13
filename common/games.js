@@ -26,6 +26,7 @@ self.ASOBI_GAMES = [
   { id: 'nigepin', cat: 'play', name: 'にげるピン ボウリング', icon: '🎳', color: 'berry', tag: 'みんなで', who: '1〜4人', online: '2〜4人', desc: 'ボールが くると ピンに あしが はえて にげだす！ わざで たおすか、ピンに なって CPUの ボールから にげきるか' },
   { id: 'gattai', cat: 'play', name: 'つなぐと がったい', icon: '🐳', color: 'sky', tag: '一人で', who: '1人', desc: 'おなじ うみの なかまを なぞって つなぐと 大きな なかまに がったい！ 60びょうで つないで けす モードも'},
   { id: 'haguruma', cat: 'play', name: 'はぐるま パズル', icon: '⚙️', color: 'orange', tag: '一人で', who: '1人', desc: 'はぐるまを ならべて モーターの ちからを つたえよう。じゆうに うごかせる シミュレーターも'},
+  { id: 'crane', cat: 'play', name: 'ふわふわ クレーン', icon: '🧸', color: 'berry', tag: '一人で', who: '1人', desc: 'ボタン 2つで クレーンを うごかして ぬいぐるみを ゲット！ ずかんを うめよう'},
   { id: 'senkoro', cat: 'play', name: 'せんを かいて ころがせ', icon: '✍️', color: 'sun', tag: '一人で', who: '1人', desc: 'ゆびで かいた せんが ものに なって おちる パズル。まるまった エビを ころがして、ねこの ぷっちーに とどけよう'},
   { id: 'kart', cat: 'play', name: 'ブンブン カートGP', icon: '🏎️', color: 'orange', tag: '一人で', who: '1人＋CPU', online: '2〜6人', desc: 'カートで 3しゅう レース！ スタートダッシュ・ドリフトの ターボ・アイテムを つかって 1いを めざそう' },
   { id: 'drive', cat: 'play', name: 'あんぜん ドライブ', icon: '🚗', color: 'sky', tag: '一人で', who: '1人', desc: '町を うんてんして もくてきちへ。しんごう・止まれ・おうだんほどう…こうつうルールを まもって とうちゃくしよう' },
