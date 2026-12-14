@@ -92,12 +92,13 @@ const MODES = [
 const W = 360, H = 640, JX = 10, JW = 340, JTOP = 120, JBOT = 628, LINE = 150;   // ビンの なか（せかい ざひょう）
 const LINK = 16;   // つなげられる すきま
 /* けす モード（60びょう）：おなじ 大きさの 4しゅるい（カニなし）、3こ いじょう つないで けす */
+const BEAM_W = 78;   // グレの ビームの はば（まんなかから うえ・した）
 const CLV = [0, 2, 3, 4];   // けす モードの なかま（カニは エビと にていて まぎらわしいので なし）
 const CR = 27, CKINDS = 5, CTIME = 60, CFILL = 46, FEVER_N = 32;
 /* けす モードの ねこ：つかう ねこで わざが ちがう */
 const CHARS = [
   { id: 'puchi', n: 'ぷっちー', col: '#ffd9a0', ear: '#f0b878', eye: '#12385a', w: 'ぱくぱく', s: 'いちばん おおい なかまを ぜんぶ たべる', g: .028 },
-  { id: 'gure', n: 'グレ', col: '#b9bfcc', ear: '#8e95a6', eye: '#12385a', w: 'ビーム', s: 'よこ 1れつを ビームで けす', g: .032 },
+  { id: 'gure', n: 'グレ', col: '#b9bfcc', ear: '#8e95a6', eye: '#12385a', w: 'ビーム', s: 'ふとい ビームで よこ 3れつを けす', g: .032 },
   { id: 'kuro', n: 'クロ', col: '#4a4858', ear: '#2e2c38', eye: '#ffd84a', w: 'だいばくはつ', s: 'いちばん こんでいる ところを ドカン', g: .026 },
   { id: 'shiro', n: 'シロ', col: '#ffffff', ear: '#ffd0dc', eye: '#3a7ad6', w: 'へんしん', s: '2ばんめに おおい なかまを いちばん おおい なかまに かえる', g: .04 },
 ];
@@ -332,10 +333,12 @@ function useSkill() {
   const order = cnt.map((c, i) => [c, i]).sort((a, b) => b[0] - a[0]);
   const id = G.ch.id;
   if (id === 'puchi') return skillEat(G.items.filter(b => b.plugin.lv === order[0][1]));
-  if (id === 'gure') {   // いちばん たくさん ならんでいる よこ 1れつ
-    let by = JBOT - 60, bn = -1;
-    for (let y = JTOP + 40; y < JBOT; y += 10) { const n = G.items.filter(b => Math.abs(b.position.y - y) < 40).length; if (n > bn) { bn = n; by = y; } }
-    const hit = G.items.filter(b => !b.plugin.bomb && Math.abs(b.position.y - by) < 40);
+  if (id === 'gure') {   // いちばん たくさん ならんでいる ところを ふとい ビームで（よこ 3れつぶん くらい）
+    const BW = BEAM_W;
+    let by = JBOT - 90, bn = -1;
+    for (let y = JTOP + 60; y < JBOT - 20; y += 10) { const n = G.items.filter(b => Math.abs(b.position.y - y) < BW).length; if (n > bn) { bn = n; by = y; } }
+    const hit = G.items.filter(b => !b.plugin.bomb && Math.abs(b.position.y - by) < BW);
+    shake(10); flash(.5, '#d0f0ff'); for (let x = JX + 20; x < JX + JW; x += 40) burst(x, by, '#8fd8ff', 4, 1.2);
     G.fx.push({ k: 'beam', y: by, t: 0 }); Kit.sfx('whoosh'); Kit.tone(220, .5, { type: 'sawtooth', vol: .08, slide: 900 });
     return blast(hit, W / 2, by, 'ビーム！');
   }
@@ -608,7 +611,7 @@ function draw(t) {
       if (q.star) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? q.z * .45 : q.z * 1.3, an = k / 10 * Math.PI * 2; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); } ctx.fill(); ctx.restore(); }
       else { ctx.beginPath(); ctx.arc(q.x, q.y, q.z * a, 0, 7); ctx.fill(); } }
     ctx.globalAlpha = 1;
-    for (const f of G.fx) if (f.k === 'beam') { const a = 1 - f.t / 1.2; ctx.fillStyle = `rgba(255,255,255,${a * .8})`; ctx.fillRect(JX, f.y - 40 * a, JW, 80 * a); ctx.fillStyle = `rgba(120,200,255,${a * .6})`; ctx.fillRect(JX, f.y - 46 * a, JW, 92 * a); }
+    for (const f of G.fx) if (f.k === 'beam') { const a = 1 - f.t / 1.2; ctx.fillStyle = `rgba(255,255,255,${a * .8})`; ctx.fillRect(JX, f.y - BEAM_W * a, JW, BEAM_W * 2 * a); ctx.fillStyle = `rgba(120,200,255,${a * .6})`; ctx.fillRect(JX, f.y - (BEAM_W + 8) * a, JW, (BEAM_W + 8) * 2 * a); }
     else if (f.k === 'spark') { const a = 1 - f.t / 1.2; ctx.font = `${16 + f.t * 10}px sans-serif`; ctx.textAlign = 'center'; ctx.globalAlpha = a; ctx.fillText('✨', f.x, f.y - f.t * 20); ctx.globalAlpha = 1; }
     for (const f of G.fx) if (f.k === 'pop') { ctx.strokeStyle = `rgba(255,243,107,${1 - f.t})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(f.x, f.y, 20 + f.t * (60 + f.n * 6), 0, 7); ctx.stroke(); }
     else if (f.k === 'boom') { ctx.fillStyle = `rgba(255,160,60,${.5 * (1 - f.t / 1.2)})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.rad * Math.min(1, f.t * 4), 0, 7); ctx.fill(); }
