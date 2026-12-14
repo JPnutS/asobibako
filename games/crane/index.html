@@ -93,6 +93,7 @@
 <script type="module">
 import * as THREE from '../../common/vendor/three.module.min.js';
 import * as CANNON from '../../common/vendor/cannon-es.min.js';
+import { mergeGeometries } from '../../common/vendor/BufferGeometryUtils.js';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv = $('cv');
 const DEBUG = location.hash === '#debug';
@@ -143,12 +144,12 @@ function pickKind() { let v = rnd() * WSUM; for (let i = 0; i < KINDS.length; i+
 /* ---- え（three） ---- */
 const MAT = {};
 function mat(c, o = {}) { const k = c + JSON.stringify(o); return MAT[k] || (MAT[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .95, metalness: 0 }, o))); }
-const SPH = new THREE.SphereGeometry(1, 20, 14), CONE = new THREE.ConeGeometry(1, 1, 14), BOXG = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
+const SPH = new THREE.SphereGeometry(1, 16, 11), CONE = new THREE.ConeGeometry(1, 1, 12), BOXG = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
 const TOR = new THREE.TorusGeometry(1, .035, 6, 28), MOUTH = new THREE.TorusGeometry(1, .12, 6, 20, Math.PI);
 function part(g, m, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; return o; }
 let hakoMat = null;
 function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-function buildMesh(k) {
+function buildParts(k) {
   const K = KINDS[k], G = new THREE.Group();
   const extra = K.metal ? { metalness: .75, roughness: .3 } : {};
   const body = mat(K.c, extra), muz = mat(K.m, extra), black = mat(0x1a1420, { roughness: .4 }), white = mat(0xffffff, { roughness: .6 });
@@ -211,6 +212,19 @@ function buildMesh(k) {
   }
   return G;
 }
+/* おなじ いろの パーツを 1つに まとめて かるくする（しゅるいごとに 1かい だけ つくる） */
+const MERGED = [];
+function buildMesh(k) {
+  if (!MERGED[k]) {
+    const src = buildParts(k); src.updateMatrixWorld(true);
+    const by = new Map();
+    src.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n); (by.get(o.material) || by.set(o.material, []).get(o.material)).push(g); });
+    MERGED[k] = [...by].map(([m, gs]) => [m, mergeGeometries(gs)]);
+  }
+  const G = new THREE.Group();
+  for (const [m, g] of MERGED[k]) { const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; G.add(o); }
+  return G;
+}
 /* ---- かたち（cannon） ---- */
 function addShapes(b, k) {
   const K = KINDS[k];
@@ -221,7 +235,7 @@ function addShapes(b, k) {
 
 /* ================= three の じゅんび ================= */
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
-R.outputColorSpace = THREE.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.outputColorSpace = THREE.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x241238);
 const cam = new THREE.PerspectiveCamera(42, 1, .05, 20);
@@ -300,7 +314,7 @@ const PH = {};
 function newWorld() {
   const w = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
   w.broadphase = new CANNON.SAPBroadphase(w); w.allowSleep = true;
-  w.solver.iterations = 18; w.solver.tolerance = 1e-4;
+  w.solver.iterations = 12; w.solver.tolerance = 1e-4;
   const mPrize = new CANNON.Material('prize'), mArm = new CANNON.Material('arm'), mWall = new CANNON.Material('wall');
   w.addContactMaterial(new CANNON.ContactMaterial(mPrize, mPrize, { friction: .95, restitution: .02 }));
   w.addContactMaterial(new CANNON.ContactMaterial(mPrize, mArm, { friction: TUNE.FR, restitution: 0 }));
@@ -350,13 +364,21 @@ function place(b, pos, q) { b.allowSleep = false; b.position.copy(pos); b.quater
 let G = null;
 const zukan = Kit.store.get('crane:zukan3', {});
 function newGame(opt = {}) {
-  const w = newWorld();
-  G = { w, prizes: [], T: 0, ph: 'ready', phT: 0, x: HOME.x, z: HOME.z, y: HUB_TOP, th: OPEN * .4, coins: PLAYS, got: [], thisGot: [], in: { a: false, b: false }, bot: !!opt.bot, peek: false, contact: 0, drop: [], camK: 0 };
-  Object.assign(G, makeArms(w));
-  syncClaw(true);
-  fillPile();
+  const st = { T: 0, ph: 'ready', phT: 0, x: HOME.x, z: HOME.z, y: HUB_TOP, th: OPEN * .4, coins: PLAYS, got: [], thisGot: [], in: { a: false, b: false }, bot: !!opt.bot, peek: false, contact: 0, camK: 0 };
+  if (opt.from) {   // できている やまを そのまま つかう（もういちど けいさんしない ので はやい）
+    G = Object.assign(opt.from, st); G.drop = G.drop || [];
+    for (const a of G.arms) a.lock = null;
+    syncClaw(true);
+    if (G.prizes.length < 34 && !G.drop.length) for (let i = 0; i < PILE - G.prizes.length; i++) G.drop.push(.3 * i);
+  } else {
+    const w = newWorld();
+    G = Object.assign({ w, prizes: [], drop: [] }, st);
+    Object.assign(G, makeArms(w));
+    syncClaw(true);
+    fillPile();
+  }
   if (!G.bot) {
-    for (const p of G.prizes) { scene.add(p.mesh); syncMesh(p); }
+    for (const p of G.prizes) { if (!p.mesh) { p.mesh = buildMesh(p.k); p.mesh.scale.setScalar(PS); } scene.add(p.mesh); syncMesh(p); }
     $('menuOv').hidden = true; $('endOv').hidden = true; $('ctl').hidden = false; $('hud').hidden = false; $('peek').classList.remove('on');
     resize(); updUI(); Kit.busy(true); Kit.music.play(BGM);
     say('①を ながおしして、よこの いちを きめよう', 3.5);
@@ -382,7 +404,7 @@ function moundSpot() {   // だいの うえ、あなに ちかい ほうに や
 }
 function fillPile() {
   for (let i = 0; i < PILE; i++) { const m = i < MOUND; const s = m ? moundSpot() : spot(); addPrize(pickKind(), s.x, floorAt(s.x, s.z) + .08 + Math.floor(i / 6) * .1, s.z, rnd() * 6.28); }
-  for (let i = 0; i < 120 * 5; i++) { syncClaw(false); G.w.step(H); }
+  for (let i = 0; i < 120 * 5; i++) { syncClaw(false); G.w.step(H); if (i > 240 && i % 30 === 0 && G.prizes.every(p => p.b.velocity.length() < .03 && p.b.angularVelocity.length() < .5)) break; }   // みんな とまったら おわり
   for (const p of G.prizes.slice()) if (p.b.position.y < -.05 || (p.b.position.x < HOLE.x1 && p.b.position.z > HOLE.z0)) removePrize(p);
 }
 function removePrize(p) { G.w.removeBody(p.b); if (p.mesh) scene.remove(p.mesh); G.prizes = G.prizes.filter(o => o !== p); }
@@ -548,7 +570,7 @@ const SIDE = { p: new THREE.Vector3(1.02, .55, .22), t: new THREE.Vector3(-.05, 
 const camP = FRONT.p.clone(), camT = FRONT.t.clone();
 function resize() {
   const r = stage.getBoundingClientRect();
-  R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(r.width, r.height, false);
+  R.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); R.setSize(r.width, r.height, false);
   cam.aspect = r.width / r.height;
   // たてながの がめんでも きょうたいの はばが はいるように
   const hf = 2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(29)) / cam.aspect, Math.tan(THREE.MathUtils.degToRad(24))));
@@ -621,7 +643,11 @@ function showZukan() {
   $('zkSum').textContent = `あつめた しゅるい ${Object.keys(zukan).length} / ${KINDS.length}`;
   $('zkOv').hidden = false;
 }
-function start() { Kit.sfx('coin'); clearScene(); newGame(); }
+function start() {
+  Kit.sfx('coin');
+  const from = G0 || G; G0 = null;   // メニューの やま／いまの やまを そのまま つかう
+  if (from) newGame({ from }); else { clearScene(); newGame(); }
+}
 $('mStart').onclick = start;
 $('eAgain').onclick = start;
 $('mZukan').onclick = () => { Kit.sfx('tap'); showZukan(); };
@@ -643,7 +669,7 @@ makeThumbs(); resize(); showMenu(); requestAnimationFrame(frame);
 
 /* ================= テスト（ロボット） ================= */
 if (DEBUG) window.__c = {
-  TUNE, get G() { return G; }, KINDS, newGame, step, thumbs, start, THREE,
+  TUNE, get G() { return G; }, KINDS, newGame, step, thumbs, start, THREE, R,
   sim(n = 30, seed = 1, aimMode = 'top') {
     let s = seed; rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const keep = G; G = null; this.st = null; newGame({ bot: true });
