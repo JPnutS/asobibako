@@ -125,11 +125,16 @@ const KINDS = [
 ];
 const WSUM = KINDS.reduce((a, k) => a + k.w, 0);
 function pickKind() { let v = rnd() * WSUM; for (let i = 0; i < KINDS.length; i++) { v -= KINDS[i].w; if (v < 0) return i; } return 0; }
-const GAME = { id: 'main', arm: { sq: .05, weak: .14, hold: true, tol: 8 } };
-const PLAYS = 10, PILE = 13;
-function addPlush(k, x, y) { const K = KINDS[k], up = rnd() < .35; const b = plush(x, y, { c: K.c, m: K.m, ear: K.ear, dir: rnd() < .5 ? -1 : 1, rb: 20, rh: 17, up }); b.kind = k; return b; }
-function setupPile() {
-  for (let i = 0; i < PILE; i++) { const row = Math.floor(i / 5), col = i % 5; addPlush(pickKind(), 140 + col * 42 + (row % 2) * 18 + rnd() * 6, FLOOR - 30 - row * 46); }
+const GAME = { id: 'main', arm: { sq: .05, weak: .14, hold: true, tol: 7 } };
+const PLAYS = 10, PILE = 28, FR = 19;   // FR：まるい かおの おおきさ
+/* まるい かおだけの ぬいぐるみ（ふわっと、はねない） */
+function addPlush(k, x, y) {
+  const b = Bodies.circle(x, y, FR, prizeOpt({ density: .0014, friction: 1, frictionStatic: 3, restitution: 0, frictionAir: .03, slop: .02 }));
+  b.kind = k; Body.setAngle(b, (rnd() - .5) * .8); return addP(b, 'face');
+}
+function setupPile() {   // やまもり（みぎの かべに よせた さんかく）
+  const D = FR * 2 + .5; let n = 0;
+  for (let row = 0; n < PILE; row++) for (let col = 0; col < 7 - row && n < PILE; col++, n++) addPlush(pickKind(), W - 8 - FR - col * D - row * D / 2 - (row > 0 ? 0 : 0), FLOOR - FR - row * D * .87);
 }
 
 /* ================= じょうたい ================= */
@@ -221,7 +226,7 @@ function newGame(opt = {}) {
   for (const a of [G.armL, G.armR]) { const p = armPose(a, G.x + a.side * PIV, G.y, G.th); Body.setPosition(a, p); Body.setAngle(a, p.a); a.tp = p; }
   G.hub.tp = { x: G.x, y: G.y - 6, a: 0 };
   Composite.add(G.eng.world, [G.armL, G.armR, G.hub]);
-  for (let t = 0; t < 200; t++) physics(1 / 60);   // おちつかせる
+  for (let t = 0; t < 150; t++) physics(1 / 60);   // おちつかせる
   for (const b of G.prizes.slice()) if (b.position.x < HOLE_X || b.position.y > FLOOR) { Composite.remove(G.eng.world, b); G.prizes = G.prizes.filter(o => o !== b); }
   for (const b of G.prizes) b.restY = b.position.y;
   if (!G.bot) {
@@ -257,6 +262,7 @@ function physics(dt) {
     drive(G.hub, { x: G.x, y: G.y - 6, a: 0 });
     if (G.held) { G.held.c.pointA.x = G.x; G.held.c.pointA.y = G.y + G.held.oy; }
     for (const hk of G.hooks) { const tp = tipPos(hk.a, armTh(hk.a)); hk.c.pointA.x = tp.x; hk.c.pointA.y = tp.y - 3; }
+    for (const b of G.prizes) if (b.t === 'face' && b.angularVelocity) Body.setAngularVelocity(b, b.angularVelocity * .9);   // ころがりすぎない
     Engine.update(G.eng, h * 1000);
   }
 }
@@ -342,7 +348,7 @@ function step(dt) {
       if (G.phT > 1.2) {
         if (!G.bot) { if (G.gotNow >= 2) { say(`すごい！ ${G.gotNow}こ どり！`, 2.5); Kit.sfx('win'); } else if (!G.gotNow) say(['ざんねん！', 'おしい！', 'つぎは とれるかも！', 'まんなかを ねらってみよう'][Math.floor(Math.random() * 4)], 2); }
         G.gotNow = 0;
-        if (G.prizes.length < 8) { for (let i = 0; i < PILE - G.prizes.length; i++) G.drop.push(.35 * i); if (!G.bot) say('ぬいぐるみが ふえたよ！', 2); }
+        if (G.prizes.length < 16) { for (let i = 0; i < PILE - G.prizes.length; i++) G.drop.push(.35 * i); if (!G.bot) say('ぬいぐるみが ふえたよ！', 2); }
         if (G.plays >= PLAYS) { setPh('end'); if (!G.bot) endGame(); } else setPh('ready');
       }
       break;
@@ -370,7 +376,7 @@ function step(dt) {
     }
   }
   // ふえる ぬいぐるみは うえから
-  for (let i = G.drop.length - 1; i >= 0; i--) if ((G.drop[i] -= dt) <= 0) { G.drop.splice(i, 1); addPlush(pickKind(), 150 + rnd() * 170, TOP + 60); }
+  for (let i = G.drop.length - 1; i >= 0; i--) if ((G.drop[i] -= dt) <= 0) { G.drop.splice(i, 1); addPlush(pickKind(), 200 + rnd() * 130, TOP + 50); }
   for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < f.d);
 }
 let humT = 0;
@@ -422,6 +428,30 @@ function frame(now) {
 }
 function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
 function poly(b) { ctx.beginPath(); b.vertices.forEach((v, i) => i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y)); ctx.closePath(); }
+const SPR = [];
+function faceSprite(k) {
+  if (SPR[k]) return SPR[k];
+  const K = KINDS[k], S = 4, r = FR, c = document.createElement('canvas'); c.width = c.height = Math.ceil(r * 3.2 * S); const g = c.getContext('2d');
+  g.setTransform(S, 0, 0, S, c.width / 2, c.height / 2 + r * .12 * S); g.lineWidth = 2; g.strokeStyle = '#3b1f4f';
+  const blob = (x, y, rx, ry, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); };
+  g.fillStyle = K.c;
+  if (K.ear === 'bear' || K.ear === 'panda') for (const s of [-1, 1]) { blob(s * r * .7, -r * .72, r * .34, r * .34); g.fill(); g.stroke(); g.fillStyle = K.ear === 'panda' ? '#2a1830' : K.m; blob(s * r * .7, -r * .72, r * (K.ear === 'panda' ? .34 : .17), r * (K.ear === 'panda' ? .34 : .17)); g.fill(); g.fillStyle = K.c; }
+  if (K.ear === 'bunny') for (const s of [-1, 1]) { blob(s * r * .38, -r * 1.15, r * .22, r * .52, s * .18); g.fill(); g.stroke(); g.fillStyle = K.m; blob(s * r * .38, -r * 1.12, r * .1, r * .36, s * .18); g.fill(); g.fillStyle = K.c; }
+  if (K.ear === 'cat') for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * r * .3, -r * .82); g.lineTo(s * r * .86, -r * 1.12); g.lineTo(s * r * .9, -r * .4); g.closePath(); g.fill(); g.stroke(); }
+  if (K.ear === 'none') { g.beginPath(); g.moveTo(-r * .1, -r * .95); g.quadraticCurveTo(-r * .05, -r * 1.35, r * .2, -r * 1.25); g.quadraticCurveTo(0, -r * 1.15, r * .1, -r * .95); g.fill(); g.stroke(); }
+  // かお（すこし よこながの おまんじゅう）
+  blob(0, 0, r * 1.06, r); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.35)'; blob(-r * .4, -r * .5, r * .32, r * .16, -.4); g.fill();
+  g.fillStyle = K.m; blob(0, r * .34, r * .42, r * .3); g.fill();
+  if (K.ear === 'panda') { g.fillStyle = '#2a1830'; for (const s of [-1, 1]) { blob(s * r * .4, -r * .02, r * .22, r * .26, s * -.5); g.fill(); } }
+  for (const s of [-1, 1]) { g.fillStyle = K.ear === 'panda' ? '#fff' : '#2a1830'; blob(s * r * .4, -r * .06, r * .1, r * .14); g.fill(); g.fillStyle = '#fff'; blob(s * r * .4 - r * .03, -r * .11, r * .035, r * .045); g.fill(); }
+  if (K.ear === 'none') { g.fillStyle = '#ffa030'; g.beginPath(); g.moveTo(-r * .16, r * .16); g.lineTo(r * .16, r * .16); g.lineTo(0, r * .38); g.closePath(); g.fill(); }
+  else { g.fillStyle = '#2a1830'; blob(0, r * .22, r * .1, r * .07); g.fill(); g.lineWidth = 1.4; g.beginPath(); g.moveTo(-r * .12, r * .38); g.quadraticCurveTo(0, r * .48, 0, r * .3); g.quadraticCurveTo(0, r * .48, r * .12, r * .38); g.stroke(); }
+  g.fillStyle = 'rgba(255,110,150,.5)'; for (const s of [-1, 1]) { blob(s * r * .68, r * .24, r * .16, r * .1); g.fill(); }
+  if (K.rare) { g.fillStyle = '#fff'; g.font = `${r * .5}px sans-serif`; g.textAlign = 'center'; g.fillText('✦', r * .7, -r * .55); }
+  return (SPR[k] = c);
+}
+function drawFace(b) { const sp = faceSprite(b.kind), s = sp.width / 4; ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle); ctx.drawImage(sp, -s / 2, -s / 2 - FR * .12, s, s); ctx.restore(); }
 function drawPlush(b) {
   const L = b.look, pb = b.parts.find(p => p.role === 'body'), ph = b.parts.find(p => p.role === 'head'), a = b.angle;
   ctx.lineWidth = 2.5; ctx.strokeStyle = '#3b1f4f';
@@ -461,6 +491,7 @@ function drawPlush(b) {
 }
 function drawPrize(b, t) {
   ctx.lineWidth = 2; ctx.strokeStyle = '#3b1f4f';
+  if (b.t === 'face') return drawFace(b);
   if (b.t === 'plush') return drawPlush(b);
   if (b.t === 'candy') {
     ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle); ctx.fillStyle = b.col;
@@ -550,12 +581,7 @@ function showMenu() {
 const THUMB = [];
 function thumb(k) {
   if (THUMB[k]) return THUMB[k];
-  const c = document.createElement('canvas'); c.width = c.height = 120; const g = c.getContext('2d');
-  const K = KINDS[k], rb = 20, rh = 17;
-  const fake = { look: { c: K.c, m: K.m, ear: K.ear, up: true }, rb, rh, angle: 0, position: { x: 0, y: 0 },
-    parts: [{}, { role: 'body', position: { x: 0, y: 12 } }, { role: 'head', position: { x: 0, y: 12 - rb * .85 - rh * .65 } }] };
-  ctx = g; g.setTransform(2, 0, 0, 2, 60, 66); drawPlush(fake); ctx = ctx0;
-  return (THUMB[k] = c.toDataURL());
+  return (THUMB[k] = faceSprite(k).toDataURL());
 }
 function showZukan() {
   const g = $('zkGrid'); g.innerHTML = '';
@@ -576,7 +602,7 @@ Kit.bar({ id: 'crane', title: '🧸 ふわふわ クレーン', help: `
   <ul>
     <li>①を おしている あいだ、クレーンが みぎへ うごく。はなすと とまる（もどれないよ）</li>
     <li>②を おしている あいだ、アームが おりる。はなすと そこで とまって つかむ</li>
-    <li>ぬいぐるみの まんなか（すこし あたま より）を ねらうと おちにくい。2こ いっぺんに とれることも！</li>
+    <li>ぬいぐるみの まんなかを ねらうと おちにくい。やまの はしを くずすと、2こ いっぺんに とれることも！</li>
     <li>10かい あそべる。とれた ぬいぐるみは 📖ずかんに のこる。むらさきの うさぎと きんの くまは レア</li>
   </ul>` });
 resize(); showMenu(); requestAnimationFrame(frame);
