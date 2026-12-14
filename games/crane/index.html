@@ -103,15 +103,22 @@ const HOLE = { x0: XL, x1: -.25, z0: .1, z1: ZF };      // ひだりまえの �
 const GUARD_H = .085;
 const HOME = { x: -.375, z: .225 }, HUB_TOP = .6;
 const LIM = { x1: .41, z0: -.26 };
-const ARM_L = .18, HOOK = .05, PIV = .032;
+const ARM_L = .2, PIV = .032;
+/* くの字の アーム（ささえ 0,0 から した へ。+x が そと、−x が うち） */
+const ARM_PTS = [[0, 0], [.048, -.095], [.012, -.2], [-.03, -.186]];
+const ARM_SEGS = ARM_PTS.slice(1).map((q, i) => { const p0 = ARM_PTS[i], dx = q[0] - p0[0], dy = q[1] - p0[1]; return { cx: (p0[0] + q[0]) / 2, cy: (p0[1] + q[1]) / 2, len: Math.hypot(dx, dy) + .01, ang: Math.atan2(-dx, dy) }; });
+/* だい（あなの となりの たかい ところ。ここに やまもり。はしから くずして おとせる） */
+const STAGE = { x0: -.25, x1: .14, z0: -.06, z1: ZF, h: .1 };
+const FH = .09;   // だいの さく（あなの ほう だけ あいている）
+const FENCES = [[STAGE.x1 - .006, STAGE.x1, STAGE.h, STAGE.h + FH, STAGE.z0, STAGE.z1], [STAGE.x0, STAGE.x1, STAGE.h, STAGE.h + FH, STAGE.z0, STAGE.z0 + .006], [STAGE.x0, STAGE.x0 + .006, STAGE.h, STAGE.h + FH, STAGE.z0, HOLE.z0]];
 const PS = .8;              // ぬいぐるみの おおきさ
 const OPEN = .62, SHUT = .02;
 const V_MOVE = .2, V_DOWN = .24, V_UP = .2, V_BACK = .26, V_CLOSE = 1.4;
-const TUNE = { WEAK: .03, SQ: .14, FR: 1, DIG: .09 };   // ロボットで ちょうせい（まんなか ねらいで 3〜4わり）
+const TUNE = { WEAK: .03, SQ: .35, FR: 1, DIG: .09, AS: .8 };   // ロボットで ちょうせい（ねらうと 5〜6わり）
 const WEAK = .05;           // もちあげると アームが すこし ゆるむ
 const DIG = .05;            // のってから おしこむ ふかさ
 const SQ = .03;             // さわってから さらに しめる
-const PLAYS = 10, PILE = 30;
+const PLAYS = 10, PILE = 46, MOUND = 32;
 const H = 1 / 120;
 
 /* ================= ぬいぐるみ（オリジナル） ================= */
@@ -209,7 +216,7 @@ function addShapes(b, k) {
   const K = KINDS[k];
   if (K.shape === 'box') b.addShape(new CANNON.Box(new CANNON.Vec3(.06 * PS, .0375 * PS, .0475 * PS)));
   else if (K.shape === 'ball') b.addShape(new CANNON.Sphere(.066 * PS));
-  else { b.addShape(new CANNON.Sphere(.058 * PS), new CANNON.Vec3(0, 0, 0)); b.addShape(new CANNON.Sphere(.054 * PS), new CANNON.Vec3(0, .085 * PS, 0)); }
+  else { b.addShape(new CANNON.Box(new CANNON.Vec3(.05 * PS, .05 * PS, .045 * PS)), new CANNON.Vec3(0, -.004 * PS, 0)); b.addShape(new CANNON.Sphere(.054 * PS), new CANNON.Vec3(0, .085 * PS, 0)); }   // からだは しかくめ（つみあがるように）
 }
 
 /* ================= three の じゅんび ================= */
@@ -238,6 +245,10 @@ const booth = new THREE.Group(); scene.add(booth);
   const gm = new THREE.MeshPhysicalMaterial({ color: 0xbfe8ff, transparent: true, opacity: .35, roughness: .05, metalness: 0 });
   const g1 = new THREE.Mesh(new THREE.BoxGeometry(.01, GUARD_H, HOLE.z1 - HOLE.z0), gm); g1.position.set(HOLE.x1, GUARD_H / 2, (HOLE.z0 + HOLE.z1) / 2); booth.add(g1);
   const g2 = new THREE.Mesh(new THREE.BoxGeometry(HOLE.x1 - HOLE.x0, GUARD_H, .01), gm); g2.position.set((HOLE.x0 + HOLE.x1) / 2, GUARD_H / 2, HOLE.z0); booth.add(g2);
+  const stT = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#ffe36b'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff7fb8'; for (let x = -64; x < w; x += 32) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 16, h); g.lineTo(x + 48, 0); g.lineTo(x + 32, 0); g.fill(); } });
+  const stM = new THREE.Mesh(new THREE.BoxGeometry(STAGE.x1 - STAGE.x0, STAGE.h, STAGE.z1 - STAGE.z0), [new THREE.MeshStandardMaterial({ map: stT }), new THREE.MeshStandardMaterial({ map: stT }), fm, fm, new THREE.MeshStandardMaterial({ map: stT }), new THREE.MeshStandardMaterial({ map: stT })]);
+  stM.position.set((STAGE.x0 + STAGE.x1) / 2, STAGE.h / 2, (STAGE.z0 + STAGE.z1) / 2); stM.receiveShadow = true; stM.castShadow = true; booth.add(stM);
+  for (const f of FENCES) { const m = new THREE.Mesh(new THREE.BoxGeometry(f[1] - f[0], f[3] - f[2], f[5] - f[4]), gm); m.position.set((f[0] + f[1]) / 2, (f[2] + f[3]) / 2, (f[4] + f[5]) / 2); booth.add(m); }
   const getT = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#ffe36b'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff3d7f'; g.font = "900 44px 'Dela Gothic One', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GET!', w / 2, h / 2 + 2); });
   const getP = new THREE.Mesh(new THREE.PlaneGeometry(.2, .05), new THREE.MeshBasicMaterial({ map: getT })); getP.position.set((HOLE.x0 + HOLE.x1) / 2, -.07, ZF + .042); booth.add(getP);
   const backT = canvasTex(512, 384, (g, w, h) => {
@@ -273,9 +284,10 @@ const hubM = new THREE.Group(); scene.add(hubM);
 { const c = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, .05, 20), new THREE.MeshStandardMaterial({ color: 0xffb400, roughness: .35, metalness: .4 })); c.castShadow = true; hubM.add(c);
   const d = new THREE.Mesh(new THREE.SphereGeometry(.012, 12, 8), new THREE.MeshStandardMaterial({ color: 0xff3d7f, emissive: 0xff3d7f, emissiveIntensity: .6 })); d.position.y = .03; hubM.add(d); }
 const armMeshes = [0, 1, 2].map(() => {
-  const g = new THREE.Group(); const sh = new THREE.Mesh(new THREE.BoxGeometry(.012, ARM_L, .024), metal); sh.position.y = -ARM_L / 2; sh.castShadow = true; g.add(sh);
-  const hk = new THREE.Mesh(new THREE.BoxGeometry(HOOK, .012, .026), metal); hk.position.set(-HOOK / 2 + .006, -ARM_L + .004, 0); hk.rotation.z = -.35; hk.castShadow = true; g.add(hk);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(.009, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff5d8f, roughness: .5 })); tip.position.set(-HOOK + .012, -ARM_L - .004, 0); g.add(tip);
+  const g = new THREE.Group();
+  for (const sg of ARM_SEGS) { const m = new THREE.Mesh(new THREE.BoxGeometry(.013, sg.len, .026), metal); m.position.set(sg.cx, sg.cy, 0); m.rotation.z = sg.ang; m.castShadow = true; g.add(m); }
+  for (const q of ARM_PTS.slice(1, 3)) { const j = new THREE.Mesh(new THREE.SphereGeometry(.01, 10, 8), darkMetal); j.position.set(q[0], q[1], 0); g.add(j); }
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(.01, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff5d8f, roughness: .5 })); tip.position.set(ARM_PTS[3][0], ARM_PTS[3][1], 0); g.add(tip);
   scene.add(g); return g;
 });
 /* ねらいの まと（したに うつる ひかり） */
@@ -290,7 +302,7 @@ function newWorld() {
   w.broadphase = new CANNON.SAPBroadphase(w); w.allowSleep = true;
   w.solver.iterations = 18; w.solver.tolerance = 1e-4;
   const mPrize = new CANNON.Material('prize'), mArm = new CANNON.Material('arm'), mWall = new CANNON.Material('wall');
-  w.addContactMaterial(new CANNON.ContactMaterial(mPrize, mPrize, { friction: .55, restitution: .02 }));
+  w.addContactMaterial(new CANNON.ContactMaterial(mPrize, mPrize, { friction: .95, restitution: .02 }));
   w.addContactMaterial(new CANNON.ContactMaterial(mPrize, mArm, { friction: TUNE.FR, restitution: 0 }));
   w.addContactMaterial(new CANNON.ContactMaterial(mPrize, mWall, { friction: .5, restitution: .05 }));
   const st = (x0, x1, y0, y1, z0, z1) => { const b = new CANNON.Body({ mass: 0, material: mWall, collisionFilterGroup: GR_WALL, collisionFilterMask: GR_PRIZE }); b.addShape(new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2))); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); w.addBody(b); };
@@ -301,6 +313,8 @@ function newWorld() {
   st(XL, XR, -.6, ROOF + .2, ZB - .1, ZB); st(XL, XR, -.6, ROOF + .2, ZF, ZF + .1);
   st(XL, XR, ROOF, ROOF + .1, ZB, ZF);
   st(XL, HOLE.x1, -.7, -.6, HOLE.z0, ZF);   // あなの そこ
+  st(STAGE.x0 + .005, STAGE.x1, 0, STAGE.h, STAGE.z0, STAGE.z1);   // だい
+  for (const f of FENCES) st(...f);
   PH.mPrize = mPrize; PH.mArm = mArm;
   return w;
 }
@@ -309,8 +323,7 @@ function makeArms(w) {
   for (let i = 0; i < 3; i++) {
     const phi = Math.PI / 2 + i * Math.PI * 2 / 3;   // 1ぽんは まえ（+z）
     const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: PH.mArm, collisionFilterGroup: GR_ARM, collisionFilterMask: GR_PRIZE });
-    b.addShape(new CANNON.Box(new CANNON.Vec3(.006, ARM_L / 2, .012)), new CANNON.Vec3(0, -ARM_L / 2, 0));
-    b.addShape(new CANNON.Box(new CANNON.Vec3(HOOK / 2, .006, .013)), new CANNON.Vec3(-HOOK / 2 + .006, -ARM_L + .004, 0), new CANNON.Quaternion().setFromEuler(0, 0, -.35));
+    for (const sg of ARM_SEGS) b.addShape(new CANNON.Box(new CANNON.Vec3(.0065, sg.len / 2, .013)), new CANNON.Vec3(sg.cx, sg.cy, 0), new CANNON.Quaternion().setFromEuler(0, 0, sg.ang));
     b.phi = phi; b.lock = null; w.addBody(b); arms.push(b);
   }
   const hub = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: PH.mArm, collisionFilterGroup: GR_ARM, collisionFilterMask: GR_PRIZE });
@@ -350,7 +363,7 @@ function newGame(opt = {}) {
   }
 }
 function addPrize(k, x, y, z, yaw) {
-  const b = new CANNON.Body({ mass: .16, material: PH.mPrize, collisionFilterGroup: GR_PRIZE, collisionFilterMask: GR_WALL | GR_ARM | GR_PRIZE, linearDamping: .08, angularDamping: .25 });
+  const b = new CANNON.Body({ mass: .16, material: PH.mPrize, collisionFilterGroup: GR_PRIZE, collisionFilterMask: GR_WALL | GR_ARM | GR_PRIZE, linearDamping: .08, angularDamping: .55 });
   addShapes(b, k); b.position.set(x, y, z); b.quaternion.setFromEuler(0, yaw, 0);
   b.sleepSpeedLimit = .04; b.sleepTimeLimit = .4; b.allowSleep = true;
   G.w.addBody(b);
@@ -361,8 +374,14 @@ function spot() {   // あなから はなれた ところ
   for (let t = 0; t < 30; t++) { const x = XL + .08 + rnd() * (XR - XL - .16), z = ZB + .08 + rnd() * (ZF - ZB - .16); if (!(x < HOLE.x1 + .035 && z > HOLE.z0 - .035)) return { x, z }; }
   return { x: .2, z: 0 };
 }
+const onStage = (x, z) => x > STAGE.x0 && x < STAGE.x1 && z > STAGE.z0 && z < STAGE.z1;
+function floorAt(x, z) { return onStage(x, z) ? STAGE.h : 0; }
+function moundSpot() {   // だいの うえ、あなに ちかい ほうに やまもり
+  const x = Math.max(STAGE.x0 + .05, Math.min(STAGE.x1 - .04, -.1 + (rnd() + rnd() - 1) * .16)), z = Math.max(STAGE.z0 + .05, Math.min(ZF - .05, .15 + (rnd() + rnd() - 1) * .18));
+  return { x, z };
+}
 function fillPile() {
-  for (let i = 0; i < PILE; i++) { const s = spot(); addPrize(pickKind(), s.x, .08 + Math.floor(i / 8) * .12, s.z, rnd() * 6.28); }
+  for (let i = 0; i < PILE; i++) { const m = i < MOUND; const s = m ? moundSpot() : spot(); addPrize(pickKind(), s.x, floorAt(s.x, s.z) + .08 + Math.floor(i / 6) * .1, s.z, rnd() * 6.28); }
   for (let i = 0; i < 120 * 5; i++) { syncClaw(false); G.w.step(H); }
   for (const p of G.prizes.slice()) if (p.b.position.y < -.05 || (p.b.position.x < HOLE.x1 && p.b.position.z > HOLE.z0)) removePrize(p);
 }
@@ -414,8 +433,8 @@ function step(dt) {
       // アームが うえに のっても すこしは おしこむ（ぬいぐるみは やわらかい）
       if (armDown && G.firstY == null) G.firstY = G.y;
       G.contact = hubHit ? G.contact + dt : Math.max(0, G.contact - dt);
-      const tipY = G.y - .025 - ARM_L * Math.cos(G.th);
-      if (G.contact > .1 || tipY <= .008 || (G.firstY != null && G.y < G.firstY - TUNE.DIG)) { setPh('close'); for (const a of G.arms) a.lock = null; if (!G.bot) Kit.tone(300, .1, { type: 'square', vol: .05, slide: 140 }); }
+      const tipY = G.y - .025 - ARM_L * Math.cos(G.th), fl = Math.max(floorAt(G.x, G.z), ...G.arms.map(a => floorAt(G.x + Math.cos(a.phi) * .1, G.z + Math.sin(a.phi) * .1)));
+      if (G.contact > .1 || tipY <= fl + .008 || (G.firstY != null && G.y < G.firstY - TUNE.DIG)) { setPh('close'); for (const a of G.arms) a.lock = null; if (!G.bot) Kit.tone(300, .1, { type: 'square', vol: .05, slide: 140 }); }
       else { G.y -= V_DOWN * dt; hum(dt, 180); }
       break;
     }
@@ -443,21 +462,35 @@ function step(dt) {
           else if (!G.thisGot.length) say(['ざんねん！', 'おしい！', 'つぎは とれるかも！', 'あなの ちかくを くずすのも ありだよ'][Math.floor(Math.random() * 4)], 2);
         }
         G.thisGot = [];
-        if (G.prizes.length < 18) for (let i = 0; i < PILE - G.prizes.length; i++) G.drop.push(.3 * i);
+        if (G.prizes.length < 34) for (let i = 0; i < PILE - G.prizes.length; i++) G.drop.push(.3 * i);
         if (G.coins <= 0) { setPh('end'); if (!G.bot) setTimeout(endGame, 600); }
         else setPh('ready');
       }
       break;
   }
   // ほきゅう（うえから ぽとん）
-  for (let i = G.drop.length - 1; i >= 0; i--) if ((G.drop[i] -= dt) <= 0) { G.drop.splice(i, 1); const s = spot(); const p = addPrize(pickKind(), s.x, ROOF - .12, s.z, rnd() * 6.28); if (p.mesh) { scene.add(p.mesh); syncMesh(p); } }
+  for (let i = G.drop.length - 1; i >= 0; i--) if ((G.drop[i] -= dt) <= 0) { G.drop.splice(i, 1); const s = rnd() < .6 ? moundSpot() : spot(); const p = addPrize(pickKind(), s.x, ROOF - .12, s.z, rnd() * 6.28); if (p.mesh) { scene.add(p.mesh); syncMesh(p); } }
   // ぶつり
   const n = Math.max(1, Math.round(dt / H));
-  for (let i = 0; i < n; i++) { syncClaw(false); G.w.step(H); }
+  for (let i = 0; i < n; i++) { syncClaw(false); assist(); G.w.step(H); }
   // とれた？
   for (const p of G.prizes.slice()) {
     const q = p.b.position;
     if (q.y < -.12 && q.x < HOLE.x1 && q.z > HOLE.z0) { G.got.push(p.k); G.thisGot.push(p.k); removePrize(p); if (!G.bot) gotFx(p.k); }
+  }
+}
+/* つかみの てだすけ：アームの なかに おさまった ぬいぐるみは、ふわっと ささえる（ぬいぐるみが やわらかく ひっかかる かわり）。
+   アームの そとに でたら ささえないので、はしっこを つかむと おちる */
+function assist() {
+  if (!(G.ph === 'up' || G.ph === 'top' || G.ph === 'back')) return;
+  const hx = G.hub.position.x, hy = G.hub.position.y, hz = G.hub.position.z;
+  for (const p of G.prizes) {
+    const b = p.b, dx = b.position.x - hx, dz = b.position.z - hz, dy = hy - b.position.y, r = Math.hypot(dx, dz);
+    if (r > .075 || dy < .02 || dy > .2) continue;
+    if (b.sleepState) b.wakeUp();
+    const m = b.mass, k = TUNE.AS * (1 - r / .075 * .5);
+    b.force.y += m * 9.82 * k;
+    b.force.x += m * (-dx * 60 - (b.velocity.x - G.hub.velocity.x) * 4) * k; b.force.z += m * (-dz * 60 - (b.velocity.z - G.hub.velocity.z) * 4) * k;
   }
 }
 let humT = 0;
@@ -603,7 +636,7 @@ Kit.bar({ id: 'crane', title: '🧸 ふわふわ クレーン', help: `
     <li>①を おしている あいだ、クレーンが みぎへ うごく。はなすと とまる（もどれないよ）</li>
     <li>つぎに ②を おしている あいだ、おくへ うごく。②を はなすと アームが おりて つかむ</li>
     <li>②の ときは よこから みえるよ。👀で いつでも みかたを かえられる</li>
-    <li>アームは もちあげると すこし ゆるむ。まんなかを ねらったり、つめを したに ひっかけたり、あなの ちかくの ぬいぐるみを くずして おとすのも テクニック。2こ いっぺんに とれることも！</li>
+    <li>アームは もちあげると すこし ゆるむ。まんなかを ねらったり、つめを したに ひっかけたり、あなの となりの だいに やまもりの ぬいぐるみを、はしから くずして おとすのも テクニック。2こ いっぺんに とれることも！</li>
     <li>10かい あそべる。とれた ぬいぐるみは 📖ずかんに のこる。きんいろや ユニコーンは レア</li>
   </ul>` });
 makeThumbs(); resize(); showMenu(); requestAnimationFrame(frame);
