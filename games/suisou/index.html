@@ -259,10 +259,10 @@ const FISH_SPEC = {
       for (let i = 0; i < 8; i++) for (let j = -2; j <= 2; j++) { const x = this.L * (.38 - i * .17), y = (j + (i % 2) * .5) * this.H * .3; c.beginPath(); c.arc(x, y, 2.2, -1.1, 1.1); c.stroke(); }
       c.restore(); } },
 };
-function fishPath(sp, t, ph, wig) {
+function fishPath(sp, b, amp) {
   const L = sp.L, H = sp.H, N = 18, top = [], bot = [];
   for (let i = 0; i <= N; i++) {
-    const u = i / N, x = L - u * 1.85 * L, q = (u - sp.peak) / (1 - sp.peak), hh = H * (u < sp.peak ? Math.sqrt(1 - Math.pow((sp.peak - u) / sp.peak, 2)) * .97 + .03 : 1 - q * q * (3 - 2 * q) * (1 - sp.ped)), yo = wig * u * u * Math.sin(t * 8 + ph - u * 3) * H * .5;
+    const u = i / N, x = L - u * 1.85 * L, q = (u - sp.peak) / (1 - sp.peak), hh = H * (u < sp.peak ? Math.sqrt(1 - Math.pow((sp.peak - u) / sp.peak, 2)) * .97 + .03 : 1 - q * q * (3 - 2 * q) * (1 - sp.ped)), yo = amp * Math.pow(Math.max(0, u - .25) / .75, 2) * Math.sin(b - u * 2.4) * H * .28;
     top.push([x, yo - hh * .95]); bot.push([x, yo + hh * 1.05]);
   }
   const P = new Path2D(); P.moveTo(L, 0);
@@ -276,8 +276,8 @@ function finPoly(c, pts, fill, ray, rays) {
   c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill();
   if (rays) { c.strokeStyle = ray; c.lineWidth = .5; for (const [a, b] of rays) { c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } }
 }
-function drawRealFish(c, k, t, ph) {
-  const sp = FISH_SPEC[k], L = sp.L, H = sp.H, wig = 1, F = fishPath(sp, t, ph, wig), at = (arr, u) => arr[Math.round(u * (arr.length - 1))];
+function drawRealFish(c, k, t, ph, m) {
+  const sp = FISH_SPEC[k], L = sp.L, H = sp.H, bt = m ? m.b : t * 4 + ph, amp = m ? m.a : .4, F = fishPath(sp, bt, amp), at = (arr, u) => arr[Math.round(u * (arr.length - 1))];
   c.globalAlpha = sp.alpha;
   // せびれ・しりびれ（からだの うしろ）
   for (const [key, arr, sgn] of [['dorsal', F.top, -1], ['anal', F.bot, 1]]) {
@@ -286,9 +286,9 @@ function drawRealFish(c, k, t, ph) {
     finPoly(c, [[a[0] + L * .04, a[1] - sgn * H * .1], pk, tr, [b[0], b[1] - sgn * H * .1]], sp.fin, sp.ray, [.2, .45, .7, .9].map(q => [[a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q], [pk[0] + (tr[0] - pk[0]) * q, pk[1] + (tr[1] - pk[1]) * q]]));
   }
   // おびれ
-  c.save(); c.translate(F.tail.x, F.tail.y); c.rotate(F.tail.a + Math.sin(t * 8 + ph - 3) * .35);
+  c.save(); c.translate(F.tail.x, F.tail.y); c.rotate(F.tail.a * .5 + Math.sin(bt - 2.6) * .28 * amp);
   if (sp.tail === 'fan') {   // ひらひらの ながい おびれ
-    for (const s of [-1, 1]) { const fl = Math.sin(t * 4 + ph + s * 1.3) * H * .25, g = c.createLinearGradient(0, 0, -L * 1.2, 0); g.addColorStop(0, 'rgba(255,100,50,.7)'); g.addColorStop(1, 'rgba(255,150,100,.25)');
+    for (const s of [-1, 1]) { const fl = (Math.sin(bt - 3 + s * .5) * .7 * amp + Math.sin(t * 1.7 + ph + s) * .3) * H * .25, g = c.createLinearGradient(0, 0, -L * 1.2, 0); g.addColorStop(0, 'rgba(255,100,50,.7)'); g.addColorStop(1, 'rgba(255,150,100,.25)');
       c.fillStyle = g; c.beginPath(); c.moveTo(0, -s * H * .1); c.bezierCurveTo(-L * .3, s * H * .9, -L * .8, s * H * 1.5 + fl, -L * 1.15, s * H * 1.2 + fl); c.quadraticCurveTo(-L * 1.05, s * H * .5 + fl * .5, -L * .9, s * H * .05 + fl * .3); c.quadraticCurveTo(-L * .4, s * H * .15, 0, s * H * .1); c.fill();
       c.strokeStyle = sp.ray; c.lineWidth = .5; for (let i = 0; i < 5; i++) { const q = i / 4; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-L * .5, s * H * (.2 + q * .6), -L * (.95 + q * .15), s * H * (.15 + q * 1.05) + fl * (.3 + q * .7)); c.stroke(); } }
   } else {
@@ -309,7 +309,7 @@ function drawRealFish(c, k, t, ph) {
   c.restore();
   c.strokeStyle = 'rgba(30,20,10,.25)'; c.lineWidth = .6; c.stroke(F.P);
   // むなびれ（ぱたぱた）
-  const pf = Math.sin(t * 6 + ph) * .5; c.save(); c.translate(L * .45, H * .3); c.rotate(.6 + pf);
+  const pf = Math.sin(t * 5 + ph) * (.25 + (1 - amp) * .25); c.save(); c.translate(L * .45, H * .3); c.rotate(.6 + pf);
   finPoly(c, [[0, 0], [-L * .38, -H * .25], [-L * .34, H * .35]], sp.fin, sp.ray, null); c.restore();
   // め
   const ex = L * .7, ey = -H * .12, er = H * sp.eyeR;
@@ -319,9 +319,9 @@ function drawRealFish(c, k, t, ph) {
   c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(ex - er * .1, ey - er * .25, er * .2, 0, TAU); c.fill();
   c.globalAlpha = 1;
 }
-function drawFish(c, k, x, y, s, dir, t, ph) {
-  c.save(); c.translate(x, y); c.scale(dir * s, s);
-  if (FISH_SPEC[k]) { drawRealFish(c, k, t, ph); c.restore(); return; }
+function drawFish(c, k, x, y, s, dir, t, ph, m) {
+  c.save(); c.translate(x, y); if (m && m.pitch) c.rotate(m.pitch * Math.sign(dir)); c.scale(dir * s, s);
+  if (FISH_SPEC[k]) { drawRealFish(c, k, t, ph, m); c.restore(); return; }
   if (k === 'ebi') {   // すきとおった ヌマエビ
     const flick = Math.sin(t * 3 + ph) * .08;
     c.strokeStyle = 'rgba(120,110,90,.6)'; c.lineWidth = .5;
@@ -413,16 +413,21 @@ function stepFish(dt) {
         f.next = T + rnd(2, 6);
         if (f.k === 'aoi') { // むれで およぐ
           const lead = fish.find(o => o.k === 'aoi');
-          if (lead === f) { f.tx = rnd(.1, .9) * W; f.ty = rnd(H * .18, sb - 40); } else { f.tx = lead.tx + rnd(-40, 40) * K; f.ty = lead.ty + rnd(-25, 25) * K; f.next = T + rnd(.5, 1.5); }
+          if (lead === f) { f.tx = rnd(.1, .9) * W; f.ty = rnd(H * .18, sb - 40); } else { f.ox = rnd(-45, 45) * K; f.oy = rnd(-22, 22) * K; f.next = T + rnd(4, 8); }
         } else if (f.k === 'kingyo' && D.items.some(i => i.k === 'house') && Math.random() < .25) { const h = D.items.find(i => i.k === 'house'); f.tx = h.x * W; f.ty = baseY(h.z) - 30 * scaleZ(h.z); }
         else { f.tx = rnd(.08, .92) * W; f.ty = rnd(H * .16, sb - 30); }
       }
+      if (!food && f.k === 'aoi' && f.ox != null) { const lead = fish.find(o => o.k === 'aoi'); if (lead !== f) { f.tx = lead.x + f.ox - lead.dir * 18 * K; f.ty = lead.y + f.oy; } }
       if (f.attract && T < f.attract.t) { f.tx = f.attract.x; f.ty = f.attract.y; }
       const dx = f.tx - f.x, dy = f.ty - f.y, d = Math.hypot(dx, dy) || 1, want = sp * (food ? 1.8 : d > 60 ? 1 : .5);
       f.vx += ((dx / d) * want - f.vx) * dt * 1.5; f.vy += ((dy / d) * want * .6 - f.vy) * dt * 1.5;
       f.x += f.vx * dt; f.y += f.vy * dt;
       f.y = clamp(f.y, surf() + 14, sb - 12 * K); f.x = clamp(f.x, 12, W - 12);
-      if (Math.abs(f.vx) > 4) f.dir = f.vx > 0 ? 1 : -1;
+      if (Math.abs(f.vx) > sp * .2) f.dir = f.vx > 0 ? 1 : -1;
+      // からだの くねり・かたむき（はやいほど 大きく はやく）
+      const v = Math.min(1.6, Math.hypot(f.vx, f.vy) / sp);
+      f.b = (f.b || f.ph) + dt * (3 + v * 9); f.a = (f.a || .3) + ((.25 + v * .6) - (f.a || .3)) * Math.min(1, dt * 3);
+      f.pitch = (f.pitch || 0) + (clamp(Math.atan2(f.vy, Math.abs(f.vx) + sp * .35), -.42, .42) - (f.pitch || 0)) * Math.min(1, dt * 4);
     } else if (f.k === 'tanishi') { // かべを ゆっくり のぼりおり
       if (T > f.next) { f.next = T + rnd(6, 14); f.vy = rnd(-1, 1) * sp; }
       f.y = clamp(f.y + f.vy * dt, H * .22, sb + 6); if (f.y <= H * .22 || f.y >= sb + 6) f.vy *= -1;
@@ -435,6 +440,7 @@ function stepFish(dt) {
       if (f.hop > 0) f.hop -= dt;
       f.y = baseY(f.z) - 3 - (f.hop > 0 ? Math.sin(f.hop / .6 * Math.PI) * 26 * K : 0) - (f.k === 'dojo' ? 0 : 0);
     }
+    f.turn = f.k === 'kani' ? f.dir : clamp((f.turn || f.dir) + Math.sign(f.dir - (f.turn || f.dir)) * dt * 4.5, -1, 1); if (Math.abs(f.turn) < .12) f.turn = .12 * f.dir;
     // たべる
     for (let i = foods.length - 1; i >= 0; i--) { const fo = foods[i]; if (Math.hypot(fo.x - f.x - f.dir * 10 * K, fo.y - f.y) < 12 * K) { foods.splice(i, 1); f.love = (f.love || 0) + 1; f.heart = 1.2; bubbleAt(f.x, f.y - 6, 2); saveSoon(); } }
   }
@@ -564,7 +570,7 @@ function draw() {
   // 奥から 手前へ
   const ents = [];
   for (const it of D.items) ents.push({ z: it.z, d: () => { const k = scaleZ(it.z); drawItem(cx, it, it.x * W, baseY(it.z), k, T, ITEMS[it.k].type === 'plant' ? growth(it) : 1); if (sel && sel.it === it) { cx.save(); cx.strokeStyle = 'rgba(255,230,120,.9)'; cx.setLineDash([5, 4]); cx.lineWidth = 2; cx.beginPath(); cx.ellipse(it.x * W, baseY(it.z), 44 * k, 10 * k, 0, 0, TAU); cx.stroke(); cx.restore(); } } });
-  for (const f of fish) ents.push({ z: KINDS[f.k].swim ? .5 : f.z + .001, d: () => { drawFish(cx, f.k, f.x, f.y, K * KINDS[f.k].size * (KINDS[f.k].swim ? 1 : scaleZ(f.z) / K), f.dir, T, f.ph); if (f.heart > 0) heart(f.x, f.y - 20 * K - (1.2 - f.heart) * 20, f.heart); if (f.label > T) nameTag(f); } });
+  for (const f of fish) ents.push({ z: KINDS[f.k].swim ? .5 : f.z + .001, d: () => { drawFish(cx, f.k, f.x, f.y, K * KINDS[f.k].size * (KINDS[f.k].swim ? 1 : scaleZ(f.z) / K), f.turn || f.dir, T, f.ph, f.b != null ? f : null); if (f.heart > 0) heart(f.x, f.y - 20 * K - (1.2 - f.heart) * 20, f.heart); if (f.label > T) nameTag(f); } });
   ents.sort((a, b) => a.z - b.z);
   let hazed = false;
   for (const e of ents) { if (!hazed && e.z >= .35) { hazed = true; haze(); } e.d(); }
