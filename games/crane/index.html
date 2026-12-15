@@ -125,7 +125,7 @@ const KINDS = [
 ];
 const WSUM = KINDS.reduce((a, k) => a + k.w, 0);
 function pickKind() { let v = rnd() * WSUM; for (let i = 0; i < KINDS.length; i++) { v -= KINDS[i].w; if (v < 0) return i; } return 0; }
-const GAME = { id: 'main', arm: { sq: .05, weak: .14, hold: true, tol: 10 } };
+const GAME = { id: 'main', arm: { sq: .05, weak: .14, hold: true, tol: 8 } };
 const PLAYS = 10, PILE = 28, FR = 19, VMAX = 3.2;   // FR：まるい かおの おおきさ
 /* まるい かおだけの ぬいぐるみ（ふわっと、はねない） */
 function addPlush(k, x, y) {
@@ -277,13 +277,20 @@ function pickCand() {
   if (!c || Math.abs(c.position.x - G.x) > G.dai.arm.tol + 22) return;
   G.cand = c; c.collisionFilter.mask = CAT_WALL | CAT_PRIZE;   // アームは この こを すりぬけて だきかかえる
 }
+/* アームの あいだ（ツメより うえ）に いる？ */
+function inCage(b) {
+  const tl = tipPos(G.armL, armTh(G.armL)), tr = tipPos(G.armR, armTh(G.armR));
+  const w = Math.max(Math.abs(tl.x - G.x), Math.abs(tr.x - G.x)) + 18;   // ひざの ふくらみぶん ひろめ
+  return Math.abs(b.position.x - G.x) < w && b.position.y < Math.max(tl.y, tr.y) && b.position.y > G.y - FR;
+}
 function grab() {
   const c = G.cand; G.cand = null;
   if (!c) return;
-  const both = G.armL.lock != null && G.armR.lock != null && G.prizes.includes(c);
-  if (!both) { G.loose = { b: c, t: 0 }; for (const a of [G.armL, G.armR]) a.lock = null; return; }   // つかめなかった → アームは さいごまで とじる
+  if (!G.prizes.includes(c)) return;
+  const both = G.armL.lock != null && G.armR.lock != null;
+  if (!both && !inCage(c)) { c.collisionFilter.mask = CAT_WALL | CAT_ARM | CAT_PRIZE | CAT_HUB; for (const a of [G.armL, G.armR]) a.lock = null; return; }   // つかめなかった → アームは さいごまで とじる
   const tl = tipPos(G.armL, armTh(G.armL)), tr = tipPos(G.armR, armTh(G.armR)), ty = (tl.y + tr.y) / 2;
-  const dx = c.dx0 != null ? c.dx0 : c.position.x - G.x, ad = Math.abs(dx), tol = G.dai.arm.tol;
+  const dx = c.dx0 != null ? c.dx0 : c.position.x - G.x, tol = G.dai.arm.tol, ad = both ? Math.abs(dx) : Math.max(Math.abs(dx), tol + 12);
   const py = Math.min(ty - 4, c.position.y + 6);
   const con = Constraint.create({ pointA: { x: G.x, y: py }, bodyB: c, pointB: { x: G.x - c.position.x, y: py - c.position.y }, stiffness: .25, damping: .12, length: 0 });
   Composite.add(G.eng.world, con); c.collisionFilter.mask = CAT_WALL | CAT_PRIZE;
@@ -291,7 +298,8 @@ function grab() {
 }
 function letGo(why) {
   const h = G.held; if (!h) return; Composite.remove(G.eng.world, h.c); G.held = null;
-  G.loose = { b: h.b, t: 0 }; if (why === 'slip') for (const a of [G.armL, G.armR]) a.lock = null;
+  h.b.collisionFilter.mask = CAT_WALL | CAT_ARM | CAT_PRIZE | CAT_HUB;   // アームを すりぬけない
+  if (why === 'slip') for (const a of [G.armL, G.armR]) a.lock = Math.min(OPEN, armTh(a) + .3);   // アームが ゆるんで、あいだから おちる
   if (why === 'slip' && !G.bot) { Kit.sfx('drop'); say('すべって おちちゃった！ まんなかを ねらおう', 2.2); }
 }
 function setPh(p) { G.ph = p; G.phT = 0; if (!G.bot) updUI(); }
@@ -367,7 +375,7 @@ function step(dt) {
   }
   if (G.held) { G.held.t += dt; if (G.held.slip != null && (lifting()) && G.held.t >= G.held.slip + .3) letGo('slip'); }
   // おもい ものは もちあげようと すると アームから すべりおちる
-  if (lifting()) for (const b of G.prizes) if (b.position.y < b.restY - 14 && !G.free.includes(b) && !(G.held && G.held.b === b) && !G.hooks.some(h => h.b === b)) { b.collisionFilter.mask = CAT_WALL | CAT_PRIZE; G.free.push(b); }   // つかんで いない ものは アームから すべりおちる
+  if (lifting()) for (const b of G.prizes) if (b.position.y < b.restY - 14 && !G.free.includes(b) && !inCage(b) && !(G.held && G.held.b === b) && !G.hooks.some(h => h.b === b)) { b.collisionFilter.mask = CAT_WALL | CAT_PRIZE; G.free.push(b); }   // つかんで いない ものは アームから すべりおちる
   if (G.ph === 'ready') for (const b of G.prizes) b.restY = b.position.y;
   G.free = G.free.filter(b => { if (!G.prizes.includes(b) || ![G.armL, G.armR, G.hub].some(a => Bounds.overlaps(a.bounds, b.bounds))) { b.collisionFilter.mask = CAT_WALL | CAT_ARM | CAT_PRIZE | CAT_HUB; return false; } return true; });
   if (G.loose) { const b = G.loose.b; G.loose.t += dt; if (G.loose.t > 1 || Math.hypot(b.position.x - G.x, b.position.y - G.y) > 90) { b.collisionFilter.mask = CAT_WALL | CAT_ARM | CAT_PRIZE | CAT_HUB; G.loose = null; } }
