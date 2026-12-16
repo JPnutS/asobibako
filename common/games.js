@@ -4,6 +4,7 @@ self.ASOBI_GAMES = [
   { id: 'wordwolf', cat: 'play', name: 'ワードウルフ', icon: '🐺', color: 'grape', tag: 'みんなで', who: '3〜8人', desc: 'ひとりだけちがうお題。だれがウルフかな？' },
   { id: 'oekaki', cat: 'play', name: 'おえかきでんごん', icon: '🖍️', color: 'orange', tag: 'みんなで', who: '3〜10人', desc: '絵とことばでつたえていく。さいごはどうなる？' },
   { id: 'nurie', cat: 'play', name: 'おえかき・ぬりえ', icon: '🖌️', color: 'berry', tag: '一人で', who: '1人', online: '2〜4人', desc: 'おえかきと、写真や絵から つくる ぬりえ。オンラインで いっしょに かけるよ' },
+  { id: 'tsuri', cat: 'play', name: 'つりぼり', icon: '🎣', color: 'sky', tag: '一人で', who: '1人', desc: 'タイミングよく タップして さかなを つろう。つった さかなは ずかんに のるよ。★★★の めずらしい さかなも' },
   { id: 'kakurenbo', cat: 'play', name: 'おばけかくれんぼ', icon: '👻', color: 'grape', tag: '一人で', who: '1人', desc: '水でっぽうで さがす／おばけになって かくれる' },
   { id: 'onigokko', cat: 'play', name: 'おにごっこ', icon: '🏃', color: 'berry', tag: 'みんなで', who: '1〜4人＋CPU', desc: 'ふつう・こおりおに・ふえおに' },
   { id: 'puchi', cat: 'play', name: 'ぷちぷちエビ', icon: '🦐', color: 'orange', tag: '一人で', who: '1人', online: '2〜4人', desc: 'ねこを うごかして ぷちぷちを エビに！ オンラインで きょうりょくも' },

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>つりぼり</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
+<style>
+  .k-wrap { max-width: 720px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .top .cnt { font-weight: 900; }
+  .pond { position: relative; width: 100%; aspect-ratio: 4 / 3.4; border: 4px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: 0 6px 0 var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .pond canvas { width: 100%; height: 100%; display: block; }
+  .msg { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--card); color: var(--ink); border: 3px solid var(--line); border-radius: 999px; padding: 4px 16px; font-weight: 900; white-space: nowrap; pointer-events: none; }
+  .msg.hot { background: var(--sun); color: var(--on-color); animation: k-shake .3s infinite; }
+  .reel { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; gap: 6px; pointer-events: none; }
+  .reel[hidden] { display: none; }
+  .bar2 { height: 16px; border: 3px solid var(--line); border-radius: 99px; background: var(--card); overflow: hidden; }
+  .bar2 i { display: block; height: 100%; width: 0; }
+  #ten i { background: linear-gradient(90deg, var(--grass), var(--sun) 60%, var(--berry)); }
+  #prog i { background: var(--sky); }
+  .reel span { font-size: .78rem; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #0008; }
+
+  .zk { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .zk button { border: 3px solid var(--line); border-radius: 14px; background: var(--card); padding: 6px 4px; font: 700 .78rem var(--font); color: var(--ink); cursor: pointer; display: grid; gap: 2px; justify-items: center; }
+  .zk button.no { opacity: .55; }
+  .zk .art { width: 72px; height: 54px; }
+  .art svg, .art img { width: 100%; height: 100%; display: block; object-fit: contain; }
+  .stars { color: #e0a800; letter-spacing: .05em; }
+  .card { display: grid; gap: 6px; justify-items: center; text-align: center; }
+  .card .art { width: min(240px, 70vw); height: min(180px, 52vw); }
+  .card .nm { font-family: var(--display); font-size: 1.7rem; }
+  .new { background: var(--berry); color: #fff; border-radius: 999px; padding: 0 10px; font-weight: 900; }
+</style>
+</head>
+<body>
+<main class="k-wrap k-stack">
+  <div class="top"><span class="cnt" id="cnt"></span><button class="k-btn is-grape is-small" id="zkBtn">📖 ずかん</button></div>
+  <div class="pond" id="pond"><canvas id="cv"></canvas><div class="msg" id="msg"></div>
+    <div class="reel" id="reel" hidden><span>いとの ピンピン</span><div class="bar2" id="ten"><i></i></div><span>ひきよせ</span><div class="bar2" id="prog"><i></i></div></div></div>
+</main>
+
+<script src="../../common/kit.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ==========================================================
+   ここの FISH を、アルモ（Meta AI）が かいた え と せつめいに さしかえる。
+   え は このフォルダに おいて img: 'medaka.png' のように かく（左むき・正方形・はいけい とうめい）。
+   img が ない あいだは、color と shape で かんたんな さかなを かく。
+   rare：1 ふつう ／ 2 ちょっと めずらしい ／ 3 すごく めずらしい
+   size：[さいしょう, さいだい] cm
+   ========================================================== */
+const FISH = [
+  { id: 'medaka',  name: 'メダカ',      rare: 1, size: [2, 4],    color: '#f2b25c', shape: 'slim',  desc: '小さくて すばしっこい。むれで およぐのが すき。' },
+  { id: 'funa',    name: 'フナ',        rare: 1, size: [10, 25],  color: '#8a9a5b', shape: 'round', desc: 'いけや 川の にんきもの。つりの れんしゅうに ぴったり。' },
+  { id: 'dojo',    name: 'ドジョウ',    rare: 1, size: [8, 15],   color: '#9b7a4f', shape: 'long',  desc: 'にょろにょろ。どろの 中に もぐるのが とくい。' },
+  { id: 'oikawa',  name: 'オイカワ',    rare: 1, size: [10, 15],  color: '#7fb3d5', shape: 'slim',  desc: 'ぎんいろに ひかる。なつは からだが にじいろに。' },
+  { id: 'koi',     name: 'コイ',        rare: 1, size: [30, 60],  color: '#e8743b', shape: 'round', desc: 'ひげが 2本。ちからもちで ひきが つよい。' },
+  { id: 'zari',    name: 'ザリガニ',    rare: 1, size: [8, 12],   color: '#d1433b', shape: 'crab',  desc: 'はさみで エサを つかむよ。さかなじゃ ないけど つれる。' },
+  { id: 'namazu',  name: 'ナマズ',      rare: 2, size: [40, 70],  color: '#5d5a4e', shape: 'long',  desc: 'よるに うごく。ながい ひげで エサを さがす。' },
+  { id: 'niji',    name: 'ニジマス',    rare: 2, size: [25, 45],  color: '#c97aa8', shape: 'slim',  desc: 'よこに にじいろの すじ。つめたい 水が すき。' },
+  { id: 'kingyo',  name: 'キンギョ',    rare: 2, size: [5, 15],   color: '#ff5a36', shape: 'fancy', desc: 'ひらひらの おびれ。だれかが にがした のかな？' },
+  { id: 'unagi',   name: 'ウナギ',      rare: 2, size: [50, 90],  color: '#3e4a5c', shape: 'long',  desc: 'とおい うみから やってくる ふしぎな さかな。' },
+  { id: 'kingoi',  name: 'きんいろゴイ', rare: 3, size: [60, 90],  color: '#ffcc33', shape: 'round', desc: 'ぴかぴか ひかる いけの ぬし。めったに 出ない！' },
+  { id: 'hoshi',   name: 'ほしくずウオ', rare: 3, size: [20, 30],  color: '#6a5acd', shape: 'fancy', desc: 'よぞらの ほしが おちて さかなに なった という。' },
+];
+/* ========================================================== */
+
+const RARE = { 1: { w: 70, bite: 1.1, pull: 0.55, stars: '★' }, 2: { w: 25, bite: 0.85, pull: 0.8, stars: '★★' }, 3: { w: 5, bite: 0.65, pull: 1.05, stars: '★★★' } };
+let Z = Kit.store.get('tsuri:zukan', {});         // { id: { n: つった かず, max: いちばん 大きい cm } }
+const saveZ = () => Kit.store.set('tsuri:zukan', Z);
+
+function fishSvg(f, opt = {}) {
+  if (f.img && !opt.shadow) return `<img src="${Kit.esc(f.img)}" alt="">`;
+  const c = opt.shadow ? '#333' : f.color, o = opt.shadow ? .5 : 1;
+  const body = { slim: '<ellipse cx="48" cy="40" rx="30" ry="11"/>', round: '<ellipse cx="48" cy="40" rx="27" ry="17"/>', long: '<rect x="14" y="33" width="66" height="14" rx="7"/>',
+    fancy: '<ellipse cx="46" cy="40" rx="22" ry="15"/>', crab: '<ellipse cx="50" cy="42" rx="22" ry="12"/><ellipse cx="20" cy="30" rx="9" ry="6"/><ellipse cx="20" cy="54" rx="9" ry="6"/>' }[f.shape];
+  const tail = f.shape === 'crab' ? '<path d="M70 42 l14 -8 v16z"/>' : f.shape === 'fancy' ? '<path d="M66 40 C80 18 96 24 92 40 C96 56 80 62 66 40z"/>' : '<path d="M74 40 L92 26 L92 54z"/>';
+  const eye = opt.shadow ? '' : `<circle cx="${f.shape === 'crab' ? 34 : 30}" cy="37" r="3.4" fill="#fff"/><circle cx="${f.shape === 'crab' ? 33 : 29}" cy="37" r="1.8" fill="#222"/>`;
+  return `<svg viewBox="0 0 100 80"><g fill="${c}" opacity="${o}" stroke="${opt.shadow ? 'none' : '#2a2238'}" stroke-width="2">${body}${tail}</g>${eye}</svg>`;
+}
+
+/* ---------- いけ ---------- */
+const cv = $('cv'); let W = 0, H = 0, g = null;
+function resize() { ({ w: W, h: H, g } = Kit.fitCanvas(cv)); }
+const shadows = [];      // およいでいる かげ
+for (let i = 0; i < 6; i++) shadows.push(newShadow());
+function newShadow() { return { x: Math.random(), y: .25 + Math.random() * .65, a: Math.random() * 6.28, s: .03 + Math.random() * .04, r: .8 + Math.random() * .6, turn: 0 }; }
+
+const S = { st: 'idle', t: 0, bx: 0, by: 0, fish: null, nib: 0, ten: 0, prog: 0, hold: false, pullT: 0, pull: 0, hooker: null, ripples: [] };
+
+function pickFish() {
+  // まだ つっていない さかなが すこし 出やすい
+  const pool = FISH.map(f => ({ f, w: RARE[f.rare].w / FISH.filter(x => x.rare === f.rare).length * (Z[f.id] ? 1 : 1.6) }));
+  let r = Math.random() * pool.reduce((a, b) => a + b.w, 0);
+  for (const p of pool) { r -= p.w; if (r <= 0) return p.f; }
+  return FISH[0];
+}
+
+function say(t, hot) { const m = $('msg'); m.textContent = t; m.classList.toggle('hot', !!hot); }
+
+function cast(x, y) {
+  Object.assign(S, { st: 'wait', t: 0, bx: x, by: y, fish: pickFish(), nib: Kit.randInt(1, 3), next: 1.5 + Math.random() * 2.5, hooker: null });
+  S.ripples.push({ x, y, r: 0 }); Kit.sfx('drop'); say('……まってね');
+}
+
+function update(dt) {
+  S.t += dt;
+  for (const sh of shadows) {
+    if (sh === S.hooker) {                               // うきに ちかづく
+      const dx = S.bx - sh.x, dy = S.by - sh.y, d = Math.hypot(dx, dy);
+      sh.a = Math.atan2(dy, dx); if (d > .03) { sh.x += dx / d * .08 * dt; sh.y += dy / d * .08 * dt; }
+      continue;
+    }
+    sh.turn -= dt; if (sh.turn < 0) { sh.turn = 1 + Math.random() * 3; sh.da = (Math.random() - .5) * 1.6; }
+    sh.a += (sh.da || 0) * dt;
+    sh.x += Math.cos(sh.a) * sh.s * dt; sh.y += Math.sin(sh.a) * sh.s * dt;
+    if (sh.x < .05 || sh.x > .95) sh.a = Math.PI - sh.a;
+    if (sh.y < .2 || sh.y > .95) sh.a = -sh.a;
+    sh.x = Kit.clamp(sh.x, .05, .95); sh.y = Kit.clamp(sh.y, .2, .95);
+  }
+  S.ripples.forEach(r => r.r += dt * .25); S.ripples = S.ripples.filter(r => r.r < .25);
+
+  if (S.st === 'wait') {
+    if (!S.hooker && S.t > S.next - 1.2) { S.hooker = shadows.reduce((a, b) => Math.hypot(a.x - S.bx, a.y - S.by) < Math.hypot(b.x - S.bx, b.y - S.by) ? a : b); S.hooker.r = .6 + S.fish.rare * .35; }
+    if (S.t > S.next) {
+      if (S.nib > 0) { S.nib--; S.next = S.t + .7 + Math.random() * 1.1; S.dip = .25; Kit.sfx('tick'); say('ぴくっ…まだだよ'); }
+      else { S.st = 'bite'; S.t = 0; S.dip = 1; Kit.sfx('alarm'); Kit.vibrate(120); say('いまだ！ タップ！', true); }
+    }
+  } else if (S.st === 'bite') {
+    if (S.t > RARE[S.fish.rare].bite) escape('はやく タップしないと にげちゃう！');
+  } else if (S.st === 'reel') {
+    const R = RARE[S.fish.rare];
+    S.pullT -= dt; if (S.pullT < 0) { S.pullT = .6 + Math.random() * 1.4; S.pull = Math.random() < .5 ? R.pull * (0.6 + Math.random() * .8) : 0; }
+    if (S.hold) { S.prog += dt * (.3 - S.fish.rare * .04); S.ten += dt * (.25 + S.pull); }
+    else { S.ten -= dt * .8; S.prog -= dt * .03 * S.fish.rare; }
+    S.ten = Kit.clamp(S.ten, 0, 1.2); S.prog = Kit.clamp(S.prog, 0, 1);
+    $('ten').firstChild.style.width = Math.min(100, S.ten * 100) + '%';
+    $('prog').firstChild.style.width = S.prog * 100 + '%';
+    say(S.ten > .8 ? 'いとが きれそう！ はなして！' : S.pull ? 'ぐいぐい ひっぱってる！' : 'おして まきあげよう！', S.ten > .8);
+    if (S.ten >= 1) escape('いとが きれちゃった…');
+    else if (S.prog >= 1) caught();
+  }
+  if (S.dip) S.dip = Math.max(0, S.dip - dt * 1.5);
+  draw();
+}
+
+function draw() {
+  if (!g) return;
+  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#7cc6d6'); grd.addColorStop(1, '#2f7f99');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#6fb36b'; g.fillRect(0, 0, W, H * .12);              // くさ
+  g.fillStyle = '#5a9e57'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(i * W / 13, H * .12, W * .03, 0, Math.PI); g.fill(); }
+  g.fillStyle = '#ffffff22'; for (let i = 0; i < 5; i++) g.fillRect((i * .23 + (performance.now() / 20000) % .23) * W, H * (.3 + i * .13), W * .12, 3);
+  for (const sh of shadows) {
+    g.save(); g.translate(sh.x * W, sh.y * H); g.rotate(sh.a); g.scale(sh.r, sh.r);
+    g.fillStyle = '#12445555'; g.beginPath(); g.ellipse(0, 0, W * .05, W * .018, 0, 0, 6.28); g.fill();
+    g.beginPath(); g.moveTo(-W * .045, 0); g.lineTo(-W * .075, -W * .02); g.lineTo(-W * .075, W * .02); g.fill(); g.restore();
+  }
+  for (const r of S.ripples) { g.strokeStyle = `rgba(255,255,255,${1 - r.r * 4})`; g.lineWidth = 2; g.beginPath(); g.ellipse(r.x * W, r.y * H, r.r * W, r.r * W * .4, 0, 0, 6.28); g.stroke(); }
+  if (S.st !== 'idle') {                                                 // いと と うき
+    const x = S.bx * W, y = S.by * H + (S.dip || 0) * 10 + Math.sin(performance.now() / 300) * 1.5;
+    g.strokeStyle = '#ffffffaa'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(W * .5, H * .02); g.quadraticCurveTo(W * .5, y * .6, x, y); g.stroke();
+    g.fillStyle = '#e8463a'; g.beginPath(); g.arc(x, y - 4, 7, Math.PI, 0); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 4, 7, 0, Math.PI); g.fill();
+  }
+}
+
+function escape(t) {
+  S.st = 'idle'; S.hold = false; $('reel').hidden = true;
+  if (S.hooker) { S.hooker.r = .8 + Math.random() * .6; S.hooker.a += Math.PI; S.hooker.s = .12; setTimeout(() => { if (S.hooker) S.hooker.s = .04; S.hooker = null; }, 900); }
+  Kit.sfx('lose'); say(t + '　もういちど タップで なげよう');
+}
+
+function caught() {
+  const f = S.fish; S.st = 'show'; S.hold = false; $('reel').hidden = true;
+  const cm = Math.round((f.size[0] + Math.random() ** 1.6 * (f.size[1] - f.size[0])) * 10) / 10;
+  const z = Z[f.id] || { n: 0, max: 0 }; const isNew = !z.n, isBig = !isNew && cm > z.max;
+  z.n++; z.max = Math.max(z.max, cm); Z[f.id] = z; saveZ();
+  if (S.hooker) { const i = shadows.indexOf(S.hooker); shadows[i] = newShadow(); S.hooker = null; }
+  Kit.sfx('win'); if (f.rare === 3 || isNew) Kit.confetti();
+  paintCount();
+  Kit.modal({ title: isNew ? 'あたらしい さかな！' : 'つれた！', dismissable: false, body: `<div class="card">
+      ${isNew ? '<span class="new">NEW</span>' : ''}<div class="art">${fishSvg(f)}</div><div class="nm">${Kit.esc(f.name)}</div>
+      <div class="stars">${RARE[f.rare].stars}</div><div><b>${cm} cm</b>${isBig ? '　<span class="new">さいこう きろく！</span>' : ''}</div>
+      <p class="k-muted" style="margin:0">${Kit.esc(f.desc)}</p></div>`,
+    actions: [{ label: 'ずかんを 見る', onClick: () => { S.st = 'idle'; say('タップした ところに なげるよ'); showZukan(); } }, { label: 'もっと つる', primary: true, onClick: () => { S.st = 'idle'; say('タップした ところに なげるよ'); } }] });
+}
+
+function paintCount() { const n = FISH.filter(f => Z[f.id]).length; $('cnt').textContent = `🐟 ずかん ${n} / ${FISH.length}`; }
+
+function showZukan() {
+  const box = Kit.el('<div class="zk"></div>');
+  FISH.forEach(f => {
+    const z = Z[f.id];
+    const b = Kit.el(`<button class="${z ? '' : 'no'}"><div class="art">${fishSvg(f, { shadow: !z })}</div>${z ? Kit.esc(f.name) : '？？？'}<span class="stars">${RARE[f.rare].stars}</span></button>`);
+    b.onclick = () => z ? Kit.modal({ title: f.name, body: `<div class="card"><div class="art">${fishSvg(f)}</div><div class="stars">${RARE[f.rare].stars}</div><div>つった かず <b>${z.n}</b>　いちばん 大きい <b>${z.max} cm</b></div><p class="k-muted" style="margin:0">${Kit.esc(f.desc)}</p></div>` })
+      : Kit.toast(f.rare === 3 ? 'すごく めずらしい さかな。いつか 出会えるかも…' : 'まだ つって いないよ');
+    box.appendChild(b);
+  });
+  const n = FISH.filter(f => Z[f.id]).length;
+  Kit.modal({ title: `📖 ずかん ${n} / ${FISH.length}`, body: box });
+}
+
+/* ---------- そうさ ---------- */
+const pond = $('pond');
+pond.addEventListener('pointerdown', e => {
+  e.preventDefault(); Kit.audio();
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  if (S.st === 'idle') { if (y > .18) cast(x, y); }
+  else if (S.st === 'wait') { escape(S.hooker ? 'はやすぎた！ さかなが びっくり' : 'まだ さかなが きてないよ'); }
+  else if (S.st === 'bite') { S.st = 'reel'; S.ten = .1; S.prog = .1; S.pull = 0; S.pullT = .5; S.hold = true; $('reel').hidden = false; Kit.sfx('hit'); Kit.vibrate(60); }
+  else if (S.st === 'reel') S.hold = true;
+});
+const up = () => { S.hold = false; };
+pond.addEventListener('pointerup', up); pond.addEventListener('pointercancel', up); pond.addEventListener('pointerleave', up);
+
+$('zkBtn').onclick = showZukan;
+Kit.bar({ id: 'tsuri', title: '🎣 つりぼり', guard: { active: () => S.st === 'reel' || S.st === 'bite' }, help: `
+  <p>いけを タップすると、そこに うきを なげるよ。</p>
+  <p>うきが <b>ぴくっ</b> と うごくのは まだ。<b>ぐぐっ</b> と しずんで「いまだ！」が 出たら すぐ タップ！</p>
+  <p>かかったら、<b>おしているあいだ</b> いとを まきあげるよ。さかなが ひっぱって「いとが きれそう」に なったら いったん はなそう。</p>
+  <p>つった さかなは 📖 ずかんに のるよ。★★★ の さかなは めったに 出ない！ 大きさの きろくも のこるよ。</p>` });
+addEventListener('resize', resize);
+resize(); paintCount(); say('タップした ところに なげるよ');
+Kit.loop(update).start();
+if (location.hash === '#debug') window.__tsuri = { S, FISH, get Z() { return Z; } };
+</script>
+</body>
+</html>
