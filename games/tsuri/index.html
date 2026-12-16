@@ -54,19 +54,19 @@ const $ = id => document.getElementById(id);
    rare：1 ふつう ／ 2 ちょっと めずらしい ／ 3 すごく めずらしい
    size：[さいしょう, さいだい] cm
    ========================================================== */
-const FISH = [
-  { id: 'medaka',  name: 'メダカ',      rare: 1, size: [2, 4],    color: '#f2b25c', shape: 'slim',  desc: '小さくて すばしっこい。むれで およぐのが すき。' },
-  { id: 'funa',    name: 'フナ',        rare: 1, size: [10, 25],  color: '#8a9a5b', shape: 'round', desc: 'いけや 川の にんきもの。つりの れんしゅうに ぴったり。' },
-  { id: 'dojo',    name: 'ドジョウ',    rare: 1, size: [8, 15],   color: '#9b7a4f', shape: 'long',  desc: 'にょろにょろ。どろの 中に もぐるのが とくい。' },
-  { id: 'oikawa',  name: 'オイカワ',    rare: 1, size: [10, 15],  color: '#7fb3d5', shape: 'slim',  desc: 'ぎんいろに ひかる。なつは からだが にじいろに。' },
-  { id: 'koi',     name: 'コイ',        rare: 1, size: [30, 60],  color: '#e8743b', shape: 'round', desc: 'ひげが 2本。ちからもちで ひきが つよい。' },
-  { id: 'zari',    name: 'ザリガニ',    rare: 1, size: [8, 12],   color: '#d1433b', shape: 'crab',  desc: 'はさみで エサを つかむよ。さかなじゃ ないけど つれる。' },
-  { id: 'namazu',  name: 'ナマズ',      rare: 2, size: [40, 70],  color: '#5d5a4e', shape: 'long',  desc: 'よるに うごく。ながい ひげで エサを さがす。' },
-  { id: 'niji',    name: 'ニジマス',    rare: 2, size: [25, 45],  color: '#c97aa8', shape: 'slim',  desc: 'よこに にじいろの すじ。つめたい 水が すき。' },
-  { id: 'kingyo',  name: 'キンギョ',    rare: 2, size: [5, 15],   color: '#ff5a36', shape: 'fancy', desc: 'ひらひらの おびれ。だれかが にがした のかな？' },
-  { id: 'unagi',   name: 'ウナギ',      rare: 2, size: [50, 90],  color: '#3e4a5c', shape: 'long',  desc: 'とおい うみから やってくる ふしぎな さかな。' },
-  { id: 'kingoi',  name: 'きんいろゴイ', rare: 3, size: [60, 90],  color: '#ffcc33', shape: 'round', desc: 'ぴかぴか ひかる いけの ぬし。めったに 出ない！' },
-  { id: 'hoshi',   name: 'ほしくずウオ', rare: 3, size: [20, 30],  color: '#6a5acd', shape: 'fancy', desc: 'よぞらの ほしが おちて さかなに なった という。' },
+const FISH = [   // なまえ・せつめい・めずらしさ：アルモ（連絡帳 No.005、2026/12/16）
+  { id: 'kingyo',   no: '01', name: 'きんぎょ',       rare: 1, size: [5, 15],   color: '#ff5a36', shape: 'fancy', desc: 'あかい からだと ひらひら ひれが かわいい。おまつりでも だいにんき。' },
+  { id: 'medaka',   no: '02', name: 'めだか',         rare: 1, size: [2, 4],    color: '#f2b25c', shape: 'slim',  desc: 'ちいさくて すばやい。みずの うえの ほうを およぐのが すき。' },
+  { id: 'funa',     no: '03', name: 'ふな',           rare: 1, size: [10, 25],  color: '#8a9a5b', shape: 'round', desc: 'いけや かわに すむ。まるい からだで ゆったり およぐよ。' },
+  { id: 'nishiki',  no: '04', name: 'にしきごい',     rare: 1, size: [30, 70],  color: '#f06a4a', shape: 'round', desc: 'あかと しろの もようが きれい。ながいきする さかなだよ。' },
+  { id: 'dojo',     no: '05', name: 'どじょう',       rare: 1, size: [8, 15],   color: '#9b7a4f', shape: 'long',  desc: 'ひげが ある ほそながい さかな。どろの なかも へいき。' },
+  { id: 'kaeru',    no: '06', name: 'かえる',         rare: 1, size: [4, 10],   color: '#6dbb4f', shape: 'round', desc: 'みずべで ぴょんぴょん。こどもの ときは おたまじゃくし。' },
+  { id: 'kumanomi', no: '07', name: 'くまのみ',       rare: 2, size: [6, 11],   color: '#ff8c1a', shape: 'slim',  desc: 'オレンジに しろい しまもよう。イソギンチャクと なかよし。' },
+  { id: 'tatsu',    no: '08', name: 'たつのおとしご', rare: 2, size: [5, 15],   color: '#e5b93a', shape: 'fancy', desc: 'うまに にた かお。しっぽを まいて うみに つかまるよ。' },
+  { id: 'kurage',   no: '09', name: 'くらげ',         rare: 2, size: [10, 40],  color: '#b9a7ff', shape: 'round', desc: 'ふわふわ ただよう うみの いきもの。さわると いたいことも。' },
+  { id: 'kame',     no: '10', name: 'かめ',           rare: 2, size: [15, 40],  color: '#5f9e6e', shape: 'round', desc: 'かたい こうらで みを まもる。うみでも りくでも くらせるよ。' },
+  { id: 'hoshi',    no: '11', name: 'ほしくずうお',   rare: 3, size: [20, 30],  color: '#4b4fb8', shape: 'fancy', desc: 'よぞらみたいな からだに ほしが きらり。まんげつの よるに あえるかも。' },
+  { id: 'nijikoi',  no: '12', name: 'にじいろのこい', rare: 3, size: [60, 90],  color: '#e07bd8', shape: 'round', desc: 'にじいろに かがやく まぼろしの こい。みつけたら だいきち！' },
 ];
 /* ========================================================== */
 
