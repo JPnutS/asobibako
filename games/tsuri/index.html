@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>つりぼり</title>
+<title>ぽちゃん！つりぼり</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="../../common/kit.css">
 <style>
@@ -220,7 +220,7 @@ const up = () => { S.hold = false; };
 pond.addEventListener('pointerup', up); pond.addEventListener('pointercancel', up); pond.addEventListener('pointerleave', up);
 
 $('zkBtn').onclick = showZukan;
-Kit.bar({ id: 'tsuri', title: '🎣 つりぼり', guard: { active: () => S.st === 'reel' || S.st === 'bite' }, help: `
+Kit.bar({ id: 'tsuri', title: '🎣 ぽちゃん！つりぼり', guard: { active: () => S.st === 'reel' || S.st === 'bite' }, help: `
   <p>いけを タップすると、そこに うきを なげるよ。</p>
   <p>うきが <b>ぴくっ</b> と うごくのは まだ。<b>ぐぐっ</b> と しずんで「いまだ！」が 出たら すぐ タップ！</p>
   <p>かかったら、<b>おしているあいだ</b> いとを まきあげるよ。さかなが ひっぱって「いとが きれそう」に なったら いったん はなそう。</p>
