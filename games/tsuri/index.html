@@ -8,20 +8,24 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="../../common/kit.css">
 <style>
-  .k-wrap { max-width: 720px; }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .k-wrap { max-width: 760px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .top .cnt { font-weight: 900; }
-  .pond { position: relative; width: 100%; aspect-ratio: 4 / 3.4; border: 4px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: 0 6px 0 var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .top .streak { font-weight: 900; color: var(--berry); min-width: 6em; }
+  .pond { position: relative; width: 100%; aspect-ratio: 4 / 3.6; border: 4px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: 0 6px 0 var(--line); touch-action: none; user-select: none; -webkit-user-select: none; background: #8fd3e0; }
   .pond canvas { width: 100%; height: 100%; display: block; }
-  .msg { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--card); color: var(--ink); border: 3px solid var(--line); border-radius: 999px; padding: 4px 16px; font-weight: 900; white-space: nowrap; pointer-events: none; }
+  .msg { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: var(--card); color: var(--ink); border: 3px solid var(--line); border-radius: 999px; padding: 4px 16px; font-weight: 900; white-space: nowrap; pointer-events: none; transition: background .15s; }
   .msg.hot { background: var(--sun); color: var(--on-color); animation: k-shake .3s infinite; }
-  .reel { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; gap: 6px; pointer-events: none; }
+  .msg.warn { background: var(--berry); color: #fff; animation: k-shake .18s infinite; }
+  .msg.good { background: var(--grass); color: #fff; }
+  .reel { position: absolute; left: 12px; right: 12px; bottom: 10px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 8px; pointer-events: none; background: #0005; border-radius: 14px; padding: 6px 10px; }
   .reel[hidden] { display: none; }
-  .bar2 { height: 16px; border: 3px solid var(--line); border-radius: 99px; background: var(--card); overflow: hidden; }
+  .bar2 { height: 16px; border: 3px solid var(--line); border-radius: 99px; background: var(--card); overflow: hidden; position: relative; }
   .bar2 i { display: block; height: 100%; width: 0; }
   #ten i { background: linear-gradient(90deg, var(--grass), var(--sun) 60%, var(--berry)); }
+  #ten::after { content: ''; position: absolute; left: 80%; top: -3px; bottom: -3px; border-left: 3px dashed var(--berry); }
   #prog i { background: var(--sky); }
-  .reel span { font-size: .78rem; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #0008; }
+  .reel span { font-size: .78rem; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000a; }
 
   .zk { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
   .zk button { border: 3px solid var(--line); border-radius: 14px; background: var(--card); padding: 6px 4px; font: 700 .78rem var(--font); color: var(--ink); cursor: pointer; display: grid; gap: 2px; justify-items: center; }
@@ -29,18 +33,20 @@
   .zk .art { width: 72px; height: 54px; }
   .art svg, .art img { width: 100%; height: 100%; display: block; object-fit: contain; }
   .art img { mix-blend-mode: multiply; }
+  .zk button.no .art img { filter: brightness(0); opacity: .35; mix-blend-mode: normal; }
   .stars { color: #e0a800; letter-spacing: .05em; }
   .card { display: grid; gap: 6px; justify-items: center; text-align: center; }
   .card .art { width: min(240px, 70vw); height: min(180px, 52vw); }
+  .card .emoji { font-size: 5rem; line-height: 1.1; }
   .card .nm { font-family: var(--display); font-size: 1.7rem; }
   .new { background: var(--berry); color: #fff; border-radius: 999px; padding: 0 10px; font-weight: 900; }
 </style>
 </head>
 <body>
 <main class="k-wrap k-stack">
-  <div class="top"><span class="cnt" id="cnt"></span><button class="k-btn is-grape is-small" id="zkBtn">📖 ずかん</button></div>
+  <div class="top"><span class="cnt" id="cnt"></span><span class="streak" id="streak"></span><button class="k-btn is-grape is-small" id="zkBtn">📖 ずかん</button></div>
   <div class="pond" id="pond"><canvas id="cv"></canvas><div class="msg" id="msg"></div>
-    <div class="reel" id="reel" hidden><span>いとの ピンピン</span><div class="bar2" id="ten"><i></i></div><span>ひきよせ</span><div class="bar2" id="prog"><i></i></div></div></div>
+    <div class="reel" id="reel" hidden><span>いとの ピンピン</span><div class="bar2" id="ten"><i></i></div><span>きしまで</span><div class="bar2" id="prog"><i></i></div></div></div>
 </main>
 
 <script src="../../common/kit.js"></script>
@@ -49,9 +55,9 @@
 const $ = id => document.getElementById(id);
 
 /* ==========================================================
-   ここの FISH を、アルモ（Meta AI）が かいた え と せつめいに さしかえる。
+   ここの FISH は、アルモ（Meta AI）が かいた え と せつめい。
    え は このフォルダの 01.webp〜12.webp（アルモ作、連絡帳 No.006 で受けとり。256px に ちぢめた）。
-   img が ない あいだは、color と shape で かんたんな さかなを かく。
+   え の しろい はいけいは、よみこんだ ときに すきとおらせて、かげ と とびはねる すがたに つかう。
    rare：1 ふつう ／ 2 ちょっと めずらしい ／ 3 すごく めずらしい
    size：[さいしょう, さいだい] cm
    ========================================================== */
@@ -70,29 +76,64 @@ const FISH = [   // なまえ・せつめい・めずらしさ：アルモ（連
   { id: 'nijikoi',  no: '12', img: '12.webp', name: 'にじいろのこい', rare: 3, size: [60, 90],  color: '#e07bd8', shape: 'round', desc: 'にじいろに かがやく まぼろしの こい。みつけたら だいきち！' },
 ];
 /* ========================================================== */
+const SPEED = { medaka: .075, kingyo: .05, kurage: .016, kame: .024, tatsu: .02, dojo: .035, kaeru: .03, hoshi: .06 };   // およぐ はやさ
+const JUNK = [{ e: '👢', name: 'ながぐつ' }, { e: '🥫', name: 'あきかん' }, { e: '🌿', name: 'みずくさ' }, { e: '🧦', name: 'くつした' }];
 
-const RARE = { 1: { w: 70, bite: 1.1, pull: 0.55, stars: '★' }, 2: { w: 25, bite: 0.85, pull: 0.8, stars: '★★' }, 3: { w: 5, bite: 0.65, pull: 1.05, stars: '★★★' } };
+const RARE = { 1: { w: 70, bite: 1.1, pull: 0.55, stars: '★', nib: [1, 2], thrash: [.6, .9] }, 2: { w: 25, bite: 0.9, pull: 0.9, stars: '★★', nib: [1, 3], thrash: [.8, 1.1] }, 3: { w: 5, bite: 0.75, pull: 1.25, stars: '★★★', nib: [2, 4], thrash: [.9, 1.3] } };
 let Z = Kit.store.get('tsuri:zukan', {});         // { id: { n: つった かず, max: いちばん 大きい cm } }
 const saveZ = () => Kit.store.set('tsuri:zukan', Z);
+let junkN = Kit.store.get('tsuri:junk', 0);
+let bestStreak = Kit.store.get('tsuri:streak', 0);
 
 function fishSvg(f, opt = {}) {
-  if (f.img && !opt.shadow) return `<img src="${Kit.esc(f.img)}" alt="">`;
+  if (f.img) return `<img src="${Kit.esc(f.img)}" alt="">`;
   const c = opt.shadow ? '#333' : f.color, o = opt.shadow ? .5 : 1;
-  const body = { slim: '<ellipse cx="48" cy="40" rx="30" ry="11"/>', round: '<ellipse cx="48" cy="40" rx="27" ry="17"/>', long: '<rect x="14" y="33" width="66" height="14" rx="7"/>',
-    fancy: '<ellipse cx="46" cy="40" rx="22" ry="15"/>', crab: '<ellipse cx="50" cy="42" rx="22" ry="12"/><ellipse cx="20" cy="30" rx="9" ry="6"/><ellipse cx="20" cy="54" rx="9" ry="6"/>' }[f.shape];
-  const tail = f.shape === 'crab' ? '<path d="M70 42 l14 -8 v16z"/>' : f.shape === 'fancy' ? '<path d="M66 40 C80 18 96 24 92 40 C96 56 80 62 66 40z"/>' : '<path d="M74 40 L92 26 L92 54z"/>';
-  const eye = opt.shadow ? '' : `<circle cx="${f.shape === 'crab' ? 34 : 30}" cy="37" r="3.4" fill="#fff"/><circle cx="${f.shape === 'crab' ? 33 : 29}" cy="37" r="1.8" fill="#222"/>`;
-  return `<svg viewBox="0 0 100 80"><g fill="${c}" opacity="${o}" stroke="${opt.shadow ? 'none' : '#2a2238'}" stroke-width="2">${body}${tail}</g>${eye}</svg>`;
+  return `<svg viewBox="0 0 100 80"><g fill="${c}" opacity="${o}"><ellipse cx="46" cy="40" rx="27" ry="15"/><path d="M70 40 L92 26 L92 54z"/></g></svg>`;
 }
 
+/* ---------- え を よみこんで、すきとおらせる ---------- */
+const ART = {};     // id → { cut, sil, bw, bh, cx, cy }  （cut：いろつき、sil：かげ）
+function prepArt(f) {
+  if (!f.img) return;
+  const im = new Image();
+  im.onload = () => {
+    try {
+      const n = 160, c = document.createElement('canvas'); c.width = c.height = n;
+      const x = c.getContext('2d'); x.drawImage(im, 0, 0, n, n);
+      const d = x.getImageData(0, 0, n, n), p = d.data, gone = new Uint8Array(n * n), q = [];
+      const lum = k => (p[k * 4] + p[k * 4 + 1] + p[k * 4 + 2]) / 3;
+      const white = k => p[k * 4] > 222 && p[k * 4 + 1] > 222 && p[k * 4 + 2] > 222;
+      for (let i = 0; i < n; i++) q.push(i, (n - 1) * n + i, i * n, i * n + n - 1);
+      while (q.length) {                                     // はしっこから つながる しろ を けす
+        const k = q.pop(); if (gone[k] || !white(k)) continue;
+        gone[k] = 1; p[k * 4 + 3] = 0; const xx = k % n, yy = (k / n) | 0;
+        if (xx > 0) q.push(k - 1); if (xx < n - 1) q.push(k + 1); if (yy > 0) q.push(k - n); if (yy < n - 1) q.push(k + n);
+      }
+      let x0 = n, y0 = n, x1 = 0, y1 = 0;
+      for (let k = 0; k < n * n; k++) {
+        if (gone[k]) continue;
+        const xx = k % n, yy = (k / n) | 0;
+        const edge = (xx > 0 && gone[k - 1]) || (xx < n - 1 && gone[k + 1]) || (yy > 0 && gone[k - n]) || (yy < n - 1 && gone[k + n]);
+        if (edge && lum(k) > 190) p[k * 4 + 3] = Kit.clamp((255 - lum(k)) * 4, 0, 255);   // ふちを なめらかに
+        if (p[k * 4 + 3] > 40) { x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); }
+      }
+      x.putImageData(d, 0, 0);
+      const s = document.createElement('canvas'); s.width = s.height = n;
+      const sx = s.getContext('2d'); sx.drawImage(c, 0, 0); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#0b3445'; sx.fillRect(0, 0, n, n);
+      if (x1 > x0) ART[f.id] = { cut: c, sil: s, bw: x1 - x0 + 1, bh: y1 - y0 + 1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, n };
+    } catch (e) { /* よめなくても かんたんな かげで あそべる */ }
+  };
+  im.src = f.img;
+}
+FISH.forEach(prepArt);
+
 /* ---------- いけ ---------- */
+const TOP = .2, BOT = .9;                // みずの ある ところ（たて）
+const TIP = { x: .62, y: .87 };          // さおの さき
 const cv = $('cv'); let W = 0, H = 0, g = null;
 function resize() { ({ w: W, h: H, g } = Kit.fitCanvas(cv)); }
-const shadows = [];      // およいでいる かげ
-for (let i = 0; i < 6; i++) shadows.push(newShadow());
-function newShadow() { return { x: Math.random(), y: .25 + Math.random() * .65, a: Math.random() * 6.28, s: .03 + Math.random() * .04, r: .8 + Math.random() * .6, turn: 0 }; }
-
-const S = { st: 'idle', t: 0, bx: 0, by: 0, fish: null, nib: 0, ten: 0, prog: 0, hold: false, pullT: 0, pull: 0, hooker: null, ripples: [] };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const now = () => performance.now() / 1000;
 
 function pickFish() {
   // まだ つっていない さかなが すこし 出やすい
@@ -101,98 +142,347 @@ function pickFish() {
   for (const p of pool) { r -= p.w; if (r <= 0) return p.f; }
   return FISH[0];
 }
+const sizeOf = f => .06 + .026 * Math.log2(f.size[1] / 3);          // かげの はば（W に たいする わりあい）
+function newShadow(edge) {
+  const f = pickFish();
+  const cm = Math.round((f.size[0] + Math.random() ** 1.6 * (f.size[1] - f.size[0])) * 10) / 10;
+  const k = (cm - f.size[0]) / Math.max(1, f.size[1] - f.size[0]);
+  const y = rnd(TOP + .08, BOT - .08);
+  return { f, cm, x: edge ? (Math.random() < .5 ? -.08 : 1.08) : rnd(.08, .92), y, a: Math.random() * 6.28, s: (SPEED[f.id] || .045) * rnd(.8, 1.2),
+    r: sizeOf(f) * (.8 + k * .45), turn: 0, da: 0, ph: Math.random() * 6, mode: 'swim', jt: 0, bub: rnd(1, 4) };
+}
+const shadows = []; for (let i = 0; i < 6; i++) shadows.push(newShadow());
 
-function say(t, hot) { const m = $('msg'); m.textContent = t; m.classList.toggle('hot', !!hot); }
+const pads = [{ x: .16, y: .34, r: .055, fl: true }, { x: .84, y: .3, r: .06 }, { x: .1, y: .74, r: .05 }, { x: .88, y: .7, r: .045, fl: true }, { x: .3, y: .6, r: .035 }];
+const leaves = Array.from({ length: 3 }, () => ({ x: Math.random(), y: rnd(TOP + .05, BOT - .05), a: Math.random() * 6, v: rnd(.006, .012) }));
+const glints = Array.from({ length: 26 }, () => ({ x: Math.random(), y: rnd(TOP, BOT), p: Math.random() * 6, s: rnd(1.5, 3) }));
+const clouds = [{ x: .15, y: .05, s: 1 }, { x: .6, y: .035, s: .8 }, { x: .95, y: .06, s: 1.2 }];
+const fly = { t: 0, x: .5, y: .3, wing: 0 };
 
+const S = { st: 'idle', t: 0, bx: .5, by: .5, sx: 0, sy: 0, hooker: null, junk: null, ten: 0, prog: 0, hold: false, fight: 'calm', ft: 0, dip: 0, shake: 0,
+  streak: 0, nextJump: rnd(4, 8), line: 0, leap: null };
+const P = [];             // しぶき・きらきら・もじ
+function splash(x, y, n = 12, big = 1) {
+  for (let i = 0; i < n; i++) { const a = rnd(Math.PI * 1.05, Math.PI * 1.95); const v = rnd(.15, .4) * big; P.push({ k: 'drop', x, y, vx: Math.cos(a) * v * .6, vy: Math.sin(a) * v, life: 0, max: rnd(.4, .8) }); }
+  P.push({ k: 'ring', x, y, life: 0, max: 1.1, r: .02 * big });
+}
+function sparkle(x, y, n = 6, col = '#fff6a8') { for (let i = 0; i < n; i++) P.push({ k: 'spark', x: x + rnd(-.04, .04), y: y + rnd(-.04, .04), vx: rnd(-.05, .05), vy: rnd(-.1, -.02), life: 0, max: rnd(.5, 1), col }); }
+function pop(txt, x, y, col = '#fff') { P.push({ k: 'txt', txt, x, y, life: 0, max: 1.1, col }); }
+function plop(big = 1) { Kit.noise(.12 * big, { vol: .25 * big, freq: 700 }); Kit.tone(320 * (2 - big * .5), .14, { type: 'sine', vol: .25, slide: -220 }); }
+
+function say(t, cls) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+
+/* ---------- うごき ---------- */
 function cast(x, y) {
-  Object.assign(S, { st: 'wait', t: 0, bx: x, by: y, fish: pickFish(), nib: Kit.randInt(1, 3), next: 1.5 + Math.random() * 2.5, hooker: null });
-  S.ripples.push({ x, y, r: 0 }); Kit.sfx('drop'); say('……まってね');
+  x = Kit.clamp(x, .06, .94); y = Kit.clamp(y, TOP + .05, BOT - .05);
+  if (S.hooker) { S.hooker.mode = 'swim'; S.hooker = null; }
+  Object.assign(S, { st: 'fly', t: 0, bx: x, by: y, sx: TIP.x, sy: TIP.y, junk: null, dip: 0, plan: null });
+  Kit.sfx('whoosh'); say('えいっ！');
+}
+function landed() {
+  S.st = 'wait'; S.t = 0; splash(S.bx, S.by, 10, .8); plop(1); pop('ぽちゃん！', S.bx, S.by - .05);
+  // ちかくの かげが きづく。だれも いなければ しばらく まつ
+  const near = shadows.filter(s => s.mode === 'swim' && s.x > 0 && s.x < 1).map(s => ({ s, d: Math.hypot(s.x - S.bx, (s.y - S.by) * .9) })).filter(o => o.d < .26);
+  if (near.length) {
+    let r = Math.random() * near.reduce((a, o) => a + 1 / (o.d + .05), 0);
+    const o = near.find(o => (r -= 1 / (o.d + .05)) <= 0) || near[0];
+    S.plan = { s: o.s, at: rnd(.6, 1.6) };
+    say(o.s.f.rare === 3 ? 'きらきらの かげが…！' : '……まってね');
+  } else {
+    S.plan = Math.random() < .35 ? { junk: true, at: rnd(2.5, 4.5) } : { s: null, at: rnd(2.5, 4) };
+    say('……まってね（かげの ちかくを ねらうと はやいよ）');
+  }
+}
+
+function startBite() { S.st = 'bite'; S.t = 0; S.dip = 1; S.shake = .5; splash(S.bx, S.by, 16, 1.2); plop(1.4); Kit.sfx('alarm'); Kit.vibrate(150); say('いまだ！ タップ！', 'hot'); pop('!', S.bx, S.by - .08, '#ffde3b'); }
+
+function hook() {
+  const R = S.junk ? null : RARE[S.hooker.f.rare];
+  Object.assign(S, { st: 'reel', t: 0, ten: .12, prog: 0, hold: true, fight: 'calm', ft: rnd(.8, 1.6), hx: S.bx, hy: S.by, lat: 0, vlat: 0, R });
+  $('reel').hidden = false; Kit.sfx('hit'); Kit.vibrate(60); splash(S.bx, S.by, 10, 1);
 }
 
 function update(dt) {
-  S.t += dt;
+  const T = now(); S.t += dt;
+  // かげ
   for (const sh of shadows) {
-    if (sh === S.hooker) {                               // うきに ちかづく
-      const dx = S.bx - sh.x, dy = S.by - sh.y, d = Math.hypot(dx, dy);
-      sh.a = Math.atan2(dy, dx); if (d > .03) { sh.x += dx / d * .08 * dt; sh.y += dy / d * .08 * dt; }
-      continue;
-    }
-    sh.turn -= dt; if (sh.turn < 0) { sh.turn = 1 + Math.random() * 3; sh.da = (Math.random() - .5) * 1.6; }
-    sh.a += (sh.da || 0) * dt;
-    sh.x += Math.cos(sh.a) * sh.s * dt; sh.y += Math.sin(sh.a) * sh.s * dt;
-    if (sh.x < .05 || sh.x > .95) sh.a = Math.PI - sh.a;
-    if (sh.y < .2 || sh.y > .95) sh.a = -sh.a;
-    sh.x = Kit.clamp(sh.x, .05, .95); sh.y = Kit.clamp(sh.y, .2, .95);
+    sh.ph += dt * (sh.mode === 'come' ? 9 : 5);
+    if (sh.mode === 'leave') { sh.x += Math.cos(sh.a) * .18 * dt; sh.y += Math.sin(sh.a) * .18 * dt; continue; }
+    if (sh.mode === 'jump') { sh.jt += dt; if (sh.jt > 1) { sh.mode = 'swim'; splash(sh.x - .06 * Math.sign(Math.cos(sh.a) || 1), sh.y, 10, .8); plop(.7); } continue; }
+    if (sh.mode === 'come' || sh.mode === 'nibble' || sh.mode === 'hooked' || sh.mode === 'caught') continue;
+    sh.turn -= dt; if (sh.turn < 0) { sh.turn = rnd(1, 3.5); sh.da = rnd(-.9, .9); }
+    sh.a += sh.da * dt;
+    const sp = sh.s * (sh.f.id === 'kurage' ? (.5 + Math.max(0, Math.sin(sh.ph * .6)) * 1.5) : 1);
+    sh.x += Math.cos(sh.a) * sp * dt; sh.y += Math.sin(sh.a) * sp * dt;
+    if (sh.x < .05 && Math.cos(sh.a) < 0 || sh.x > .95 && Math.cos(sh.a) > 0) sh.a = Math.PI - sh.a;
+    if (sh.y < TOP + .06 && Math.sin(sh.a) < 0 || sh.y > BOT - .05 && Math.sin(sh.a) > 0) sh.a = -sh.a;
+    sh.y = Kit.clamp(sh.y, TOP + .04, BOT - .03);
+    sh.bub -= dt; if (sh.bub < 0) { sh.bub = rnd(2, 6); P.push({ k: 'bub', x: sh.x + rnd(-.02, .02), y: sh.y, life: 0, max: 1.2 }); }
+    if (sh.f.rare === 3 && Math.random() < dt * 6) sparkle(sh.x, sh.y, 1);
+    else if (sh.f.rare === 2 && Math.random() < dt * 1.2) sparkle(sh.x, sh.y, 1, '#d8f4ff');
   }
-  S.ripples.forEach(r => r.r += dt * .25); S.ripples = S.ripples.filter(r => r.r < .25);
+  for (let i = shadows.length - 1; i >= 0; i--) if (shadows[i].mode === 'leave' && (shadows[i].x < -.15 || shadows[i].x > 1.15 || shadows[i].y < -.1 || shadows[i].y > 1.1)) shadows.splice(i, 1, newShadow(true));
+  // ときどき はねる・いれかわる
+  S.nextJump -= dt;
+  if (S.nextJump < 0) {
+    S.nextJump = rnd(6, 12);
+    const c = shadows.filter(s => s.mode === 'swim' && s.x > .1 && s.x < .9 && s !== S.plan?.s && s !== S.hooker);
+    if (c.length) {
+      const s = Kit.pick(c);
+      if (Math.random() < .3) { s.mode = 'leave'; s.a = s.x < .5 ? Math.PI : 0; }
+      else { s.mode = 'jump'; s.jt = 0; splash(s.x, s.y, 8, .7); plop(.6); }
+    }
+  }
+  // かざり
+  leaves.forEach(l => { l.x += l.v * dt; l.a += dt * .2; if (l.x > 1.08) { l.x = -.08; l.y = rnd(TOP + .05, BOT - .05); } });
+  clouds.forEach(c => { c.x += dt * .008 * c.s; if (c.x > 1.2) c.x = -.2; });
+  fly.t += dt; fly.wing += dt * 40;
+  fly.x = .5 + Math.sin(fly.t * .37) * .42 + Math.sin(fly.t * 1.3) * .04; fly.y = .45 + Math.sin(fly.t * .53 + 1) * .25 + Math.sin(fly.t * 1.7) * .03;
+  for (let i = P.length - 1; i >= 0; i--) {
+    const p = P[i]; p.life += dt;
+    if (p.k === 'drop') { p.vy += 1.1 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    else if (p.k === 'spark') { p.x += p.vx * dt; p.y += p.vy * dt; }
+    else if (p.k === 'txt') p.y -= dt * .05;
+    if (p.life > p.max) P.splice(i, 1);
+  }
+  if (P.length > 260) P.splice(0, P.length - 260);
+  S.shake = Math.max(0, S.shake - dt * 1.5); S.dip = Math.max(0, S.dip - dt * 1.2);
 
-  if (S.st === 'wait') {
-    if (!S.hooker && S.t > S.next - 1.2) { S.hooker = shadows.reduce((a, b) => Math.hypot(a.x - S.bx, a.y - S.by) < Math.hypot(b.x - S.bx, b.y - S.by) ? a : b); S.hooker.r = .6 + S.fish.rare * .35; }
-    if (S.t > S.next) {
-      if (S.nib > 0) { S.nib--; S.next = S.t + .7 + Math.random() * 1.1; S.dip = .25; Kit.sfx('tick'); say('ぴくっ…まだだよ'); }
-      else { S.st = 'bite'; S.t = 0; S.dip = 1; Kit.sfx('alarm'); Kit.vibrate(120); say('いまだ！ タップ！', true); }
-    }
-  } else if (S.st === 'bite') {
-    if (S.t > RARE[S.fish.rare].bite) escape('はやく タップしないと にげちゃう！');
-  } else if (S.st === 'reel') {
-    const R = RARE[S.fish.rare];
-    S.pullT -= dt; if (S.pullT < 0) { S.pullT = .6 + Math.random() * 1.4; S.pull = Math.random() < .5 ? R.pull * (0.6 + Math.random() * .8) : 0; }
-    if (S.hold) { S.prog += dt * (.3 - S.fish.rare * .04); S.ten += dt * (.25 + S.pull); }
-    else { S.ten -= dt * .8; S.prog -= dt * .03 * S.fish.rare; }
-    S.ten = Kit.clamp(S.ten, 0, 1.2); S.prog = Kit.clamp(S.prog, 0, 1);
-    $('ten').firstChild.style.width = Math.min(100, S.ten * 100) + '%';
-    $('prog').firstChild.style.width = S.prog * 100 + '%';
-    say(S.ten > .8 ? 'いとが きれそう！ はなして！' : S.pull ? 'ぐいぐい ひっぱってる！' : 'おして まきあげよう！', S.ten > .8);
-    if (S.ten >= 1) escape('いとが きれちゃった…');
-    else if (S.prog >= 1) caught();
-  }
-  if (S.dip) S.dip = Math.max(0, S.dip - dt * 1.5);
-  draw();
+  if (S.st === 'fly' && S.t > .45) landed();
+  else if (S.st === 'wait') waitStep(dt);
+  else if (S.st === 'bite') { if (S.t > (S.junk ? 1.2 : RARE[S.hooker.f.rare].bite)) escape('はやく タップしないと にげちゃう！'); }
+  else if (S.st === 'reel') reelStep(dt);
+  else if (S.st === 'leap' && S.t > 1.25) showCatch();
+  draw(T);
 }
 
-function draw() {
-  if (!g) return;
-  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#7cc6d6'); grd.addColorStop(1, '#2f7f99');
-  g.fillStyle = grd; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#6fb36b'; g.fillRect(0, 0, W, H * .12);              // くさ
-  g.fillStyle = '#5a9e57'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(i * W / 13, H * .12, W * .03, 0, Math.PI); g.fill(); }
-  g.fillStyle = '#ffffff22'; for (let i = 0; i < 5; i++) g.fillRect((i * .23 + (performance.now() / 20000) % .23) * W, H * (.3 + i * .13), W * .12, 3);
-  for (const sh of shadows) {
-    g.save(); g.translate(sh.x * W, sh.y * H); g.rotate(sh.a); g.scale(sh.r, sh.r);
-    g.fillStyle = '#12445555'; g.beginPath(); g.ellipse(0, 0, W * .05, W * .018, 0, 0, 6.28); g.fill();
-    g.beginPath(); g.moveTo(-W * .045, 0); g.lineTo(-W * .075, -W * .02); g.lineTo(-W * .075, W * .02); g.fill(); g.restore();
+function waitStep(dt) {
+  const pl = S.plan;
+  if (pl && !S.hooker && !S.junk && S.t > pl.at) {
+    if (pl.junk) { S.junk = Kit.pick(JUNK); S.nib = 1; S.next = S.t + rnd(.4, 1); }
+    else {
+      const s = pl.s && pl.s.mode === 'swim' ? pl.s : shadows.filter(x => x.mode === 'swim').sort((a, b) => Math.hypot(a.x - S.bx, a.y - S.by) - Math.hypot(b.x - S.bx, b.y - S.by))[0];
+      if (!s) return; S.hooker = s; s.mode = 'come'; if (!pl.s) say('さかなが きづいたよ…');
+    }
   }
-  for (const r of S.ripples) { g.strokeStyle = `rgba(255,255,255,${1 - r.r * 4})`; g.lineWidth = 2; g.beginPath(); g.ellipse(r.x * W, r.y * H, r.r * W, r.r * W * .4, 0, 0, 6.28); g.stroke(); }
-  if (S.st !== 'idle') {                                                 // いと と うき
-    const x = S.bx * W, y = S.by * H + (S.dip || 0) * 10 + Math.sin(performance.now() / 300) * 1.5;
-    g.strokeStyle = '#ffffffaa'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(W * .5, H * .02); g.quadraticCurveTo(W * .5, y * .6, x, y); g.stroke();
-    g.fillStyle = '#e8463a'; g.beginPath(); g.arc(x, y - 4, 7, Math.PI, 0); g.fill();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 4, 7, 0, Math.PI); g.fill();
+  const h = S.hooker;
+  if (h && h.mode === 'come') {                     // うきに ちかづく
+    const dx = S.bx - h.x, dy = S.by - h.y, d = Math.hypot(dx, dy);
+    h.a = Math.atan2(dy, dx);
+    if (d > .045) { const v = Math.min(.12, d * 1.2 + .03) * dt; h.x += dx / d * v; h.y += dy / d * v; }
+    else { h.mode = 'nibble'; const nb = RARE[h.f.rare].nib; S.nib = Kit.randInt(nb[0], nb[1]); S.next = S.t + rnd(.4, 1); }
   }
+  if ((h && h.mode === 'nibble') || S.junk) {
+    if (h) { h.x = S.bx - Math.cos(h.a) * .045 + Math.sin(S.t * 3) * .004; h.y = S.by - Math.sin(h.a) * .045; }
+    if (S.t > S.next) {
+      if (S.nib > 0) { S.nib--; S.next = S.t + rnd(.6, 1.6); S.dip = .3; P.push({ k: 'ring', x: S.bx, y: S.by, life: 0, max: .6, r: .01 }); Kit.sfx('tick'); say(Kit.pick(['ぴくっ…まだだよ', 'つんつん…まだ', 'ちょん…がまん！'])); }
+      else startBite();
+    }
+  }
+}
+
+function reelStep(dt) {
+  const R = S.R, junk = !R;
+  // さかなの きぶん：calm → warn（くるぞ） → thrash（あばれる）
+  S.ft -= dt;
+  if (!junk && S.ft < 0) {
+    if (S.fight === 'calm') { S.fight = 'warn'; S.ft = .5; Kit.sfx('tick'); }
+    else if (S.fight === 'warn') {
+      S.fight = 'thrash'; S.ft = rnd(R.thrash[0], R.thrash[1]); S.vlat = (Math.random() < .5 ? -1 : 1) * .35; S.shake = .35; Kit.vibrate(80);
+      if (!S.hold) { pop('ナイス！', S.fx, S.fy - .07, '#b6ff8a'); Kit.sfx('good'); }
+    } else { S.fight = 'calm'; S.ft = rnd(1, 2.2) / (R === RARE[3] ? 1.3 : 1); }
+  }
+  if (S.fight === 'thrash') {
+    S.lat += S.vlat * dt; if (Math.abs(S.lat) > .16) S.vlat = -S.vlat;
+    if (Math.random() < dt * 9) splash(S.fx + rnd(-.02, .02), S.fy, 4, .6);
+    if (Math.random() < dt * 3) plop(.5);
+  } else S.lat *= 1 - dt * .8;
+  if (S.hold) {
+    if (S.fight === 'thrash') { S.ten += dt * (.25 + R.pull); S.prog -= dt * .03; }
+    else { S.ten += dt * .2; S.prog += dt * (junk ? .3 : .25 - .03 * (R === RARE[3] ? 3 : R === RARE[2] ? 2 : 1)); }
+  } else {
+    S.ten -= dt * 1.0;
+    S.prog -= dt * (S.fight === 'thrash' ? .06 : .012);
+  }
+  S.ten = Kit.clamp(S.ten, 0, 1.2); S.prog = Kit.clamp(S.prog, 0, 1);
+  const ex = TIP.x, ey = BOT - .05;
+  S.fx = Kit.clamp(S.hx + (ex - S.hx) * S.prog + S.lat, .04, .96); S.fy = S.hy + (ey - S.hy) * S.prog;
+  if (S.hooker) { S.hooker.x = S.fx; S.hooker.y = S.fy; S.hooker.a = Math.atan2(S.hy - S.fy, S.hx - S.fx + S.vlat * (S.fight === 'thrash' ? 1 : 0)); }
+  $('ten').firstChild.style.width = Math.min(100, S.ten * 100) + '%';
+  $('prog').firstChild.style.width = S.prog * 100 + '%';
+  if (S.ten > .8) say('いとが きれそう！ はなして！', 'warn');
+  else if (S.fight === 'thrash') say(S.hold ? 'あばれてる！ はなして！' : 'がまん がまん…', 'warn');
+  else if (S.fight === 'warn') say('くるぞ…！', 'hot');
+  else say(S.hold ? 'まきあげ まきあげ！' : 'おして まきあげよう！');
+  if (S.ten >= 1) escape('いとが きれちゃった…');
+  else if (S.prog >= 1) startLeap();
+}
+
+function startLeap() {
+  S.st = 'leap'; S.t = 0; S.hold = false; $('reel').hidden = true;
+  const isFish = !S.junk;
+  S.leap = { x: S.fx, y: S.fy };
+  splash(S.fx, S.fy, 24, 1.5); plop(1.5); Kit.sfx('jump'); S.shake = .3;
+  if (isFish) { S.hooker.mode = 'caught'; say('つれた！！', 'good'); if (S.hooker.f.rare >= 2) sparkle(S.fx, S.fy, 20); }
+  else say('……あれ？');
 }
 
 function escape(t) {
   S.st = 'idle'; S.hold = false; $('reel').hidden = true;
-  if (S.hooker) { S.hooker.r = .8 + Math.random() * .6; S.hooker.a += Math.PI; S.hooker.s = .12; setTimeout(() => { if (S.hooker) S.hooker.s = .04; S.hooker = null; }, 900); }
-  Kit.sfx('lose'); say(t + '　もういちど タップで なげよう');
+  if (S.hooker) { const h = S.hooker; h.mode = 'leave'; h.a = Math.atan2(h.y - S.by, h.x - S.bx) || Math.PI; splash(h.x, h.y, 8, .7); S.hooker = null; }
+  S.junk = null; S.plan = null;
+  if (S.streak >= 2) t += `（${S.streak}れんぞく ストップ）`;
+  S.streak = 0; paintCount();
+  Kit.sfx('lose'); say(t + '　タップで なげよう');
 }
 
-function caught() {
-  const f = S.fish; S.st = 'show'; S.hold = false; $('reel').hidden = true;
-  const cm = Math.round((f.size[0] + Math.random() ** 1.6 * (f.size[1] - f.size[0])) * 10) / 10;
+function showCatch() {
+  S.st = 'show';
+  if (S.junk) {
+    const j = S.junk; S.junk = null; junkN++; Kit.store.set('tsuri:junk', junkN);
+    Kit.sfx('bad');
+    Kit.modal({ title: 'ざんねん！', dismissable: false, body: `<div class="card"><div class="emoji">${j.e}</div><div class="nm">${j.name}</div><p class="k-muted" style="margin:0">さかなじゃ なかった…。がらくた ${junkN}こめ。かげの ちかくを ねらってみよう</p></div>`,
+      actions: [{ label: 'もういちど', primary: true, onClick: () => { S.st = 'idle'; say('タップした ところに なげるよ'); } }] });
+    return;
+  }
+  const sh = S.hooker, f = sh.f, cm = sh.cm;
+  const i = shadows.indexOf(sh); if (i >= 0) shadows[i] = newShadow(true); S.hooker = null;
   const z = Z[f.id] || { n: 0, max: 0 }; const isNew = !z.n, isBig = !isNew && cm > z.max;
   z.n++; z.max = Math.max(z.max, cm); Z[f.id] = z; saveZ();
-  if (S.hooker) { const i = shadows.indexOf(S.hooker); shadows[i] = newShadow(); S.hooker = null; }
-  Kit.sfx('win'); if (f.rare === 3 || isNew) Kit.confetti();
+  S.streak++; if (S.streak > bestStreak) { bestStreak = S.streak; Kit.store.set('tsuri:streak', bestStreak); }
+  Kit.sfx('win'); if (f.rare === 3 || isNew || isBig) Kit.confetti();
   paintCount();
-  Kit.modal({ title: isNew ? 'あたらしい さかな！' : 'つれた！', dismissable: false, body: `<div class="card">
+  Kit.modal({ title: isNew ? 'あたらしい さかな！' : f.rare === 3 ? 'すごい！ めずらしい！' : 'つれた！', dismissable: false, body: `<div class="card">
       ${isNew ? '<span class="new">NEW</span>' : ''}<div class="art">${fishSvg(f)}</div><div class="nm">${Kit.esc(f.name)}</div>
       <div class="stars">${RARE[f.rare].stars}</div><div><b>${cm} cm</b>${isBig ? '　<span class="new">さいこう きろく！</span>' : ''}</div>
+      ${S.streak >= 2 ? `<div>🔥 <b>${S.streak}</b> れんぞく！</div>` : ''}
       <p class="k-muted" style="margin:0">${Kit.esc(f.desc)}</p></div>`,
     actions: [{ label: 'ずかんを 見る', onClick: () => { S.st = 'idle'; say('タップした ところに なげるよ'); showZukan(); } }, { label: 'もっと つる', primary: true, onClick: () => { S.st = 'idle'; say('タップした ところに なげるよ'); } }] });
 }
 
-function paintCount() { const n = FISH.filter(f => Z[f.id]).length; $('cnt').textContent = `🐟 ずかん ${n} / ${FISH.length}`; }
+/* ---------- え ---------- */
+function drawShadow(sh, T) {
+  const A = ART[sh.f.id], w = sh.r * W, face = Math.cos(sh.a) > 0 ? -1 : 1;   // え は 左むき
+  const tilt = Kit.clamp(Math.atan2(Math.sin(sh.a), Math.abs(Math.cos(sh.a))), -.6, .6) * (face === 1 ? -1 : 1) * .6;
+  const wig = 1 + Math.sin(sh.ph * (sh.mode === 'hooked' ? 3 : 1.6)) * .05;
+  g.save(); g.translate(sh.x * W, sh.y * H); g.rotate(tilt);
+  if (sh.f.rare === 3) {                                                // きらきら
+    const gl = g.createRadialGradient(0, 0, 0, 0, 0, w * .9); gl.addColorStop(0, 'rgba(255,240,140,.55)'); gl.addColorStop(1, 'rgba(255,240,140,0)');
+    g.fillStyle = gl; g.globalAlpha = .7 + Math.sin(T * 4) * .3; g.beginPath(); g.arc(0, 0, w * .9, 0, 6.28); g.fill(); g.globalAlpha = 1;
+  }
+  g.scale(face * wig, 1 / wig);
+  g.globalAlpha = sh.mode === 'hooked' ? .7 : .42;
+  if (A) { const k = w / A.bw; g.drawImage(A.sil, -A.cx * k, -A.cy * k, A.n * k, A.n * k); }
+  else { g.fillStyle = '#0b3445'; g.beginPath(); g.ellipse(0, 0, w * .45, w * .18, 0, 0, 6.28); g.fill(); g.beginPath(); g.moveTo(w * .4, 0); g.lineTo(w * .6, -w * .18); g.lineTo(w * .6, w * .18); g.fill(); }
+  g.restore();
+}
+function drawCut(f, x, y, w, rot) {
+  const A = ART[f.id]; g.save(); g.translate(x, y); g.rotate(rot);
+  if (A) { const k = w / A.bw; g.drawImage(A.cut, -A.cx * k, -A.cy * k, A.n * k, A.n * k); }
+  else { g.fillStyle = f.color; g.beginPath(); g.ellipse(0, 0, w * .45, w * .2, 0, 0, 6.28); g.fill(); }
+  g.restore();
+}
+
+function draw(T) {
+  if (!g) return;
+  g.save();
+  if (S.shake) g.translate(rnd(-1, 1) * S.shake * 8, rnd(-1, 1) * S.shake * 8);
+  // そら
+  let gr = g.createLinearGradient(0, 0, 0, H * .12); gr.addColorStop(0, '#9bd8ff'); gr.addColorStop(1, '#d8f1ff');
+  g.fillStyle = gr; g.fillRect(-10, -10, W + 20, H * .12 + 10);
+  g.save(); g.translate(W * .9, H * .045); g.rotate(T * .3); g.fillStyle = '#ffd34d';                 // おひさま
+  for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillRect(W * .035, -2, W * .02, 4); }
+  g.beginPath(); g.arc(0, 0, W * .03, 0, 6.28); g.fill(); g.restore();
+  g.fillStyle = '#ffffffee';
+  for (const c of clouds) { const x = c.x * W, y = c.y * H, s = W * .035 * c.s; g.beginPath(); g.arc(x, y, s, 0, 6.28); g.arc(x + s, y + s * .2, s * .8, 0, 6.28); g.arc(x - s, y + s * .25, s * .7, 0, 6.28); g.fill(); }
+  g.fillStyle = '#7cbf6a'; g.beginPath(); g.moveTo(-10, H * .13);                                    // おか
+  for (let i = 0; i <= 8; i++) g.quadraticCurveTo((i - .5) * W / 8, H * (.07 + (i % 2) * .025), i * W / 8, H * .11);
+  g.lineTo(W + 10, H * .2); g.lineTo(-10, H * .2); g.fill();
+  g.fillStyle = '#5fa955'; g.fillRect(-10, H * .125, W + 20, H * TOP - H * .125);
+  for (let i = 0; i < 12; i++) { const x = (i + .4) / 12 * W, y = H * (.145 + (i % 3) * .015); g.fillStyle = ['#ff7aa8', '#fff', '#ffd34d'][i % 3]; g.beginPath(); g.arc(x, y, W * .007, 0, 6.28); g.fill(); }
+  // みず
+  gr = g.createLinearGradient(0, H * TOP, 0, H * BOT); gr.addColorStop(0, '#93dbe6'); gr.addColorStop(1, '#2a7fa2');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(-10, H * TOP);
+  for (let i = 0; i <= 10; i++) g.lineTo(i * W / 10, H * TOP + Math.sin(i * 1.7 + T) * 3);
+  g.lineTo(W + 10, H * (BOT + .03)); g.lineTo(-10, H * (BOT + .03)); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2;                                         // なみ
+  for (let r = 0; r < 7; r++) { const y0 = H * (TOP + .06 + r * .1); g.beginPath(); for (let x = 0; x <= W; x += 12) { const y = y0 + Math.sin(x * .03 + T * 1.4 + r) * 3; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.setLineDash([W * .06, W * .1]); g.lineDashOffset = -T * 20 * (r % 2 ? 1 : -1); g.stroke(); }
+  g.setLineDash([]);
+  for (const sh of shadows) if (sh.mode !== 'jump' && sh.mode !== 'caught') drawShadow(sh, T);
+  for (const p of P) if (p.k === 'bub') { const a = 1 - p.life / p.max; g.strokeStyle = `rgba(255,255,255,${a * .8})`; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x * W, p.y * H, 2 + p.life * 6, 0, 6.28); g.stroke(); }
+  for (const s of glints) { const a = Math.max(0, Math.sin(T * s.s + s.p)); if (a > .6) { g.fillStyle = `rgba(255,255,255,${(a - .6) * 2})`; g.fillRect(s.x * W - 3, s.y * H - .5, 6, 1.5); g.fillRect(s.x * W - .5, s.y * H - 3, 1.5, 6); } }
+  for (const l of leaves) { g.save(); g.translate(l.x * W, l.y * H); g.rotate(l.a); g.fillStyle = '#e9a23b'; g.beginPath(); g.ellipse(0, 0, W * .02, W * .009, 0, 0, 6.28); g.fill(); g.restore(); }
+  for (const p of pads) {                                                                             // はす の は
+    const x = p.x * W, y = p.y * H + Math.sin(T + p.x * 9) * 1.5, r = p.r * W;
+    g.fillStyle = '#4f9d4a'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, .35, 6.0); g.closePath(); g.fill();
+    g.strokeStyle = '#3e8439'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x - r * .7, y - r * .3); g.moveTo(x, y); g.lineTo(x - r * .3, y + r * .7); g.stroke();
+    if (p.fl) { g.fillStyle = '#ffb3d1'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x - r * .3 + Math.cos(i) * r * .18, y - r * .2 + Math.sin(i) * r * .18, r * .2, r * .1, i, 0, 6.28); g.fill(); } g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x - r * .3, y - r * .2, r * .1, 0, 6.28); g.fill(); }
+  }
+  for (const side of [0, 1]) for (let i = 0; i < 5; i++) {                                         // がま
+    const bx = side ? W * (.97 - i * .025) : W * (.03 + i * .025), by = H * (TOP + .1 + i * .045), sw = Math.sin(T * 1.3 + i) * 4;
+    g.strokeStyle = '#3b7d3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(bx, by + H * .1); g.quadraticCurveTo(bx, by + H * .04, bx + sw, by); g.stroke();
+    g.fillStyle = '#7a4b2a'; g.beginPath(); g.ellipse(bx + sw, by - 6, 3.5, 9, 0, 0, 6.28); g.fill();
+  }
+  // とびはねる さかな
+  for (const sh of shadows) if (sh.mode === 'jump') {
+    const k = sh.jt, dir = Math.cos(sh.a) > 0 ? 1 : -1;
+    drawCut(sh.f, (sh.x + dir * .06 * k) * W, sh.y * H - Math.sin(Math.PI * k) * H * .12, sh.r * W * .9, -dir * (k - .5) * 1.4);
+  }
+  // ほとり（てまえ）
+  g.fillStyle = '#6fb35f'; g.beginPath(); g.moveTo(-10, H * BOT);
+  for (let i = 0; i <= 12; i++) g.lineTo(i * W / 12, H * BOT + (i % 2 ? -4 : 3));
+  g.lineTo(W + 10, H + 10); g.lineTo(-10, H + 10); g.fill();
+  // さお・いと・うき
+  const bend = S.st === 'reel' ? S.ten * .06 : S.st === 'bite' ? .03 : 0;
+  const tx = TIP.x * W, ty = (TIP.y + bend) * H;
+  g.lineCap = 'round'; g.strokeStyle = '#5b3a1c'; g.lineWidth = 9; g.beginPath(); g.moveTo(W * 1.02, H * 1.02); g.lineTo(W * .9, H * .97); g.stroke();
+  g.strokeStyle = '#a56a2f'; g.lineWidth = 5; g.beginPath(); g.moveTo(W * .9, H * .97); g.quadraticCurveTo(W * .74, H * (.9 + bend * .4), tx, ty); g.stroke();
+  g.fillStyle = '#e8463a'; g.beginPath(); g.arc(tx, ty, 3, 0, 6.28); g.fill();
+  g.lineCap = 'butt';
+  let bx = S.bx * W, by = S.by * H;
+  if (S.st === 'fly') { const k = Math.min(1, S.t / .45); bx = (S.sx + (S.bx - S.sx) * k) * W; by = (S.sy + (S.by - S.sy) * k) * H - Math.sin(Math.PI * k) * H * .22; }
+  else if (S.st === 'reel') { bx = S.fx * W; by = S.fy * H; }
+  if (S.st !== 'idle' && S.st !== 'show' && S.st !== 'leap') {
+    const hot = S.st === 'reel' && S.ten > .7, jit = hot ? rnd(-2, 2) : 0;
+    g.strokeStyle = hot ? '#ff6b6b' : 'rgba(255,255,255,.85)'; g.lineWidth = hot ? 2.5 : 1.5;
+    g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo((tx + bx) / 2 + jit, Math.max(ty, by) + (S.st === 'reel' ? 0 : 20), bx, by); g.stroke();
+    if (S.st !== 'reel') {
+      const yy = by + S.dip * 9 + Math.sin(T * 3) * 1.5, rr = W * .016;
+      g.fillStyle = '#e8463a'; g.beginPath(); g.arc(bx, yy - 3, rr, Math.PI, 0); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(bx, yy - 3, rr, 0, Math.PI); g.fill();
+      g.strokeStyle = '#2a2238'; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, yy - 3, rr, 0, 6.28); g.stroke();
+    } else if (S.fight === 'warn') { g.fillStyle = '#ffde3b'; g.font = `900 ${W * .06}px sans-serif`; g.textAlign = 'center'; g.fillText('!', bx, by - W * .05); }
+  }
+  // つれた しゅんかん
+  if (S.st === 'leap' && S.leap) {
+    const k = Math.min(1, S.t / 1.1), x = (S.leap.x + (.5 - S.leap.x) * k) * W, y = (S.leap.y + (.45 - S.leap.y) * k) * H - Math.sin(Math.PI * k) * H * .25;
+    if (S.junk) { g.font = `${W * .14}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(S.junk.e, x, y); g.textBaseline = 'alphabetic'; }
+    else {
+      const f = S.hooker.f;
+      if (f.rare >= 2) { g.save(); g.translate(x, y); g.rotate(T); g.fillStyle = f.rare === 3 ? 'rgba(255,230,110,.45)' : 'rgba(255,255,255,.35)'; for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.beginPath(); g.moveTo(0, 0); g.lineTo(W * .35, -W * .04); g.lineTo(W * .35, W * .04); g.fill(); } g.restore(); }
+      drawCut(f, x, y, W * (.22 + .18 * k), Math.sin(k * Math.PI * 3) * .35);
+    }
+  }
+  // しぶき・もじ
+  for (const p of P) {
+    const a = 1 - p.life / p.max;
+    if (p.k === 'drop') { g.fillStyle = `rgba(235,250,255,${a})`; g.beginPath(); g.arc(p.x * W, p.y * H, 2.5, 0, 6.28); g.fill(); }
+    else if (p.k === 'ring') { g.strokeStyle = `rgba(255,255,255,${a * .9})`; g.lineWidth = 2; const r = (p.r + p.life * .12) * W; g.beginPath(); g.ellipse(p.x * W, p.y * H, r, r * .4, 0, 0, 6.28); g.stroke(); }
+    else if (p.k === 'spark') { g.fillStyle = p.col; g.globalAlpha = a; const s = 3 + a * 2; g.fillRect(p.x * W - s, p.y * H - .8, s * 2, 1.6); g.fillRect(p.x * W - .8, p.y * H - s, 1.6, s * 2); g.globalAlpha = 1; }
+    else if (p.k === 'txt') { g.globalAlpha = Math.min(1, a * 2); g.font = `900 ${W * .045}px sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#2a2238'; g.strokeText(p.txt, p.x * W, p.y * H); g.fillStyle = p.col; g.fillText(p.txt, p.x * W, p.y * H); g.globalAlpha = 1; }
+  }
+  // とんぼ
+  g.save(); g.translate(fly.x * W, fly.y * H); g.rotate(Math.sin(fly.t * .37) > 0 ? .2 : -.2);
+  g.fillStyle = 'rgba(255,255,255,.6)'; const wf = 1 + Math.sin(fly.wing) * .3;
+  for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 9, -3, 9 * wf, 3, sx * .2, 0, 6.28); g.fill(); g.beginPath(); g.ellipse(sx * 8, 3, 8 * wf, 2.6, -sx * .2, 0, 6.28); g.fill(); }
+  g.fillStyle = '#e84b3a'; g.fillRect(-1.5, -6, 3, 20); g.beginPath(); g.arc(0, -7, 3, 0, 6.28); g.fill(); g.restore();
+  g.restore();
+}
+
+function paintCount() {
+  const n = FISH.filter(f => Z[f.id]).length; $('cnt').textContent = `🐟 ずかん ${n} / ${FISH.length}`;
+  $('streak').textContent = S.streak >= 2 ? `🔥 ${S.streak}れんぞく` : bestStreak >= 2 ? `さいこう ${bestStreak}れんぞく` : '';
+}
 
 function showZukan() {
   const box = Kit.el('<div class="zk"></div>');
@@ -200,11 +490,12 @@ function showZukan() {
     const z = Z[f.id];
     const b = Kit.el(`<button class="${z ? '' : 'no'}"><div class="art">${fishSvg(f, { shadow: !z })}</div>${z ? Kit.esc(f.name) : '？？？'}<span class="stars">${RARE[f.rare].stars}</span></button>`);
     b.onclick = () => z ? Kit.modal({ title: f.name, body: `<div class="card"><div class="art">${fishSvg(f)}</div><div class="stars">${RARE[f.rare].stars}</div><div>つった かず <b>${z.n}</b>　いちばん 大きい <b>${z.max} cm</b></div><p class="k-muted" style="margin:0">${Kit.esc(f.desc)}</p></div>` })
-      : Kit.toast(f.rare === 3 ? 'すごく めずらしい さかな。いつか 出会えるかも…' : 'まだ つって いないよ');
+      : Kit.toast(f.rare === 3 ? 'すごく めずらしい さかな。きらきらの かげを さがしてね' : 'まだ つって いないよ');
     box.appendChild(b);
   });
   const n = FISH.filter(f => Z[f.id]).length;
-  Kit.modal({ title: `📖 ずかん ${n} / ${FISH.length}`, body: box });
+  const wrap = Kit.el(`<div><p class="k-muted" style="margin:0 0 8px">がらくた ${junkN}こ ／ さいこう ${bestStreak}れんぞく</p></div>`); wrap.appendChild(box);
+  Kit.modal({ title: `📖 ずかん ${n} / ${FISH.length}`, body: wrap });
 }
 
 /* ---------- そうさ ---------- */
@@ -212,9 +503,14 @@ const pond = $('pond');
 pond.addEventListener('pointerdown', e => {
   e.preventDefault(); Kit.audio();
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-  if (S.st === 'idle') { if (y > .18) cast(x, y); }
-  else if (S.st === 'wait') { escape(S.hooker ? 'はやすぎた！ さかなが びっくり' : 'まだ さかなが きてないよ'); }
-  else if (S.st === 'bite') { S.st = 'reel'; S.ten = .1; S.prog = .1; S.pull = 0; S.pullT = .5; S.hold = true; $('reel').hidden = false; Kit.sfx('hit'); Kit.vibrate(60); }
+  if (S.st === 'idle') cast(x, y);
+  else if (S.st === 'wait') {
+    if (S.hooker || S.junk) {                                  // はやすぎ
+      const h = S.hooker; if (h) { h.mode = 'leave'; h.a = Math.atan2(h.y - S.by, h.x - S.bx); splash(h.x, h.y, 8, .7); } S.hooker = null; S.junk = null;
+      S.st = 'idle'; S.plan = null; S.streak = 0; paintCount(); Kit.sfx('bad'); say('はやすぎた！ さかなが にげた　タップで なげよう');
+    } else cast(x, y);                                          // まだ だれも いない → なげなおし
+  }
+  else if (S.st === 'bite') { hook(); if (S.hooker) S.hooker.mode = 'hooked'; }
   else if (S.st === 'reel') S.hold = true;
 });
 const up = () => { S.hold = false; };
@@ -222,14 +518,14 @@ pond.addEventListener('pointerup', up); pond.addEventListener('pointercancel', u
 
 $('zkBtn').onclick = showZukan;
 Kit.bar({ id: 'tsuri', title: '🎣 ぽちゃん！つりぼり', guard: { active: () => S.st === 'reel' || S.st === 'bite' }, help: `
-  <p>いけを タップすると、そこに うきを なげるよ。</p>
-  <p>うきが <b>ぴくっ</b> と うごくのは まだ。<b>ぐぐっ</b> と しずんで「いまだ！」が 出たら すぐ タップ！</p>
-  <p>かかったら、<b>おしているあいだ</b> いとを まきあげるよ。さかなが ひっぱって「いとが きれそう」に なったら いったん はなそう。</p>
-  <p>つった さかなは 📖 ずかんに のるよ。★★★ の さかなは めったに 出ない！ 大きさの きろくも のこるよ。</p>` });
+  <p>いけを タップすると、そこに うきを なげるよ。<b>かげの ちかく</b>を ねらうと、さかなが よってくる。<b>きらきら ひかる かげ</b>は めずらしい さかな！ 大きい かげほど 大きい さかなだよ。</p>
+  <p>うきが <b>ぴくっ</b> と うごくのは まだ。<b>ざぶん！</b>と しずんで「いまだ！」が 出たら すぐ タップ！</p>
+  <p>かかったら、<b>おしているあいだ</b> いとを まきあげるよ。「くるぞ…！」の あと さかなが あばれるから、そのときは <b>ゆびを はなそう</b>。じょうずに はなせると「ナイス！」。</p>
+  <p>つった さかなは 📖 ずかんに のるよ。れんぞくで つると 🔥。ときどき ながぐつ も つれちゃう…</p>` });
 addEventListener('resize', resize);
-resize(); paintCount(); say('タップした ところに なげるよ');
+resize(); paintCount(); say('かげの ちかくを タップして なげよう');
 Kit.loop(update).start();
-if (location.hash === '#debug') window.__tsuri = { S, FISH, get Z() { return Z; } };
+if (location.hash === '#debug') window.__tsuri = { S, FISH, shadows, ART, get Z() { return Z; } };
 </script>
 </body>
 </html>
