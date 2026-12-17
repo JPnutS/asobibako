@@ -2,10 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
 <title>ころころ ほしの めいろ</title>
-<!-- アルモ（Meta AI）が つくった ゲーム（連絡帳 No.007・No.008）。あそびばこに いれるときに ピスタが たしたのは、noindex と 🏠ボタン、それと ワープの輪・ジャンプ台の おきばしょと ワープの くりかえしの 手なおし -->
+<!-- アルモ（Meta AI）が つくった ゲーム（連絡帳 No.007・No.008・No.009 の版3）。あそびばこに いれるときに ピスタが たしたのは、noindex と 🏠ボタン だけ -->
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -18,55 +18,66 @@
     padding: 14px 12px 24px;
     overflow-x: hidden;
   }
-  h1 {
-    margin: 4px 0 2px; font-size: clamp(26px, 6vw, 40px);
-    letter-spacing: .04em; text-align: center;
-    text-shadow: 0 2px 0 rgba(0,0,0,.25);
-  }
+  h1 { margin: 4px 0 2px; font-size: clamp(26px, 6vw, 40px); letter-spacing: .04em; text-align: center; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
   .sub { margin: 0 0 12px; text-align: center; font-size: clamp(14px, 3.6vw, 17px); color: #d9d6ff; line-height: 1.6; }
-  .hud {
-    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
-    margin-bottom: 10px; width: min(94vw, 560px);
-  }
-  .pill {
-    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.25);
-    border-radius: 999px; padding: 6px 14px; font-size: 16px; font-weight: bold;
-    min-width: 96px; text-align: center;
-  }
+  .hud { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 10px; width: min(96vw, 860px); }
+  .pill { background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.25); border-radius: 999px; padding: 6px 14px; font-size: 16px; font-weight: bold; text-align: center; }
   .pill .star-on { color: #ffd95e; }
   .pill .star-off { color: rgba(255,255,255,.35); }
+  button.pill { color: #fff8e7; font-family: inherit; cursor: pointer; }
   .board-wrap {
-    position: relative; width: min(94vw, 560px); aspect-ratio: 1 / 1;
+    position: relative; width: min(96vw, 860px); aspect-ratio: 16 / 9;
     border-radius: 24px; overflow: hidden;
     box-shadow: 0 14px 34px rgba(0,0,0,.45), inset 0 0 0 3px rgba(255,255,255,.18);
     background: #2b2a5e;
   }
-  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
-  .overlay {
-    position: absolute; inset: 0; display: none;
-    flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-    background: rgba(23,22,60,.55); text-align: center; padding: 20px;
-  }
-  .overlay.show { display: flex; }
-  .overlay .big { font-size: clamp(30px, 8vw, 46px); font-weight: bold; color: #ffd95e; text-shadow: 0 3px 0 rgba(0,0,0,.3); }
-  .overlay .msg { font-size: clamp(16px, 4.4vw, 20px); line-height: 1.7; }
-  .buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
-  button {
-    font-family: inherit; font-size: 17px; font-weight: bold; cursor: pointer;
-    border: none; border-radius: 999px; padding: 12px 22px;
-    background: #ffd95e; color: #5b4300; box-shadow: 0 4px 0 #d9a92e;
-    transition: transform .08s ease, box-shadow .08s ease;
-  }
-  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #d9a92e; }
-  button.sub-btn { background: rgba(255,255,255,.16); color: #fff8e7; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   .toast {
-    min-height: 30px; margin: 0 0 8px; padding: 4px 16px; border-radius: 999px;
-    background: rgba(255,217,94,.18); border: 2px solid rgba(255,217,94,.45);
-    color: #ffe9a8; font-size: 16px; font-weight: bold; text-align: center;
-    opacity: 0; transition: opacity .25s ease;
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+    background: rgba(23,22,60,.82); border: 2px solid rgba(255,217,94,.7);
+    color: #fff8e7; border-radius: 999px; padding: 7px 16px;
+    font-size: clamp(14px, 3.4vw, 18px); font-weight: bold; white-space: nowrap;
+    opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 94%;
   }
   .toast.show { opacity: 1; }
-  .howto { margin-top: 14px; max-width: 560px; text-align: center; color: #c9c6f5; font-size: 14px; line-height: 1.8; }
+  .controls {
+    width: min(96vw, 860px); margin-top: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 10px;
+  }
+  .stick-base {
+    position: relative; width: 118px; height: 118px; flex: none;
+    border-radius: 50%; background: rgba(255,255,255,.10);
+    border: 3px solid rgba(255,255,255,.35); touch-action: none;
+  }
+  .stick-knob {
+    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
+    border-radius: 50%; background: rgba(255,248,231,.92);
+    border: 3px solid rgba(59,58,125,.55);
+    transform: translate(-50%,-50%); pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,.35);
+  }
+  .jump-btn {
+    width: 96px; height: 96px; flex: none;
+    border-radius: 50%; border: 3px solid rgba(255,255,255,.5);
+    background: rgba(255,217,94,.9); color: #4a3800;
+    font-family: inherit; font-size: 19px; font-weight: bold;
+    touch-action: none; cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.35);
+  }
+  .jump-btn:active { background: #ffd95e; }
+  .overlay {
+    position: absolute; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: rgba(23,22,60,.55); text-align: center; padding: 20px; z-index: 3;
+  }
+  .overlay.show { display: flex; }
+  .overlay .big { font-size: clamp(30px, 7vw, 46px); font-weight: bold; }
+  .overlay button {
+    font-family: inherit; font-size: 19px; font-weight: bold; cursor: pointer;
+    border: none; border-radius: 999px; padding: 13px 30px;
+    background: #ffd95e; color: #4a3800; box-shadow: 0 6px 16px rgba(0,0,0,.35);
+  }
+  .howto { width: min(96vw, 860px); margin-top: 12px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.16); border-radius: 18px; padding: 12px 16px; line-height: 1.75; font-size: 15px; }
   .home {
     position: absolute; top: 10px; left: 10px; z-index: 5;
     width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
@@ -79,715 +90,460 @@
 </head>
 <body>
   <a class="home" href="../../index.html" aria-label="ホームへもどる" title="ホーム">🏠</a>
-  <h1>ころころ ほしの めいろ</h1>
-  <p class="sub">ゆびで なぞって たまを ころがそう。<br>ほしを 3つ あつめて、おつきさまの ゴールへ！<br>しかけも かくれてるよ。みつけられるかな？</p>
+<h1>ころころ ほしの めいろ</h1>
+<p class="sub">ジョイスティックで ころがして、ほしを 3つ あつめて<br>おつきさまの ゴールへ いこう！</p>
+
+<div class="hud">
+  <div class="pill" id="stars" aria-label="ほし"></div>
+  <div class="pill" id="level"></div>
+  <div class="pill" id="hint"></div>
+  <button class="pill" id="reset" type="button">さいしょから</button>
+</div>
+
+<div class="board-wrap" id="wrap">
+  <canvas id="game" width="960" height="540" aria-label="ころころ ほしの めいろ ゲーム画面"></canvas>
   <div class="toast" id="toast"></div>
-
-  <div class="hud">
-    <div class="pill" id="levelPill">めいろ 1</div>
-    <div class="pill" id="starPill" aria-label="あつめた ほし"></div>
-    <div class="pill" id="timePill">0.0 びょう</div>
+  <div class="overlay" id="overlay">
+    <div class="big">クリア！ ★★★</div>
+    <div id="clearText"></div>
+    <button id="next" type="button">つぎの めいろへ</button>
   </div>
+</div>
 
-  <div class="board-wrap">
-    <canvas id="game"></canvas>
-    <div class="overlay" id="overlay">
-      <div class="big">ゴール！</div>
-      <div class="msg" id="clearMsg"></div>
-      <button id="nextBtn" type="button">つぎの めいろへ</button>
-    </div>
-  </div>
+<div class="controls">
+  <div class="stick-base" id="stick" aria-label="ジョイスティック"><div class="stick-knob" id="knob"></div></div>
+  <button class="jump-btn" id="jump" type="button">ジャンプ</button>
+</div>
 
-  <div class="buttons">
-    <button id="newBtn" type="button" class="sub-btn">あたらしい めいろ</button>
-    <button id="soundBtn" type="button" class="sub-btn">おと：ON</button>
-  </div>
-
-  <p class="howto">
-    あそびかた：がめんを ゆびや マウスで なぞると、たまが ついてくるよ。キーボードの やじるしキーでも うごかせるよ。<br>
-    しかけヒント：きらっと ひかる かべは かくし通路かも。ジャンプ台に のると すすむ むきへ 大ジャンプ！<br>
-    金色の ドアは ほしを 2つ あつめると ひらくよ。光る 輪は ワープの 入り口。めいろは まいかい かわるよ。
-  </p>
+<div class="howto">
+  <b>あそびかた</b><br>
+  ・左下の ジョイスティックを 左・右に たおすと ころがるよ。上に たおしても ジャンプできるよ。<br>
+  ・右下の「ジャンプ」ボタンでも とべるよ。キーボードは ← → と スペース（↑でもOK）。<br>
+  ・しかけは ぜんぶ、進むために 必要なものだけ。きらきらする かべ、ジャンプ台、ほし2つで開く 金色のドア、ワープの輪を つかってね。
+</div>
 
 <script>
 "use strict";
-
-// ---------- きほんの じゅんび ----------
+const W = 960, H = 540, GROUND_Y = 500;
+const GRAVITY = 1500, MOVE_SPEED = 265, JUMP_V = -625, PAD_V = -1030;
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
-const levelPill = document.getElementById("levelPill");
-const starPill = document.getElementById("starPill");
-const timePill = document.getElementById("timePill");
+const starsEl = document.getElementById("stars");
+const levelEl = document.getElementById("level");
+const hintEl = document.getElementById("hint");
+const toastEl = document.getElementById("toast");
 const overlay = document.getElementById("overlay");
-const clearMsg = document.getElementById("clearMsg");
-const toast = document.getElementById("toast");
 
-let level = 1;
-let cols = 8, rows = 8;
-let walls = [];        // かべの せん {x1,y1,x2,y2}（マス単位）
-let stars = [];        // {x,y,taken,phase}
-let goal = { x: 0, y: 0 };
-let ball = { x: 0.5, y: 0.5, vx: 0, vy: 0, r: 0.27 };
-let pointer = null;    // {x,y} マス単位
-let keys = {};
-let startedAt = null;  // さいしょに うごいた とき
-let elapsed = 0;
-let cleared = false;
-let particles = [];
-let trail = [];
-let soundOn = true;
-let secretWalls = [];  // かくし通路（とおりぬけられる かべ）
-let doors = [];        // ほし2つで ひらく ドア {x1,y1,x2,y2,open}
-let jumpPads = [];     // ジャンプ台 {x,y,coolUntil}
-let portals = [];      // ワープの 輪 2つ {x,y,color}
-let jumpStart = 0, jumpUntil = 0;
-let portalCoolUntil = 0;
-let portalArmed = true; // ワープした あと、いちど 輪から はなれるまで つぎの ワープは しない
-let gimmicksUsed = new Set();
-let toastTimer = null;
-let audioCtx = null;
-
-// ---------- おと（そとから よみこまない） ----------
-function beep(freq, dur, delay, type) {
-  if (!soundOn) return;
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const t0 = audioCtx.currentTime + (delay || 0);
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type || "sine";
-    osc.frequency.setValueAtTime(freq, t0);
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.18, t0 + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start(t0); osc.stop(t0 + dur + 0.05);
-  } catch (e) { /* おとが でなくても ゲームは つづく */ }
-}
-const sndStar  = () => { beep(880, 0.16, 0); beep(1318, 0.22, 0.09); };
-const sndClear = () => { [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.28, i * 0.12, "triangle")); };
-const sndLocked = () => beep(330, 0.15, 0, "triangle");
-const sndJump = () => { beep(440, 0.14, 0, "triangle"); beep(880, 0.20, 0.10, "triangle"); };
-const sndWarp = () => { [1046, 784, 1318].forEach((f, i) => beep(f, 0.16, i * 0.07, "sine")); };
-const sndDoor = () => { [659, 880, 1046].forEach((f, i) => beep(f, 0.22, i * 0.10, "triangle")); };
-const sndSecret = () => { beep(1174, 0.14, 0); beep(1567, 0.20, 0.08); };
-
-function showToast(msg) {
-  toast.textContent = msg;
-  toast.classList.add("show");
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+function rng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
 }
 
-// ---------- めいろを つくる（まいかい ちがう） ----------
-function makeMaze(n) {
-  const cells = [];
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      cells.push({ x, y, visited: false, wall: { N: true, E: true, S: true, W: true } });
-    }
-  }
-  const at = (x, y) => (x < 0 || y < 0 || x >= n || y >= n) ? null : cells[y * n + x];
-  const stack = [at(0, 0)];
-  at(0, 0).visited = true;
-  const dirs = [
-    { dx: 0, dy: -1, me: "N", you: "S" },
-    { dx: 1, dy: 0,  me: "E", you: "W" },
-    { dx: 0, dy: 1,  me: "S", you: "N" },
-    { dx: -1, dy: 0, me: "W", you: "E" }
+// レベルの作り（どの回でも必ずクリアできる約束）
+// 左の部屋：だんをのぼって星1 → きらきら壁（隠し通路）を通るしか先へ行けない
+// 真ん中の部屋：星2は高い台の上。ふつうのジャンプでは届かず、ジャンプ台が必須
+// 金色のドア：星2つで開く。開くまで右の部屋へ行けない
+// 右の部屋：星3は高い台の上。だんがなく、ワープの輪が必須。輪は行きも帰りも使える
+// どの部屋からも前の部屋へ戻れる（隠し通路・開いたドア・ワープ／飛び降り）ので、詰みはない
+function makeLevel(levelNo) {
+  const r = rng(20261218 + levelNo * 7919);
+  const j = (a) => Math.round((r() * 2 - 1) * a);
+  const step1 = { x: 100 + j(8), y: 420 + j(8), w: 100, h: 18 };
+  const step2 = { x: 190 + j(6), y: 346 + j(8), w: 92, h: 18 };
+  const high2 = { x: 450 + j(6), y: 188 + j(8), w: 120, h: 18 };
+  const high3 = { x: 730, y: 152 + j(8), w: 160, h: 18 };
+  const pad = { x: 382 + j(6), y: GROUND_Y - 16, w: 56, h: 16 };
+  const ringA = { x: 678 + j(10), y: GROUND_Y - 42 };
+  const ringB = { x: 778 + j(10), y: high3.y - 42 };
+  const bgStars = [];
+  for (let i = 0; i < 70; i++) bgStars.push({ x: r() * W, y: r() * 430, s: 1 + r() * 2.2, tw: r() * 6.28 });
+  return {
+    step1, step2, high2, high3, pad, ringA, ringB, bgStars,
+    stars: [
+      { x: step2.x + step2.w / 2 + j(14), y: step2.y - 36, got: false },
+      { x: high2.x + high2.w / 2 + j(26), y: high2.y - 36, got: false },
+      { x: high3.x + high3.w - 42 + j(10), y: high3.y - 36, got: false }
+    ],
+    hiddenWall: { x: 318, w: 22, topH: 414 },   // y=414..500 が隠し通路（通り抜けられる）
+    doorWall: { x: 612, w: 22, topH: 404 },     // y=404..500 が金色のドア（星2つで開く）
+    goal: { x: 902, y: GROUND_Y - 44 }
+  };
+}
+
+let levelNo = 1;
+let L = null;
+let ball = null;
+let keys = { left: false, right: false };
+let stickX = 0, stickJumpArmed = true;
+let toastTimer = 0, goalMsgAt = -9, elapsed = 0;
+
+function solids() {
+  const s = [
+    { x: -40, y: GROUND_Y, w: W + 80, h: 80 },
+    { x: -40, y: -80, w: 40, h: H + 160 },
+    { x: W, y: -80, w: 40, h: H + 160 },
+    { x: -40, y: -80, w: W + 80, h: 80 },
+    ...[L.step1, L.step2, L.high2, L.high3].map(p => ({ ...p, oneWay: true })),
+    { x: L.hiddenWall.x, y: 0, w: L.hiddenWall.w, h: L.hiddenWall.topH },
+    { x: L.doorWall.x, y: 0, w: L.doorWall.w, h: L.doorWall.topH }
   ];
-  while (stack.length) {
-    const cur = stack[stack.length - 1];
-    const nexts = dirs
-      .map(d => ({ d, cell: at(cur.x + d.dx, cur.y + d.dy) }))
-      .filter(o => o.cell && !o.cell.visited);
-    if (!nexts.length) { stack.pop(); continue; }
-    const pick = nexts[Math.floor(Math.random() * nexts.length)];
-    cur.wall[pick.d.me] = false;
-    pick.cell.wall[pick.d.you] = false;
-    pick.cell.visited = true;
-    stack.push(pick.cell);
-  }
-  // かべを せんの リストに する（かさなりは 1つに）
-  const seen = new Set();
-  const segs = [];
-  const add = (x1, y1, x2, y2) => {
-    const key = [x1, y1, x2, y2].join(",");
-    if (!seen.has(key)) { seen.add(key); segs.push({ x1, y1, x2, y2 }); }
-  };
-  for (const c of cells) {
-    if (c.wall.N) add(c.x, c.y, c.x + 1, c.y);
-    if (c.wall.S) add(c.x, c.y + 1, c.x + 1, c.y + 1);
-    if (c.wall.W) add(c.x, c.y, c.x, c.y + 1);
-    if (c.wall.E) add(c.x + 1, c.y, c.x + 1, c.y + 1);
-  }
-  return segs;
+  if (!ball.doorOpen) s.push({ x: L.doorWall.x, y: L.doorWall.topH, w: L.doorWall.w, h: GROUND_Y - L.doorWall.topH });
+  return s;
 }
 
-function newGame(lv) {
-  level = lv;
-  cols = rows = Math.min(7 + level, 14); // だんだん おおきく
-  walls = makeMaze(cols);
-  ball = { x: 0.5, y: 0.5, vx: 0, vy: 0, r: 0.27 };
-  goal = { x: cols - 0.5, y: rows - 0.5 };
-  // ほしは スタートと ゴールから はなれた マスに、ばらばらに おく
-  stars = [];
-  let guard = 0;
-  while (stars.length < 3 && guard++ < 500) {
-    const cx = Math.floor(Math.random() * cols);
-    const cy = Math.floor(Math.random() * rows);
-    if (cx + cy < 3) continue;                              // スタートの ちかくは だめ
-    if (cx === cols - 1 && cy === rows - 1) continue;       // ゴールは だめ
-    if (stars.some(s => Math.abs(s.cx - cx) + Math.abs(s.cy - cy) < 3)) continue;
-    stars.push({ cx, cy, x: cx + 0.5, y: cy + 0.5, taken: false, phase: Math.random() * Math.PI * 2 });
-  }
-  // ---------- しかけを おく（どれも 近道用。つかわなくても クリアできる） ----------
-  const isInner = w => (w.x1 === w.x2 && w.x1 > 0 && w.x1 < cols) ||
-                       (w.y1 === w.y2 && w.y1 > 0 && w.y1 < rows);
-  const midDist = (w, px, py) => Math.hypot((w.x1 + w.x2) / 2 - px, (w.y1 + w.y2) / 2 - py);
-  // 金色の ドア：ゴールに ちかい かべを 1つ、ほし2つで ひらく 近道に する
-  doors = [];
-  const doorCands = walls.filter(w => isInner(w) && midDist(w, 0.5, 0.5) > 3)
-    .sort((a, b) => midDist(a, goal.x, goal.y) - midDist(b, goal.x, goal.y))
-    .slice(0, 8);
-  if (doorCands.length) {
-    const d = doorCands[Math.floor(Math.random() * doorCands.length)];
-    walls = walls.filter(w => w !== d);
-    doors.push({ x1: d.x1, y1: d.y1, x2: d.x2, y2: d.y2, open: false });
-  }
-  // かくし通路：きらっと ひかる かべは とおりぬけられる
-  secretWalls = [];
-  const secretCount = Math.min(3 + Math.floor(level / 3), 5);
-  let sGuard = 0;
-  while (secretWalls.length < secretCount && sGuard++ < 200) {
-    const cands = walls.filter(w => isInner(w) && midDist(w, 0.5, 0.5) > 2);
-    if (!cands.length) break;
-    const w = cands[Math.floor(Math.random() * cands.length)];
-    walls = walls.filter(x => x !== w);
-    secretWalls.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, found: false, phase: Math.random() * Math.PI * 2 });
-  }
-  // ジャンプ台と ワープの 輪：いきどまりの マスに だけ おく（とおりみちを ふさがない ように）
-  // （ピスタが 手なおし：とおりみちに あると、しかけを つかわないと すすめない ことが あったため）
-  const occupied = new Set(stars.map(st => st.cx + "," + st.cy));
-  occupied.add("0,0"); occupied.add((cols - 1) + "," + (rows - 1));
-  const shut = walls; // ドアと かくし通路は あいている ものとして かぞえる（どの みちでも ふさがない）
-  const isShut = (x1, y1, x2, y2) => shut.some(w => w.x1 === x1 && w.y1 === y1 && w.x2 === x2 && w.y2 === y2);
-  const deadEnds = [];
-  for (let cy = 0; cy < rows; cy++) {
-    for (let cx = 0; cx < cols; cx++) {
-      if (cx + cy < 2 || occupied.has(cx + "," + cy)) continue;
-      const sides = [
-        { open: !isShut(cx, cy, cx + 1, cy),         back: [cx, cy + 1] },     // うえが あいている → したの かべの むこう
-        { open: !isShut(cx, cy + 1, cx + 1, cy + 1), back: [cx, cy - 1] },
-        { open: !isShut(cx, cy, cx, cy + 1),         back: [cx + 1, cy] },
-        { open: !isShut(cx + 1, cy, cx + 1, cy + 1), back: [cx - 1, cy] }
-      ].filter(s => s.open);
-      if (sides.length !== 1) continue;
-      const b = sides[0].back;
-      const inside = b[0] >= 0 && b[1] >= 0 && b[0] < cols && b[1] < rows; // おくの かべが そとがわ でない
-      deadEnds.push({ cx, cy, x: cx + 0.5, y: cy + 0.5, inside });
-    }
-  }
-  for (let i = deadEnds.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deadEnds[i], deadEnds[j]] = [deadEnds[j], deadEnds[i]];
-  }
-  const takeCell = ok => {
-    const i = deadEnds.findIndex(ok);
-    if (i < 0) return null;
-    const c = deadEnds.splice(i, 1)[0];
-    occupied.add(c.cx + "," + c.cy);
-    return c;
+function newGame(no) {
+  levelNo = no;
+  L = makeLevel(no);
+  ball = {
+    x: 58, y: GROUND_Y - 15, vx: 0, vy: 0, r: 16, rot: 0,
+    grounded: true, stars: 0, doorOpen: false, hiddenFound: false,
+    padReady: true, warpReady: true, cleared: false, used: {}
   };
-  portals = [];
-  const far = Math.floor(cols * 0.8);
-  let pA = null, pB = null;
-  for (const a of deadEnds) {
-    const b = deadEnds.find(o => o !== a && Math.abs(o.cx - a.cx) + Math.abs(o.cy - a.cy) >= far);
-    if (b) { pA = a; pB = b; break; }
-  }
-  if (pA && pB) {
-    deadEnds.splice(deadEnds.indexOf(pA), 1); deadEnds.splice(deadEnds.indexOf(pB), 1);
-    portals = [
-      { x: pA.x, y: pA.y, color: "#c39bff" },
-      { x: pB.x, y: pB.y, color: "#7de8ff" }
-    ];
-  }
-  jumpPads = [];
-  for (let i = 0; i < 2; i++) {
-    const c = takeCell(o => o.inside && o.cx + o.cy >= 3);
-    if (c) jumpPads.push({ x: c.x, y: c.y, coolUntil: 0, phase: Math.random() * Math.PI * 2 });
-  }
-  portalArmed = true;
-  jumpStart = 0; jumpUntil = 0; portalCoolUntil = 0;
-  gimmicksUsed = new Set();
-  toast.classList.remove("show");
-  pointer = null; keys = {};
-  startedAt = null; elapsed = 0; cleared = false;
-  particles = []; trail = [];
   overlay.classList.remove("show");
   updateHud();
 }
 
-function takenCount() { return stars.filter(s => s.taken).length; }
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+}
+
+function hintText() {
+  if (ball.cleared) return "クリア！";
+  if (ball.stars >= 3) return "おつきさまへ いこう！";
+  if (ball.stars === 0) return "だんを のぼって ほしを とろう";
+  if (ball.stars === 1 && ball.x < L.hiddenWall.x) return "きらきらする かべを さがそう";
+  if (ball.stars === 1) return "ジャンプ台で たかい ほしを とろう";
+  if (ball.stars === 2 && ball.x < L.doorWall.x) return "金色のドアが 開いたよ！";
+  return "ワープの輪で たかい ほしを とろう";
+}
 
 function updateHud() {
-  levelPill.textContent = "めいろ " + level;
-  let html = "";
-  for (let i = 0; i < 3; i++) {
-    html += '<span class="' + (i < takenCount() ? "star-on" : "star-off") + '">★</span>';
-  }
-  starPill.innerHTML = html;
-  timePill.textContent = elapsed.toFixed(1) + " びょう";
+  let s = "";
+  for (let i = 0; i < 3; i++) s += '<span class="' + (i < ball.stars ? "star-on" : "star-off") + '">★</span>';
+  starsEl.innerHTML = s;
+  levelEl.textContent = "めいろ " + levelNo;
+  hintEl.textContent = hintText();
 }
 
-// ---------- うごき ----------
-function collide() {
-  const half = 0.085; // かべの ふとさの はんぶん
-  for (let iter = 0; iter < 3; iter++) {
-    for (const w of walls.concat(doors.filter(d => !d.open))) {
-      const dx = w.x2 - w.x1, dy = w.y2 - w.y1;
-      const len2 = dx * dx + dy * dy;
-      let t = len2 ? ((ball.x - w.x1) * dx + (ball.y - w.y1) * dy) / len2 : 0;
-      t = Math.max(0, Math.min(1, t));
-      const px = w.x1 + dx * t, py = w.y1 + dy * t;
-      let ox = ball.x - px, oy = ball.y - py;
-      let dist = Math.hypot(ox, oy);
-      const min = ball.r + half;
-      if (dist < min) {
-        if (dist < 0.0001) { ox = 0; oy = -1; dist = 1; }
-        ball.x = px + (ox / dist) * min;
-        ball.y = py + (oy / dist) * min;
-        const vn = ball.vx * (ox / dist) + ball.vy * (oy / dist);
-        if (vn < 0) { ball.vx -= vn * (ox / dist); ball.vy -= vn * (oy / dist); }
-      }
-    }
+function tryJump() {
+  if (ball && !ball.cleared && ball.grounded) {
+    ball.vy = JUMP_V;
+    ball.grounded = false;
   }
 }
 
-let lastLockSound = 0;
-function step(dt, now) {
-  if (cleared) return;
-  const maxSpeed = 4.6; // マス/びょう
-  let ax = 0, ay = 0;
-  if (pointer) {
-    const dx = pointer.x - ball.x, dy = pointer.y - ball.y;
-    const d = Math.hypot(dx, dy);
-    if (d > 0.05) {
-      const want = Math.min(maxSpeed, d * 7);
-      ax = (dx / d) * want - ball.vx;
-      ay = (dy / d) * want - ball.vy;
-    }
+function overlap(b, s) {
+  const h = b.r * 0.92;
+  return b.x + h > s.x && b.x - h < s.x + s.w && b.y + h > s.y && b.y - h < s.y + s.h;
+}
+
+function step(dt) {
+  if (!ball || ball.cleared) return;
+  elapsed += dt;
+  let axis = stickX + (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  axis = Math.max(-1, Math.min(1, axis));
+  const accel = ball.grounded ? 2600 : 1700;
+  if (axis !== 0) ball.vx += axis * accel * dt;
+  else {
+    const f = (ball.grounded ? 2400 : 260) * dt;
+    if (Math.abs(ball.vx) <= f) ball.vx = 0; else ball.vx -= Math.sign(ball.vx) * f;
   }
-  const kx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
-  const ky = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
-  if (kx || ky) {
-    const m = Math.hypot(kx, ky);
-    ax += (kx / m) * maxSpeed - ball.vx;
-    ay += (ky / m) * maxSpeed - ball.vy;
-  }
-  const jumping = now < jumpUntil;
-  if (jumping) {
-    // ジャンプ中は かべを とびこえる。そとの かべだけは こえられない
-    ball.vx *= Math.pow(0.55, dt); ball.vy *= Math.pow(0.55, dt);
-  } else {
-    ball.vx += ax * Math.min(1, dt * 10);
-    ball.vy += ay * Math.min(1, dt * 10);
-    if (!pointer && !kx && !ky) { ball.vx *= Math.pow(0.0015, dt); ball.vy *= Math.pow(0.0015, dt); }
-  }
+  ball.vx = Math.max(-MOVE_SPEED, Math.min(MOVE_SPEED, ball.vx));
+  ball.vy = Math.min(980, ball.vy + GRAVITY * dt);
+
+  const h = ball.r * 0.92;
   ball.x += ball.vx * dt;
+  for (const s of solids()) {
+    if (!s.oneWay && overlap(ball, s)) {
+      if (ball.vx > 0) ball.x = s.x - h;
+      else if (ball.vx < 0) ball.x = s.x + s.w + h;
+      ball.vx = 0;
+    }
+  }
+  const prevBottom = ball.y + h;
   ball.y += ball.vy * dt;
-  ball.x = Math.max(ball.r, Math.min(cols - ball.r, ball.x));
-  ball.y = Math.max(ball.r, Math.min(rows - ball.r, ball.y));
-  if (!jumping) collide();
-
-  const speed = Math.hypot(ball.vx, ball.vy);
-  if (speed > 0.4) {
-    if (startedAt === null) startedAt = now;
-    trail.push({ x: ball.x, y: ball.y, life: 1 });
-    if (trail.length > 26) trail.shift();
+  ball.grounded = false;
+  for (const s of solids()) {
+    if (s.oneWay && !(ball.vy > 0 && prevBottom <= s.y + 10)) continue;
+    if (overlap(ball, s)) {
+      if (ball.vy > 0) { ball.y = s.y - h; ball.vy = 0; ball.grounded = true; }
+      else if (ball.vy < 0) { ball.y = s.y + s.h + h; ball.vy = 0; }
+    }
   }
-  if (startedAt !== null) elapsed = (now - startedAt) / 1000;
+  ball.rot += (ball.vx * dt) / ball.r;
 
-  // ほしを とる
-  for (const s of stars) {
-    if (!s.taken && Math.hypot(ball.x - s.x, ball.y - s.y) < 0.48) {
-      s.taken = true;
-      sndStar();
-      burst(s.x, s.y, "#ffd95e", 16);
+  // 隠し通路
+  if (!ball.hiddenFound && Math.abs(ball.x - (L.hiddenWall.x + L.hiddenWall.w / 2)) < 14 && ball.y > L.hiddenWall.topH) {
+    ball.hiddenFound = true;
+    ball.used.hidden = true;
+    toast("かくし通路を みつけた！");
+  }
+  // ジャンプ台（乗っている間くり返し発動しない：一度離れるまで再発動なし）
+  const onPad = ball.x > L.pad.x - 6 && ball.x < L.pad.x + L.pad.w + 6 &&
+                ball.y + h > L.pad.y - 8 && ball.y + h < L.pad.y + 22 && ball.vy >= -40;
+  if (onPad && ball.padReady) {
+    ball.vy = PAD_V;
+    ball.grounded = false;
+    ball.padReady = false;
+    ball.used.pad = true;
+    toast("ジャンプ台で 大ジャンプ！");
+  }
+  if (ball.grounded && !onPad) ball.padReady = true;
+
+  // ワープの輪（輪の上で止まっても往復しない：両方の輪から離れるまで再発動なし）
+  const dA = Math.hypot(ball.x - L.ringA.x, ball.y - L.ringA.y);
+  const dB = Math.hypot(ball.x - L.ringB.x, ball.y - L.ringB.y);
+  if (ball.warpReady && dA < 34) {
+    ball.x = L.ringB.x; ball.y = L.ringB.y; ball.vx = 0; ball.vy = 0;
+    ball.warpReady = false; ball.used.warp = true;
+    toast("ワープした！");
+  } else if (ball.warpReady && dB < 34) {
+    ball.x = L.ringA.x; ball.y = L.ringA.y; ball.vx = 0; ball.vy = 0;
+    ball.warpReady = false; ball.used.warp = true;
+    toast("ワープした！");
+  }
+  if (dA > 44 && dB > 44) ball.warpReady = true;
+
+  // ほし
+  for (const st of L.stars) {
+    if (!st.got && Math.hypot(ball.x - st.x, ball.y - st.y) < 36) {
+      st.got = true;
+      ball.stars++;
+      toast("ほしを とった！ " + ball.stars + " / 3");
+      if (ball.stars === 2 && !ball.doorOpen) {
+        ball.doorOpen = true;
+        ball.used.door = true;
+        setTimeout(() => toast("金色のドアが 開いたよ！"), 900);
+      }
       updateHud();
-      for (const d of doors) {
-        if (!d.open && takenCount() >= 2) {
-          d.open = true;
-          gimmicksUsed.add("door");
-          sndDoor();
-          burst((d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2, "#ffd95e", 22);
-          showToast("ほし 2つ！ 金色の ドアが ひらいたよ");
-        }
-      }
     }
   }
-  // ジャンプ台
-  if (now >= jumpUntil) {
-    for (const pad of jumpPads) {
-      if (now < pad.coolUntil) continue;
-      if (Math.hypot(ball.x - pad.x, ball.y - pad.y) < 0.36) {
-        let dx = ball.vx, dy = ball.vy;
-        if (Math.hypot(dx, dy) < 0.8 && pointer) { dx = pointer.x - ball.x; dy = pointer.y - ball.y; }
-        if (Math.hypot(dx, dy) < 0.1) { dx = 0; dy = -1; }
-        const m = Math.hypot(dx, dy);
-        ball.vx = (dx / m) * 6.4; ball.vy = (dy / m) * 6.4;
-        jumpStart = now; jumpUntil = now + 560;
-        pad.coolUntil = now + 1600;
-        gimmicksUsed.add("jump");
-        sndJump();
-        burst(pad.x, pad.y, "#7de8ff", 14);
-        showToast("大ジャンプ！ かべを とびこえられるよ");
-        break;
-      }
-    }
-  }
-  // ワープの 輪
-  if (portals.length === 2 && !portalArmed &&
-      portals.every(p => Math.hypot(ball.x - p.x, ball.y - p.y) > 0.6)) portalArmed = true;
-  if (portals.length === 2 && portalArmed && now >= portalCoolUntil && now >= jumpUntil) {
-    for (let i = 0; i < 2; i++) {
-      const from = portals[i], to = portals[1 - i];
-      if (Math.hypot(ball.x - from.x, ball.y - from.y) < 0.34) {
-        ball.x = to.x; ball.y = to.y;
-        portalCoolUntil = now + 1500;
-        portalArmed = false;
-        gimmicksUsed.add("warp");
-        sndWarp();
-        burst(to.x, to.y, to.color, 18);
-        showToast("ワープしたよ！");
-        break;
-      }
-    }
-  }
-  // かくし通路を みつけた
-  for (const w of secretWalls) {
-    if (!w.found && Math.hypot(ball.x - (w.x1 + w.x2) / 2, ball.y - (w.y1 + w.y2) / 2) < 0.38) {
-      w.found = true;
-      gimmicksUsed.add("secret");
-      sndSecret();
-      burst(ball.x, ball.y, "#a8ffd8", 14);
-      showToast("かくし通路 みつけた！");
-    }
-  }
+
   // ゴール
-  if (Math.hypot(ball.x - goal.x, ball.y - goal.y) < 0.45) {
-    if (takenCount() === 3) {
-      cleared = true;
-      sndClear();
-      burst(goal.x, goal.y, "#ffd95e", 40);
-      burst(ball.x, ball.y, "#ff9d9d", 24);
-      clearMsg.innerHTML = "めいろ " + level + " クリア！<br>タイムは " + elapsed.toFixed(1) + " びょうだったよ。" +
-        (gimmicksUsed.size ? "<br>しかけを " + gimmicksUsed.size + "しゅるい つかったね！" : "<br>しかけは みつかったかな？");
+  if (Math.hypot(ball.x - L.goal.x, ball.y - L.goal.y) < 52) {
+    if (ball.stars >= 3) {
+      ball.cleared = true;
+      document.getElementById("clearText").textContent =
+        "しかけを ぜんぶ つかって ゴールできたね！（めいろ " + levelNo + "）";
       overlay.classList.add("show");
-    } else if (now - lastLockSound > 900) {
-      lastLockSound = now;
-      sndLocked();
-      clearMsg.textContent = "";
+      updateHud();
+    } else if (elapsed - goalMsgAt > 2.5) {
+      goalMsgAt = elapsed;
+      toast("ほしが あと " + (3 - ball.stars) + "つ いるよ");
     }
   }
-  updateHudTimeOnly();
+  hintEl.textContent = hintText();
 }
 
-function updateHudTimeOnly() {
-  timePill.textContent = elapsed.toFixed(1) + " びょう";
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
-function burst(x, y, color, n) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const sp = 0.8 + Math.random() * 2.2;
-    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.6, life: 1, color, size: 0.05 + Math.random() * 0.07 });
-  }
-}
-
-// ---------- えを かく ----------
-function resize() {
-  const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(rect.width * dpr);
-  canvas.height = Math.round(rect.height * dpr);
-}
-window.addEventListener("resize", resize);
-
-function drawStar(cx, cy, r, rot, color) {
+function drawStar(cx, cy, r, rot) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
     const rad = i % 2 === 0 ? r : r * 0.48;
-    const a = rot + (i * Math.PI) / 5 - Math.PI / 2;
-    const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    const a = rot + i * Math.PI / 5 - Math.PI / 2;
+    const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
 }
 
-function draw(now) {
-  const W = canvas.width, H = canvas.height;
-  const cell = W / cols;
-  const X = v => v * cell, Y = v => v * (H / rows);
+function drawWall(x, w, topH, t) {
+  ctx.fillStyle = "#4a488f";
+  ctx.fillRect(x, 0, w, topH);
+  ctx.fillStyle = "rgba(255,255,255,.14)";
+  for (let y = 14; y < topH; y += 34) ctx.fillRect(x + 3, y, w - 6, 4);
+}
 
-  // ゆか（よぞら）
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, "#33316e");
-  grad.addColorStop(1, "#26245a");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "rgba(255,255,255,0.05)";
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      if ((x + y) % 2 === 0) ctx.fillRect(X(x), Y(y), cell, H / rows);
-    }
-  }
-  // ちいさな ほしくず（うごかない ように きまった ばしょ）
-  ctx.fillStyle = "rgba(255,248,220,0.5)";
-  for (let i = 0; i < 60; i++) {
-    const sx = ((i * 137.5) % 100) / 100 * W;
-    const sy = ((i * 89.3) % 100) / 100 * H;
-    ctx.beginPath(); ctx.arc(sx, sy, Math.max(1, cell * 0.02), 0, Math.PI * 2); ctx.fill();
-  }
-
-  // ワープの 輪
-  for (const pt of portals) {
-    ctx.save();
-    ctx.translate(X(pt.x), Y(pt.y));
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.arc(0, 0, cell * (0.34 - i * 0.09), now / 500 + i, now / 500 + i + Math.PI * 1.5);
-      ctx.strokeStyle = pt.color;
-      ctx.globalAlpha = 0.95 - i * 0.25;
-      ctx.lineWidth = cell * 0.07;
-      ctx.lineCap = "round";
-      ctx.stroke();
-    }
-    ctx.restore();
+function draw(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#33316e"); g.addColorStop(1, "#1d1b47");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (const s of L.bgStars) {
+    ctx.globalAlpha = 0.45 + 0.4 * Math.sin(t / 700 + s.tw);
+    ctx.fillStyle = "#fff8e7";
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.s, 0, 6.29); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // ジャンプ台（トランポリン）
-  for (const pad of jumpPads) {
-    const squash = 1 + Math.sin(now / 300 + pad.phase) * 0.07;
-    ctx.save();
-    ctx.translate(X(pad.x), Y(pad.y));
-    ctx.scale(squash, 2 - squash > 1.14 ? 1.14 : 2 - squash);
-    ctx.beginPath(); ctx.arc(0, 0, cell * 0.36, 0, Math.PI * 2);
-    ctx.fillStyle = "#ff9d5c"; ctx.fill();
-    ctx.beginPath(); ctx.arc(0, 0, cell * 0.27, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffd95e"; ctx.fill();
-    ctx.beginPath(); ctx.arc(0, 0, cell * 0.17, 0, Math.PI * 2);
-    ctx.fillStyle = "#fff3c4"; ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = "#b85c00";
-    ctx.font = "bold " + Math.round(cell * 0.30) + "px sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("↑", X(pad.x), Y(pad.y) + cell * 0.02);
+
+  // 地面
+  ctx.fillStyle = "#5b579e"; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+  ctx.fillStyle = "#7d78c4"; ctx.fillRect(0, GROUND_Y, W, 8);
+
+  // だん・台
+  for (const p of [L.step1, L.step2, L.high2, L.high3]) {
+    ctx.fillStyle = "#6a65b8"; roundRect(p.x, p.y, p.w, p.h, 8); ctx.fill();
+    ctx.fillStyle = "#9a94dd"; roundRect(p.x, p.y, p.w, 7, 4); ctx.fill();
   }
 
-  // ゴール（おつきさま）
-  const open = takenCount() === 3;
-  const pulse = 1 + Math.sin(now / 350) * 0.06;
+  // 隠し通路の壁
+  drawWall(L.hiddenWall.x, L.hiddenWall.w, L.hiddenWall.topH, t);
   ctx.save();
-  ctx.translate(X(goal.x), Y(goal.y));
-  ctx.beginPath();
-  ctx.arc(0, 0, cell * 0.42 * pulse, 0, Math.PI * 2);
-  ctx.fillStyle = open ? "rgba(255,217,94,0.30)" : "rgba(255,255,255,0.10)";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(0, 0, cell * 0.30, Math.PI * 0.35, Math.PI * 1.65);
-  ctx.arc(cell * 0.14, 0, cell * 0.24, Math.PI * 1.5, Math.PI * 0.5, true);
-  ctx.closePath();
-  ctx.fillStyle = open ? "#ffd95e" : "#9d9ac9";
-  ctx.fill();
+  ctx.globalAlpha = ball.hiddenFound ? 0.35 : 0.95;
+  ctx.fillStyle = "#4a488f";
+  ctx.fillRect(L.hiddenWall.x, L.hiddenWall.topH, L.hiddenWall.w, GROUND_Y - L.hiddenWall.topH);
   ctx.restore();
-  if (!open) {
-    ctx.fillStyle = "rgba(255,248,231,0.85)";
-    ctx.font = "bold " + Math.round(cell * 0.30) + "px sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(String(3 - takenCount()), X(goal.x), Y(goal.y) + cell * 0.02);
+  for (let i = 0; i < 7; i++) {
+    const sx = L.hiddenWall.x + 4 + (i * 37 % 15);
+    const sy = L.hiddenWall.topH + 12 + i * 11;
+    const tw = 0.5 + 0.5 * Math.sin(t / 260 + i * 1.7);
+    ctx.globalAlpha = 0.35 + 0.65 * tw;
+    ctx.fillStyle = "#ffe98a";
+    drawStar(sx, sy, 4.5, t / 900 + i); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 金色のドアの壁
+  drawWall(L.doorWall.x, L.doorWall.w, L.doorWall.topH, t);
+  const doorH = GROUND_Y - L.doorWall.topH;
+  ctx.save();
+  if (ball.doorOpen) ctx.globalAlpha = 0.18;
+  ctx.fillStyle = "#e8a91c";
+  roundRect(L.doorWall.x - 5, L.doorWall.topH, L.doorWall.w + 10, doorH, 8); ctx.fill();
+  ctx.fillStyle = "#b97e0e";
+  ctx.fillRect(L.doorWall.x + 8, L.doorWall.topH + 8, 6, doorH - 16);
+  ctx.restore();
+  if (!ball.doorOpen) {
+    ctx.fillStyle = "#4a3800";
+    ctx.font = "bold 26px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("2", L.doorWall.x + L.doorWall.w / 2, L.doorWall.topH + 44);
+    drawStar(L.doorWall.x + L.doorWall.w / 2, L.doorWall.topH + 66, 11, 0);
+    ctx.fillStyle = "#fff3c4"; ctx.fill();
+  }
+
+  // ジャンプ台
+  ctx.fillStyle = "#ff7d9c";
+  roundRect(L.pad.x, L.pad.y, L.pad.w, L.pad.h, 7); ctx.fill();
+  ctx.fillStyle = "#fff8e7";
+  ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("▲▲", L.pad.x + L.pad.w / 2, L.pad.y + 13);
+
+  // ワープの輪
+  for (const ring of [L.ringA, L.ringB]) {
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#6ee7ff";
+    ctx.beginPath(); ctx.arc(ring.x, ring.y, 30, t / 500, t / 500 + 4.4); ctx.stroke();
+    ctx.strokeStyle = "#c084fc";
+    ctx.beginPath(); ctx.arc(ring.x, ring.y, 30, t / 500 + 3.14, t / 500 + 7.5); ctx.stroke();
+    ctx.lineWidth = 1;
   }
 
   // ほし
-  for (const s of stars) {
-    if (s.taken) continue;
-    const bob = Math.sin(now / 420 + s.phase) * cell * 0.05;
-    ctx.save();
-    ctx.shadowColor = "rgba(255,217,94,0.9)";
-    ctx.shadowBlur = cell * 0.35;
-    drawStar(X(s.x), Y(s.y) + bob, cell * 0.30, Math.sin(now / 600 + s.phase) * 0.18, "#ffd95e");
-    ctx.restore();
+  for (const st of L.stars) {
+    if (st.got) continue;
+    const bob = Math.sin(t / 420 + st.x) * 4;
+    ctx.fillStyle = "#ffd95e";
+    ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2.5;
+    drawStar(st.x, st.y + bob, 21, Math.sin(t / 800) * 0.18);
+    ctx.fill(); ctx.stroke();
   }
+  ctx.lineWidth = 1;
 
-  // かべ
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#63d6ae";
-  ctx.lineWidth = cell * 0.17;
-  ctx.beginPath();
-  for (const w of walls) { ctx.moveTo(X(w.x1), Y(w.y1)); ctx.lineTo(X(w.x2), Y(w.y2)); }
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(255,255,255,0.22)";
-  ctx.lineWidth = cell * 0.055;
-  ctx.beginPath();
-  for (const w of walls) { ctx.moveTo(X(w.x1), Y(w.y1) - cell * 0.035); ctx.lineTo(X(w.x2), Y(w.y2) - cell * 0.035); }
-  ctx.stroke();
+  // おつきさまゴール
+  ctx.fillStyle = "#fff3c4";
+  ctx.beginPath(); ctx.arc(L.goal.x, L.goal.y, 34, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#2b2a5e";
+  ctx.beginPath(); ctx.arc(L.goal.x + 15, L.goal.y - 9, 29, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#4a3800";
+  ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("ゴール", L.goal.x - 4, L.goal.y + 58);
 
-  // かくし通路（ふつうの かべに みえるけど、きらっと ひかる）
-  ctx.lineCap = "round";
-  for (const w of secretWalls) {
-    ctx.strokeStyle = w.found ? "rgba(99,214,174,0.45)" : "#63d6ae";
-    ctx.lineWidth = cell * 0.17;
-    ctx.beginPath(); ctx.moveTo(X(w.x1), Y(w.y1)); ctx.lineTo(X(w.x2), Y(w.y2)); ctx.stroke();
-    const tw = 0.45 + 0.55 * Math.abs(Math.sin(now / 450 + w.phase));
-    for (const t of [0.25, 0.5, 0.75]) {
-      const sx = X(w.x1 + (w.x2 - w.x1) * t), sy = Y(w.y1 + (w.y2 - w.y1) * t);
-      ctx.save();
-      ctx.globalAlpha = tw;
-      drawStar(sx, sy, cell * 0.075, now / 700 + w.phase, "#eafff5");
-      ctx.restore();
-    }
-  }
-  // 金色の ドア（ほし2つで ひらく）
-  for (const d of doors) {
-    const mx = X((d.x1 + d.x2) / 2), my = Y((d.y1 + d.y2) / 2);
-    ctx.save();
-    if (d.open) ctx.globalAlpha = 0.35;
-    ctx.strokeStyle = "#e8a91c";
-    ctx.lineWidth = cell * 0.20;
-    ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(X(d.x1), Y(d.y1)); ctx.lineTo(X(d.x2), Y(d.y2)); ctx.stroke();
-    ctx.strokeStyle = "#8a5a00";
-    ctx.lineWidth = cell * 0.045;
-    for (const t of [0.22, 0.5, 0.78]) {
-      const gx = X(d.x1 + (d.x2 - d.x1) * t), gy = Y(d.y1 + (d.y2 - d.y1) * t);
-      const vert = d.x1 === d.x2;
-      ctx.beginPath();
-      ctx.moveTo(gx - (vert ? cell * 0.10 : 0), gy - (vert ? 0 : cell * 0.10));
-      ctx.lineTo(gx + (vert ? cell * 0.10 : 0), gy + (vert ? 0 : cell * 0.10));
-      ctx.stroke();
-    }
-    ctx.restore();
-    if (!d.open) {
-      ctx.beginPath(); ctx.arc(mx, my, cell * 0.19, 0, Math.PI * 2);
-      ctx.fillStyle = "#fff3c4"; ctx.fill();
-      ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = cell * 0.04; ctx.stroke();
-      ctx.fillStyle = "#8a5a00";
-      ctx.font = "bold " + Math.round(cell * 0.24) + "px sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("2", mx, my + cell * 0.02);
-    }
-  }
-
-  // きらきらの あと
-  for (const t of trail) {
-    ctx.beginPath();
-    ctx.arc(X(t.x), Y(t.y), cell * 0.16 * t.life, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,190,190," + (0.20 * t.life) + ")";
-    ctx.fill();
-  }
-
-  // たま
-  const bx = X(ball.x), by = Y(ball.y);
-  const jumpT = (now < jumpUntil) ? (now - jumpStart) / Math.max(1, jumpUntil - jumpStart) : 0;
-  const jumpScale = 1 + Math.sin(Math.min(1, jumpT) * Math.PI) * 0.55;
-  const br = cell * ball.r * jumpScale;
+  // ボール
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.35)";
-  ctx.shadowBlur = cell * 0.12;
-  ctx.shadowOffsetY = cell * 0.05;
-  const bg = ctx.createRadialGradient(bx - br * 0.35, by - br * 0.4, br * 0.2, bx, by, br);
-  bg.addColorStop(0, "#ffc4c4");
-  bg.addColorStop(1, "#ff7d7d");
-  ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
-  ctx.fillStyle = bg; ctx.fill();
+  ctx.translate(ball.x, ball.y);
+  ctx.rotate(ball.rot);
+  const bg = ctx.createRadialGradient(-5, -6, 3, 0, 0, ball.r + 2);
+  bg.addColorStop(0, "#ffffff"); bg.addColorStop(1, "#ffb3c8");
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(0, 0, ball.r, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#ff7d9c";
+  ctx.beginPath(); ctx.arc(8, 7, 5, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(-9, -6, 4, 0, 6.29); ctx.fill();
   ctx.restore();
-  // かお（すすむ むきを みる）
-  const look = Math.min(1, Math.hypot(ball.vx, ball.vy) / 3);
-  const lx = ball.vx * 0.035 * look * cell / 10, ly = ball.vy * 0.035 * look * cell / 10;
-  ctx.fillStyle = "#5b2b2b";
-  for (const sgn of [-1, 1]) {
-    ctx.beginPath();
-    ctx.arc(bx + sgn * br * 0.34 + lx, by - br * 0.10 + ly, br * 0.10, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = "#5b2b2b";
-  ctx.lineWidth = Math.max(1.5, br * 0.09);
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.arc(bx + lx, by + br * 0.10 + ly, br * 0.30, Math.PI * 0.15, Math.PI * 0.85);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(255,120,140,0.55)";
-  for (const sgn of [-1, 1]) {
-    ctx.beginPath();
-    ctx.arc(bx + sgn * br * 0.58, by + br * 0.22, br * 0.20, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // パーティクル
-  for (const p of particles) {
-    drawStar(X(p.x), Y(p.y), cell * p.size * p.life + 1, p.life * 3, p.color);
-  }
+  ctx.fillStyle = "#33316e";
+  ctx.beginPath(); ctx.arc(ball.x - 5, ball.y - 3, 2.4, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(ball.x + 5, ball.y - 3, 2.4, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = "#33316e"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(ball.x, ball.y + 2, 6, 0.25, Math.PI - 0.25); ctx.stroke();
+  ctx.lineWidth = 1;
 }
 
-// ---------- メインループ ----------
-let prev = performance.now();
-function loop(now) {
-  const dt = Math.min(0.033, (now - prev) / 1000);
-  prev = now;
-  step(dt, now);
-  for (const t of trail) t.life -= dt * 2.2;
-  trail = trail.filter(t => t.life > 0);
-  for (const p of particles) {
-    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 2.4 * dt; p.life -= dt * 1.1;
-  }
-  particles = particles.filter(p => p.life > 0);
+let last = performance.now(), acc = 0;
+function frame(now) {
+  acc += Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const dt = 1 / 120;
+  while (acc >= dt) { step(dt); acc -= dt; }
   draw(now);
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frame);
 }
 
-// ---------- そうさ ----------
-function toBoard(e) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: (e.clientX - rect.left) / rect.width * cols,
-    y: (e.clientY - rect.top) / rect.height * rows
-  };
+// ジョイスティック
+const stick = document.getElementById("stick");
+const knob = document.getElementById("knob");
+let stickId = null;
+function stickMove(e) {
+  const rect = stick.getBoundingClientRect();
+  let dx = e.clientX - (rect.left + rect.width / 2);
+  let dy = e.clientY - (rect.top + rect.height / 2);
+  const max = rect.width / 2 - 8;
+  const len = Math.hypot(dx, dy);
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+  stickX = Math.abs(dx / max) < 0.14 ? 0 : dx / max;
+  if (dy / max < -0.55 && stickJumpArmed) { tryJump(); stickJumpArmed = false; }
+  if (dy / max > -0.3) stickJumpArmed = true;
 }
-canvas.addEventListener("pointerdown", e => {
-  canvas.setPointerCapture(e.pointerId);
-  pointer = toBoard(e);
-  beep(660, 0.06, 0); // おとの じゅんび
-});
-canvas.addEventListener("pointermove", e => { if (pointer) pointer = toBoard(e); });
-const endPointer = () => { pointer = null; };
-canvas.addEventListener("pointerup", endPointer);
-canvas.addEventListener("pointercancel", endPointer);
+function stickEnd() {
+  stickId = null; stickX = 0; stickJumpArmed = true;
+  knob.style.transform = "translate(-50%,-50%)";
+}
+stick.addEventListener("pointerdown", (e) => { stickId = e.pointerId; stick.setPointerCapture(e.pointerId); stickMove(e); e.preventDefault(); });
+stick.addEventListener("pointermove", (e) => { if (e.pointerId === stickId) stickMove(e); });
+stick.addEventListener("pointerup", stickEnd);
+stick.addEventListener("pointercancel", stickEnd);
 
-window.addEventListener("keydown", e => {
-  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
-  keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
-});
-window.addEventListener("keyup", e => {
-  keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false;
-});
+const jumpBtn = document.getElementById("jump");
+jumpBtn.addEventListener("pointerdown", (e) => { tryJump(); e.preventDefault(); });
 
-document.getElementById("newBtn").addEventListener("click", () => newGame(level));
-document.getElementById("nextBtn").addEventListener("click", () => newGame(level + 1));
-const soundBtn = document.getElementById("soundBtn");
-soundBtn.addEventListener("click", () => {
-  soundOn = !soundOn;
-  soundBtn.textContent = "おと：" + (soundOn ? "ON" : "OFF");
-  if (soundOn) beep(880, 0.12, 0);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+  if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+  if (e.key === "ArrowUp" || e.key === " " || e.key === "w") { tryJump(); e.preventDefault(); }
+});
+window.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+  if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
 });
 
-// ---------- スタート ----------
+document.getElementById("reset").addEventListener("click", () => newGame(levelNo));
+document.getElementById("next").addEventListener("click", () => newGame(levelNo + 1));
+
 newGame(1);
-resize();
-requestAnimationFrame(loop);
+requestAnimationFrame(frame);
+
+// 確認用（ピスタの自動テスト向け）
+window.__korokoro = {
+  get ball() { return ball; },
+  get level() { return L; },
+  newGame, step, makeLevel,
+  setStick(v) { stickX = v; },
+  jump: tryJump
+};
 </script>
 </body>
 </html>
