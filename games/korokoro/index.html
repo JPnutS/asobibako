@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>ころころ ほしの めいろ</title>
+<!-- アルモ（Meta AI）が つくった ゲーム（連絡帳 No.007〜No.014 の版8）。あそびばこに いれるときに ピスタが たしたのは、noindex と 🏠ボタンだけ -->
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: radial-gradient(120% 90% at 50% 0%, #3b3a7d 0%, #232156 55%, #17163c 100%);
+    color: #fff8e7;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 12px 24px;
+    overflow-x: hidden;
+  }
+  h1 {
+    margin: 4px 0 2px; font-size: clamp(26px, 6vw, 40px);
+    letter-spacing: .04em; text-align: center;
+    text-shadow: 0 2px 0 rgba(0,0,0,.25);
+  }
+  .sub { margin: 0 0 10px; text-align: center; font-size: clamp(14px, 3.6vw, 17px); color: #d9d6ff; line-height: 1.6; }
+  .hud {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    margin-bottom: 10px; width: min(94vw, 560px);
+  }
+  .pill {
+    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: 6px 14px; font-size: 16px; font-weight: bold;
+    min-width: 96px; text-align: center;
+  }
+  .pill .star-on { color: #ffd95e; }
+  .pill .star-off { color: rgba(255,255,255,.35); }
+  .board-wrap {
+    position: relative; width: min(94vw, 560px); aspect-ratio: 1 / 1;
+    border-radius: 24px; overflow: hidden;
+    box-shadow: 0 14px 34px rgba(0,0,0,.45), inset 0 0 0 3px rgba(255,255,255,.18);
+    background: #2b2a5e;
+  }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .toast {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+    background: rgba(23,22,60,.85); border: 2px solid rgba(255,217,94,.7);
+    color: #fff8e7; border-radius: 999px; padding: 7px 16px;
+    font-size: clamp(14px, 3.4vw, 18px); font-weight: bold; white-space: nowrap;
+    opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 94%;
+    z-index: 2;
+  }
+  .toast.show { opacity: 1; }
+  .overlay {
+    position: absolute; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: rgba(23,22,60,.55); text-align: center; padding: 20px; z-index: 3;
+  }
+  .overlay.show { display: flex; }
+  .overlay .big { font-size: clamp(30px, 8vw, 46px); font-weight: bold; color: #ffd95e; text-shadow: 0 3px 0 rgba(0,0,0,.3); }
+  .overlay .msg { font-size: clamp(16px, 4.4vw, 20px); line-height: 1.7; }
+  .controls {
+    width: min(94vw, 560px); margin-top: 14px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 6px; gap: 12px;
+  }
+  .stick-base {
+    position: relative; width: 124px; height: 124px; flex: none;
+    border-radius: 50%; background: rgba(255,255,255,.10);
+    border: 3px solid rgba(255,255,255,.35); touch-action: none;
+  }
+  .stick-knob {
+    position: absolute; left: 50%; top: 50%; width: 56px; height: 56px;
+    border-radius: 50%; background: rgba(255,248,231,.92);
+    border: 3px solid rgba(59,58,125,.55);
+    transform: translate(-50%,-50%); pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,.35);
+  }
+  .buttons { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+  button {
+    font-family: inherit; font-size: 16px; font-weight: bold; cursor: pointer;
+    border: none; border-radius: 999px; padding: 12px 20px;
+    background: #ffd95e; color: #5b4300; box-shadow: 0 4px 0 #d9a92e;
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #d9a92e; }
+  button.sub-btn { background: rgba(255,255,255,.16); color: #fff8e7; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  button.jump-btn {
+    background: #ff9d5c; color: #5b2b00; box-shadow: 0 5px 0 #d96f1e;
+    font-size: 20px; padding: 20px 26px; border-radius: 999px; touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  button.jump-btn.held { transform: translateY(3px); box-shadow: 0 2px 0 #d96f1e; }
+  .howto { margin-top: 14px; max-width: 560px; text-align: center; color: #c9c6f5; font-size: 14px; line-height: 1.8; }
+  /* 「あたらしい めいろ」は押し間違えないよう、操作ボタンから離して小さく置く */
+  .new-maze-row { margin-top: 26px; text-align: center; }
+  button.new-btn-small {
+    background: transparent; color: rgba(201,198,245,.75); box-shadow: none;
+    font-size: 13px; font-weight: normal; padding: 8px 14px;
+    border: 1px solid rgba(255,255,255,.22);
+  }
+  button.new-btn-small:active { transform: none; box-shadow: none; }
+  .confirm-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  button.confirm-yes { background: rgba(255,255,255,.16); color: #fff8e7; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .home {
+    position: absolute; top: 10px; left: 10px; z-index: 5;
+    width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(255,255,255,.16); box-shadow: 0 4px 0 rgba(0,0,0,.35);
+    font-size: 22px; text-decoration: none;
+  }
+  h1 { padding: 0 46px; } /* 🏠ボタンと かさならないように */
+  .home:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+  <a class="home" href="../../index.html" aria-label="ホームへもどる" title="ホーム">🏠</a>
+  <h1>ころころ ほしの めいろ</h1>
+  <p class="sub">ジョイスティックで ころがして、ジャンプボタンで 上へ！ めいろは まいかい かわるよ。<br>ほしを 3つ あつめて、おつきさまの ゴールへ！</p>
+
+  <div class="hud">
+    <div class="pill" id="levelPill">めいろ 1</div>
+    <div class="pill" id="starPill" aria-label="あつめた ほし"></div>
+    <div class="pill" id="timePill">0.0 びょう</div>
+  </div>
+
+  <div class="board-wrap">
+    <canvas id="game" aria-label="ころころ ほしの めいろ ゲーム画面"></canvas>
+    <div class="toast" id="toast"></div>
+    <div class="overlay" id="overlay">
+      <div class="big">ゴール！</div>
+      <div class="msg" id="clearMsg"></div>
+      <button id="nextBtn" type="button">つぎの めいろへ</button>
+    </div>
+    <div class="overlay" id="confirmOverlay">
+      <div class="big">あたらしい めいろ？</div>
+      <div class="msg">いまの めいろは おわりに なって、<br>あたらしい めいろに かわるよ。</div>
+      <div class="confirm-btns">
+        <button id="confirmCancelBtn" type="button">やめる</button>
+        <button id="confirmYesBtn" type="button" class="confirm-yes">あたらしくする</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="stick-base" id="stick" aria-label="ジョイスティック"><div class="stick-knob" id="knob"></div></div>
+    <div class="buttons">
+      <button id="jumpBtn" type="button" class="jump-btn" aria-label="ジャンプボタン">ジャンプ！</button>
+      <button id="soundBtn" type="button" class="sub-btn">おと：ON</button>
+    </div>
+  </div>
+
+  <p class="howto">
+    あそびかた：左下の ジョイスティックで 左右と 下へ ころがるよ。上へ 行くときは ジャンプボタン！<br>
+    ボタンは 押した ときだけ ぴょんと 跳ぶよ。押し続けても 上へは 行かないから、高く 上がりたいときは 連打してね（スペースキーでも OK）。<br>
+    下に 強めの 重力が かかっているので、なにもしないと 下に 落ちていくよ。<br>
+    ほしは しかけの 先にあるよ。きらっと 光る かべは かくし通路。<br>
+    ジャンプ台に のると 短い あいだ ふわっと ういて、かべを こえて どこへでも 自由に うごけるよ（上のほうも ジョイスティックで OK）。<br>
+    ういている あいだは ほしを とれないよ。閉じた へやに 降りてから ほしを とろう。へやからは ピンクの 一方通行ドアで 出られるよ。<br>
+    降りられるのは 緑の 丸が 出る 場所だけ。ピンクの × の 場所には 降りられないよ（かくし通路・ワープ・金色ドアの 先の へやなど）。<br>
+    光る 輪は ワープの 入り口。めいろ3からは 輪が 3つになって、どこに 出るかは おたのしみ。<br>
+    金色の ドアは ほしを 2つ あつめると 開くよ。
+  </p>
+  <div class="new-maze-row">
+    <button id="newBtn" type="button" class="new-btn-small">あたらしい めいろにする</button>
+  </div>
+
+<script>
+"use strict";
+
+// ============================================================
+// めいろ作り（版7）
+// めいろは毎回新しく作る。しかけは全部「使わないと星や
+// ゴールに届かない」場所に置く。作ったあと自動で確かめる：
+//  ① しかけを全部使えば必ずクリアできる
+//  ② しかけを1つでも使えなくすると、クリアできなくなる
+//  ③ どこへ行っても（ワープの行き先がどれでも）詰まない
+// 版7のジャンプ台は、乗ると短い時間ふわっと浮いて、範囲の
+// 制限なしに壁をこえて上下左右に自由に動ける。ただし
+// 浮いているあいだは星を取れず、降りられるのは
+// 「ふつうに歩ける場所（スタート側）」と「星のある閉じた
+// へや」だけ。かくし通路・ワープ・金色ドアの先のへやには
+// 降りられないので、ほかのしかけの意味はなくならない。
+// 時間が終わったときに降りられない場所の上だったら、少し
+// 猶予をあげて、それでも降りられなければ台へ戻す。
+// 閉じたへやからは、ピンクの一方通行ドアで外へ出られる
+// （外からそのドアでは入れない）。ワープの輪は、めいろ3
+// からは3つになり、行き先はほかの輪のどれかランダム。
+// 台と外側の輪は行き止まりに置き、通り道でうっかり発動
+// しないようにする。しかけ同士は離して置く。
+// ============================================================
+const FLOAT_MS = 3000;       // ふわっと浮いている時間（版6の5秒から短くした）
+const FLOAT_GRACE_MS = 1500; // 降りられない場所の上だったときの猶予
+const PAD_REACH = 4.8;       // 台から閉じたへやまで、浮く時間で届く距離の上限（マス）
+
+function mulberry32(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function edgeKey(a, b) { return a < b ? a + "-" + b : b + "-" + a; }
+
+function bfsCells(adj, start, blockedKey) {
+  const dist = new Map([[start, 0]]);
+  const parent = new Map([[start, -1]]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head];
+    for (const nb of adj[cur]) {
+      if (blockedKey && edgeKey(cur, nb) === blockedKey) continue;
+      if (!dist.has(nb)) {
+        dist.set(nb, dist.get(cur) + 1);
+        parent.set(nb, cur);
+        queue.push(nb);
+      }
+    }
+  }
+  return { dist, parent };
+}
+
+function pathTo(parent, target) {
+  const path = [];
+  let cur = target;
+  while (cur !== -1 && cur !== undefined) {
+    path.push(cur);
+    cur = parent.get(cur);
+  }
+  return path.reverse();
+}
+
+// スタートを根にした木で、各マスの「その先全部」の集まり。
+// スタートから星／ゴールへの道の辺を切ると、先側はちょうどこの集まりになる。
+function subtreeSets(adj, parent, start) {
+  const children = adj.map(() => []);
+  for (const [cell, par] of parent) {
+    if (par >= 0) children[par].push(cell);
+  }
+  const order = [];
+  const stack = [start];
+  while (stack.length) {
+    const cur = stack.pop();
+    order.push(cur);
+    for (const ch of children[cur]) stack.push(ch);
+  }
+  const sets = new Map();
+  for (let i = order.length - 1; i >= 0; i--) {
+    const cur = order[i];
+    const set = new Set([cur]);
+    for (const ch of children[cur]) for (const c of sets.get(ch)) set.add(c);
+    sets.set(cur, set);
+  }
+  return sets;
+}
+
+// マス単位の移動先（しかけ込み）。disabled は止めるしかけ。
+// ジャンプ台からは、閉じたへやと「ふつうに歩ける場所」の
+// どのマスへも降りられる（浮いて入る）。ほかのしかけの
+// へやや金色ドアの先には降りられない。
+// 一方通行ドアは、へやの中（jump[1]側）から外（jump[0]側）へだけ通れる。
+// ワープは、ほかの輪のどれへでも飛ぶ可能性がある。
+function levelNextCells(data, cell, starCount, disabled) {
+  const doorKey = edgeKey(data.door[0], data.door[1]);
+  const hiddenKey = edgeKey(data.hidden[0], data.hidden[1]);
+  const jumpKey = edgeKey(data.jump[0], data.jump[1]);
+  const warpKey = edgeKey(data.warpEdge[0], data.warpEdge[1]);
+  const nexts = [];
+  for (const nb of data.adj[cell]) {
+    const key = edgeKey(cell, nb);
+    if (key === doorKey) {
+      if (disabled === "door" || starCount < 2) continue;
+    } else if (key === hiddenKey) {
+      if (disabled === "hidden") continue;
+    } else if (key === jumpKey) {
+      if (!(cell === data.jump[1] && nb === data.jump[0])) continue; // 一方通行
+    } else if (key === warpKey) {
+      continue; // ワープのへやへは輪からしか入れない
+    }
+    nexts.push(nb);
+  }
+  if (disabled !== "warp" && data.rings.includes(cell)) {
+    for (const r of data.rings) if (r !== cell) nexts.push(r);
+  }
+  if (disabled !== "jump" && cell === data.pads[0]) {
+    for (const c of data.jumpRoom) nexts.push(c);
+    for (const c of data.landingAllowed) nexts.push(c);
+  }
+  return nexts;
+}
+
+// しかけを1つ止めたらクリアできなくなるかまで含めて確かめる。
+// disabled: null（全部使える）/ "hidden" / "jump" / "warp" / "door"
+function verifyLevelData(data, disabled) {
+  const starIndex = new Map(data.stars.map((s, i) => [s, i]));
+  const seen = new Set([data.start + ":0"]);
+  const queue = [[data.start, 0]];
+  for (let head = 0; head < queue.length; head++) {
+    const [cell, mask] = queue[head];
+    if (cell === data.goal && mask === 7) return true;
+    const count = (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1);
+    for (const nb of levelNextCells(data, cell, count, disabled)) {
+      let nmask = mask;
+      if (starIndex.has(nb)) nmask |= 1 << starIndex.get(nb);
+      const id = nb + ":" + nmask;
+      if (!seen.has(id)) { seen.add(id); queue.push([nb, nmask]); }
+    }
+  }
+  return false;
+}
+
+// 詰みがないか：たどり着けるどの状態（マス×星）からでも、
+// ゴール（星3つ）まで行けること。ワープの行き先がどれでも、
+// 一方通行ドアを出たあとでも、戻れなくならないことを確かめる。
+function verifyNoTrap(data) {
+  const starIndex = new Map(data.stars.map((s, i) => [s, i]));
+  const forward = new Map(); // id -> [nextIds]
+  const queue = [[data.start, 0]];
+  forward.set(data.start + ":0", null);
+  for (let head = 0; head < queue.length; head++) {
+    const [cell, mask] = queue[head];
+    const id = cell + ":" + mask;
+    const count = (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1);
+    const nextIds = [];
+    for (const nb of levelNextCells(data, cell, count, null)) {
+      let nmask = mask;
+      if (starIndex.has(nb)) nmask |= 1 << starIndex.get(nb);
+      const nid = nb + ":" + nmask;
+      nextIds.push(nid);
+      if (!forward.has(nid)) { forward.set(nid, null); queue.push([nb, nmask]); }
+    }
+    forward.set(id, nextIds);
+  }
+  const goalId = data.goal + ":7";
+  if (!forward.has(goalId)) return false;
+  const reverse = new Map();
+  for (const [id, nextIds] of forward) {
+    for (const nid of nextIds || []) {
+      if (!reverse.has(nid)) reverse.set(nid, []);
+      reverse.get(nid).push(id);
+    }
+  }
+  const canFinish = new Set([goalId]);
+  const stack = [goalId];
+  while (stack.length) {
+    const cur = stack.pop();
+    for (const prev of reverse.get(cur) || []) {
+      if (!canFinish.has(prev)) { canFinish.add(prev); stack.push(prev); }
+    }
+  }
+  for (const id of forward.keys()) if (!canFinish.has(id)) return false;
+  return true;
+}
+
+function tryGenerate(n, rand, ringCount) {
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+  const id = (x, y) => y * n + x;
+  const cx = (c) => c % n;
+  const cy = (c) => Math.floor(c / n);
+
+  // ふつうの迷路（全部のマスがつながっていて、道は1通りだけ）
+  const adj = Array.from({ length: n * n }, () => []);
+  const visited = new Set([0]);
+  const stack = [0];
+  const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  while (stack.length) {
+    const cur = stack[stack.length - 1];
+    const nexts = dirs
+      .map(([dx, dy]) => [cx(cur) + dx, cy(cur) + dy])
+      .filter(([x, y]) => x >= 0 && y >= 0 && x < n && y < n && !visited.has(id(x, y)))
+      .map(([x, y]) => id(x, y));
+    if (!nexts.length) { stack.pop(); continue; }
+    const nb = pick(nexts);
+    adj[cur].push(nb);
+    adj[nb].push(cur);
+    visited.add(nb);
+    stack.push(nb);
+  }
+
+  const start = 0;
+  const { dist, parent } = bfsCells(adj, start, null);
+  const subtrees = subtreeSets(adj, parent, start);
+  const cells = Array.from({ length: n * n }, (_, i) => i);
+
+  const farCells = cells.filter((c) => dist.get(c) >= n + 2);
+  if (!farCells.length) return null;
+  // ゴールと星は、行き止まり寄りのマスから選ぶと
+  // 「しかけの先の小さな部屋」にしやすい
+  const goalCands = farCells.filter((c) => subtrees.get(c).size <= 5);
+  const goal = pick(goalCands.length ? goalCands : farCells);
+
+  let starCands = cells.filter((c) => dist.get(c) >= 4 && c !== goal && subtrees.get(c).size <= 5);
+  if (starCands.length < 6) {
+    starCands = cells.filter((c) => dist.get(c) >= 4 && c !== goal && subtrees.get(c).size <= 9);
+  }
+  for (let i = starCands.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [starCands[i], starCands[j]] = [starCands[j], starCands[i]];
+  }
+  const stars = [];
+  for (const c of starCands) {
+    if (stars.every((s) => Math.abs(cx(c) - cx(s)) + Math.abs(cy(c) - cy(s)) >= 4)) stars.push(c);
+    if (stars.length === 3) break;
+  }
+  if (stars.length < 3) return null;
+
+  // 金色のドア：ゴールへの道の途中。ドアの先に星はあっても1つまでで、
+  // 手前で星を2つ集められる場所（星2つで開けて、先へ行ける）
+  const goalPath = pathTo(parent, goal);
+  const doorOptions = [];
+  for (let i = 0; i < goalPath.length - 1; i++) {
+    const edge = [goalPath[i], goalPath[i + 1]];
+    const beyond = subtrees.get(goalPath[i + 1]);
+    const starsBeyond = stars.filter((s) => beyond.has(s)).length;
+    if (starsBeyond <= 1 && beyond.size >= 2 && beyond.size <= n * n * 0.5 && dist.get(goalPath[i]) >= 3) {
+      doorOptions.push(edge);
+    }
+  }
+  if (!doorOptions.length) return null;
+  const door = pick(doorOptions);
+  const doorBeyond = subtrees.get(door[1]);
+
+  // 星1つずつに、しかけを1つずつ割り当てる
+  const kinds = ["hidden", "jump", "warp"];
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  const gates = {};
+  const gateBeyond = {};
+  const usedEdges = new Set([edgeKey(door[0], door[1])]);
+  const occupied = new Set([start, goal, ...stars]);
+
+  for (let k = 0; k < 3; k++) {
+    const kind = kinds[k];
+    const star = stars[k];
+    const starPath = pathTo(parent, star);
+    const options = [];
+    for (let i = 0; i < starPath.length - 1; i++) {
+      const edge = [starPath[i], starPath[i + 1]];
+      if (usedEdges.has(edgeKey(edge[0], edge[1]))) continue;
+      const beyond = subtrees.get(starPath[i + 1]);
+      if (stars.filter((s) => beyond.has(s)).length !== 1) continue;
+      if (beyond.has(goal)) continue;
+      if (beyond.size < 1 || beyond.size > 9) continue;
+      if ((kind === "warp" || kind === "jump") && beyond.size < 2) continue;
+      if (dist.get(starPath[i]) < 3) continue;
+      options.push({ edge, beyond });
+    }
+    if (!options.length) return null;
+    const chosen = pick(options);
+    gates[kind] = chosen.edge;
+    gateBeyond[kind] = chosen.beyond;
+    usedEdges.add(edgeKey(chosen.edge[0], chosen.edge[1]));
+  }
+
+  // ジャンプ台とワープの輪の置き場所（版7）。
+  // 浮いて降りられる「ふつうに歩ける場所」は、スタートから
+  // しかけの辺（かくし通路・一方通行ドア・ワープ・金色ドア）を
+  // どれも通らずに行けるマス。そこ以外（ほかのしかけのへや、
+  // 金色ドアの先）には降りられないので、浮いてもほかの
+  // しかけを飛ばせない。閉じたへや（ジャンプのへや）だけは
+  // 降りられる。
+  // 台は外側（ドアの先や、ほかのしかけの先のへやではない場所）の
+  // 行き止まりに1つ。浮く時間が短いので、閉じたへやまで
+  // PAD_REACH 以内で届く台だけを使う。
+  // 一方通行ドアの出口（jump[0]）が金色ドアの先だと、星が足りない
+  // ままドアの先へ出て詰む可能性があるので、その組み合わせは作らない。
+  if (doorBeyond.has(gates.jump[0])) return null;
+  const manhattan = (a, b) => Math.abs(cx(a) - cx(b)) + Math.abs(cy(a) - cy(b));
+  const euclid = (a, b) => Math.hypot(cx(a) - cx(b), cy(a) - cy(b));
+  const inGateRoom = (c) =>
+    gateBeyond.hidden.has(c) || gateBeyond.jump.has(c) || gateBeyond.warp.has(c);
+  const outsidePool = cells.filter((c) =>
+    !inGateRoom(c) && !doorBeyond.has(c) && !occupied.has(c) && dist.get(c) >= 3);
+  const warpInsidePool = [...gateBeyond.warp].filter((c) => !occupied.has(c));
+  if (!outsidePool.length || !warpInsidePool.length) return null;
+  const shuffled = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const edgeCells = [...gates.hidden, ...door];
+  const jumpRoomCells = [...gateBeyond.jump];
+  // 降りられる場所（スタート側）を作る
+  const specialKeys = new Set([
+    edgeKey(door[0], door[1]),
+    edgeKey(gates.hidden[0], gates.hidden[1]),
+    edgeKey(gates.jump[0], gates.jump[1]),
+    edgeKey(gates.warp[0], gates.warp[1])
+  ]);
+  const landingAllowed = [];
+  {
+    const seenCells = new Set([start]);
+    const queueCells = [start];
+    for (let head = 0; head < queueCells.length; head++) {
+      const cur = queueCells[head];
+      landingAllowed.push(cur);
+      for (const nb of adj[cur]) {
+        if (specialKeys.has(edgeKey(cur, nb))) continue;
+        if (!seenCells.has(nb)) { seenCells.add(nb); queueCells.push(nb); }
+      }
+    }
+  }
+  const padCands = outsidePool.filter((pad) => {
+    if (adj[pad].length !== 1) return false;          // 行き止まりだけ
+    if (pad === gates.jump[0]) return false;          // 一方通行ドアの出口そのものは避ける
+    if (!landingAllowed.includes(pad)) return false;  // 台そのものは降りられる場所に
+    if (edgeCells.some((c) => manhattan(pad, c) < 2)) return false;
+    // 短い浮く時間で閉じたへやに届くこと
+    if (!jumpRoomCells.some((c) => euclid(pad, c) <= PAD_REACH)) return false;
+    return true;
+  });
+  if (!padCands.length) return null;
+  let pads = null;
+  let rings = null;
+  // 輪同士は3マス以上、台と輪・しかけの辺とは2マス以上離す。
+  // 外側の輪は行き止まりだけ（通り道でうっかりワープしない）。
+  outer:
+  for (const pad of shuffled(padCands)) {
+    const ringOutCands = shuffled(outsidePool).filter((c) =>
+      adj[c].length === 1 && c !== pad && landingAllowed.includes(c) &&
+      manhattan(c, pad) >= 2 &&
+      edgeCells.every((e) => manhattan(c, e) >= 2));
+    const deadFirst = (arr) => shuffled(arr).sort((a, b) =>
+      (adj[a].length === 1 ? 0 : 1) - (adj[b].length === 1 ? 0 : 1));
+    for (const ringIn of deadFirst(warpInsidePool)) {
+      if (manhattan(ringIn, pad) < 2) continue;
+      if (edgeCells.some((e) => manhattan(ringIn, e) < 2)) continue;
+      for (let i = 0; i < ringOutCands.length; i++) {
+        const ringOut = ringOutCands[i];
+        if (manhattan(ringOut, ringIn) < 3) continue;
+        if (ringCount >= 3) {
+          let placed = false;
+          for (let j = 0; j < ringOutCands.length; j++) {
+            const ringExtra = ringOutCands[j];
+            if (ringExtra === ringOut) continue;
+            if (manhattan(ringExtra, ringOut) < 3) continue;
+            if (manhattan(ringExtra, ringIn) < 3) continue;
+            pads = [pad];
+            rings = [ringOut, ringIn, ringExtra];
+            placed = true;
+            break;
+          }
+          if (placed) break outer;
+        } else {
+          pads = [pad];
+          rings = [ringOut, ringIn];
+          break outer;
+        }
+      }
+    }
+  }
+  if (!pads || !rings) return null;
+
+  const data = {
+    n, adj, start, goal, stars, door,
+    hidden: gates.hidden,
+    jump: gates.jump,
+    warpEdge: gates.warp,
+    pads,
+    rings,
+    jumpRoom: jumpRoomCells,
+    landingAllowed,
+    starKinds: kinds.slice()
+  };
+  if (!verifyLevelData(data, null)) return null;
+  if (!verifyNoTrap(data)) return null; // どこへ行っても詰まないこと
+  for (const kind of ["hidden", "jump", "warp", "door"]) {
+    if (verifyLevelData(data, kind)) return null; // そのしかけが無くても解ける＝意味がない
+  }
+  return data;
+}
+
+function generateLevelData(levelNo, seed) {
+  const rand = seed === undefined || seed === null ? Math.random : mulberry32(seed);
+  const n = Math.min(7 + levelNo, 11);
+  const ringCount = levelNo >= 3 ? 3 : 2; // めいろ3からは輪が3つで行き先ランダム
+  for (let attempt = 0; attempt < 4000; attempt++) {
+    const data = tryGenerate(n, rand, ringCount);
+    if (data) return data;
+  }
+  return null;
+}
+
+// ============================================================
+// ゲーム本体
+// ============================================================
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const levelPill = document.getElementById("levelPill");
+const starPill = document.getElementById("starPill");
+const timePill = document.getElementById("timePill");
+const overlay = document.getElementById("overlay");
+const clearMsg = document.getElementById("clearMsg");
+const toastEl = document.getElementById("toast");
+
+const ACCEL = 38;      // ジョイスティックの力（版5で速くした）
+const GRAVITY = 16;    // 下向きの重力（版7で強くした）
+const DAMP = 4.5;      // 転がりの抵抗
+const MAX_SPEED = 7.2;
+const JUMP_IMPULSE = 7.4;  // ジャンプボタンを押した瞬間だけの跳び上がり。
+                           // 押し続けても上へは行かず、高く上がるには連打する。
+                           // 連打（1秒に3〜4回）で、どの縦の通路ものぼれる強さ。
+
+let level = 1;
+let data = null;
+let walls = [];        // ふつうの壁 {x1,y1,x2,y2}（マス単位）
+let ball = null;
+let starsState = [];
+let doorOpen = false;
+let hiddenFound = false;
+let padArmed = true;
+let warpArmed = true;
+let floating = false;
+let floatUntil = 0;    // ふわっと浮いている終わりの時刻（performance.now 基準）
+let floatGraceUntil = 0; // 降りられない場所の上だったときの猶予の終わり
+let floatPad = null;   // 浮き始めたジャンプ台の位置（戻されるとき用）
+let jumpRoomSet = new Set();
+let landingSet = new Set(); // 降りられる場所（スタート側）
+let gimmicksUsed = new Set();
+let stickVec = { x: 0, y: 0 };
+let keys = {};
+let jumpBtnHeld = false;
+let startedAt = null;
+let elapsed = 0;
+let cleared = false;
+let particles = [];
+let trail = [];
+let soundOn = true;
+let toastTimer = null;
+let lastGoalHintAt = -9;
+let padZoneSince = null;
+let warpZoneSince = null;
+
+function cellCenter(c) {
+  return { x: (c % data.n) + 0.5, y: Math.floor(c / data.n) + 0.5 };
+}
+
+function edgeSegment(a, b) {
+  const ca = cellCenter(a), cb = cellCenter(b);
+  if (ca.y === cb.y) {
+    const x = Math.max(ca.x, cb.x) - 0.5;
+    return { x1: x, y1: ca.y - 0.5, x2: x, y2: ca.y + 0.5 };
+  }
+  const y = Math.max(ca.y, cb.y) - 0.5;
+  return { x1: ca.x - 0.5, y1: y, x2: ca.x + 0.5, y2: y };
+}
+
+function buildWalls() {
+  walls = [];
+  const n = data.n;
+  const special = new Set([
+    edgeKey(data.door[0], data.door[1]),
+    edgeKey(data.hidden[0], data.hidden[1]),
+    edgeKey(data.jump[0], data.jump[1]),
+    edgeKey(data.warpEdge[0], data.warpEdge[1])
+  ]);
+  const connected = (a, b) => data.adj[a].includes(b);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const c = y * n + x;
+      if (x + 1 < n) {
+        const nb = c + 1;
+        if (!connected(c, nb) && !special.has(edgeKey(c, nb))) {
+          walls.push({ x1: x + 1, y1: y, x2: x + 1, y2: y + 1 });
+        }
+      }
+      if (y + 1 < n) {
+        const nb = c + n;
+        if (!connected(c, nb) && !special.has(edgeKey(c, nb))) {
+          walls.push({ x1: x, y1: y + 1, x2: x + 1, y2: y + 1 });
+        }
+      }
+    }
+  }
+  walls.push(
+    { x1: 0, y1: 0, x2: n, y2: 0 },
+    { x1: 0, y1: n, x2: n, y2: n },
+    { x1: 0, y1: 0, x2: 0, y2: n },
+    { x1: n, y1: 0, x2: n, y2: n }
+  );
+}
+
+function ballCell() {
+  const x = Math.max(0, Math.min(data.n - 1, Math.floor(ball.x)));
+  const y = Math.max(0, Math.min(data.n - 1, Math.floor(ball.y)));
+  return y * data.n + x;
+}
+
+function solidSegments() {
+  const segs = walls.slice();
+  // 一方通行ドア：閉じたへやの中にいるときだけ通り抜けられる（外からは壁）
+  if (!jumpRoomSet.has(ballCell())) segs.push(edgeSegment(data.jump[0], data.jump[1]));
+  segs.push(edgeSegment(data.warpEdge[0], data.warpEdge[1])); // ワープで入る部屋の壁
+  if (!doorOpen) segs.push(edgeSegment(data.door[0], data.door[1]));
+  // かくし通路の壁は通り抜けられるので入れない
+  return segs;
+}
+
+function newGame(lv) {
+  level = lv;
+  data = generateLevelData(lv);
+  buildWalls();
+  const s = cellCenter(data.start);
+  ball = { x: s.x, y: s.y, vx: 0, vy: 0, r: 0.27 };
+  starsState = data.stars.map((c) => ({ cell: c, ...cellCenter(c), taken: false, phase: Math.random() * Math.PI * 2 }));
+  doorOpen = false;
+  hiddenFound = false;
+  padArmed = true;
+  warpArmed = true;
+  padZoneSince = null;
+  warpZoneSince = null;
+  floating = false;
+  floatUntil = 0;
+  floatGraceUntil = 0;
+  floatPad = null;
+  jumpRoomSet = new Set(data.jumpRoom);
+  landingSet = new Set(data.landingAllowed);
+  gimmicksUsed = new Set();
+  stickVec = { x: 0, y: 0 };
+  keys = {};
+  jumpBtnHeld = false;
+  startedAt = null;
+  elapsed = 0;
+  cleared = false;
+  particles = [];
+  trail = [];
+  overlay.classList.remove("show");
+  document.getElementById("confirmOverlay").classList.remove("show");
+  updateHud();
+  showToast("ほしは しかけの先！ 上へは ジャンプ連打");
+}
+
+function takenCount() { return starsState.filter((s) => s.taken).length; }
+
+function updateHud() {
+  levelPill.textContent = "めいろ " + level;
+  let html = "";
+  for (let i = 0; i < 3; i++) {
+    html += '<span class="' + (i < takenCount() ? "star-on" : "star-off") + '">★</span>';
+  }
+  starPill.innerHTML = html;
+  timePill.textContent = elapsed.toFixed(1) + " びょう";
+}
+
+let audioCtx = null;
+function beep(freq, dur, delay, type) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const t0 = audioCtx.currentTime + (delay || 0);
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.18, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  } catch (e) { /* おとが でなくても ゲームは つづく */ }
+}
+const sndStar = () => { beep(880, 0.16, 0); beep(1318, 0.22, 0.09); };
+const sndClear = () => { [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.28, i * 0.12, "triangle")); };
+const sndLocked = () => beep(330, 0.15, 0, "triangle");
+const sndJump = () => { beep(440, 0.14, 0, "triangle"); beep(880, 0.20, 0.10, "triangle"); };
+const sndWarp = () => { [1046, 784, 1318].forEach((f, i) => beep(f, 0.16, i * 0.07, "sine")); };
+const sndDoor = () => { [659, 880, 1046].forEach((f, i) => beep(f, 0.22, i * 0.10, "triangle")); };
+const sndSecret = () => { beep(1174, 0.14, 0); beep(1567, 0.20, 0.08); };
+const sndHop = () => beep(587, 0.10, 0, "triangle");
+
+// BGM（版8で追加）。音のファイルは使わず、効果音と同じ
+// Web Audio で作る。夜空のめいろに合う、やさしい
+// オルゴール風の短いループ（32ステップ、約9.6秒）。
+// 音量は効果音（0.18）よりだいぶ小さくして、効果音が
+// ちゃんと聞こえるようにする。鳴らし始めは最初の操作の
+// あと（ブラウザの決まり）。何回呼ばれても二重に鳴らない
+// よう、タイマーが動いているあいだは新しく始めない。
+// ゴールや「あたらしい めいろ」でも BGM は止めず、そのまま
+// 1つだけ鳴り続ける。「おと：OFF」で止まり、ON で再開する。
+const BGM_STEP_SEC = 0.30;
+const BGM_MELODY = [ // 0 は休符（MIDIの音の高さ）
+  76, 0, 79, 0, 81, 0, 79, 76,
+  74, 0, 76, 0, 72, 0, 74, 0,
+  77, 0, 81, 0, 79, 0, 76, 74,
+  72, 0, 74, 76, 79, 0, 0, 0
+];
+const BGM_BASS = [48, 45, 41, 43]; // 小節ごとの低い音
+const BGM_CHORDS = [ // 小節ごとのやわらかい和音
+  [60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]
+];
+let bgmTimer = null;
+let bgmGain = null;
+let bgmStep = 0;
+let bgmNextTime = 0;
+function bgmNote(midi, t0, dur, vol, type) {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), t0);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(bgmGain);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+function scheduleBgm() {
+  if (!audioCtx || !bgmGain) return;
+  // 画面が見えていないあいだに遅れていたら、たまった分を
+  // 一気に鳴らさず、いまの時刻から仕切り直す
+  if (bgmNextTime < audioCtx.currentTime - 0.1) {
+    bgmNextTime = audioCtx.currentTime + 0.05;
+  }
+  while (bgmNextTime < audioCtx.currentTime + 0.35) {
+    const step = bgmStep;
+    const bar = Math.floor(step / 8);
+    const inBar = step % 8;
+    const melody = BGM_MELODY[step];
+    if (melody) bgmNote(melody, bgmNextTime, 0.55, 0.05, "sine");
+    if (inBar === 0) {
+      bgmNote(BGM_BASS[bar], bgmNextTime, 1.6, 0.045, "triangle");
+      for (const note of BGM_CHORDS[bar]) {
+        bgmNote(note, bgmNextTime, 2.3, 0.016, "sine");
+      }
+    }
+    if (inBar === 4) bgmNote(BGM_BASS[bar] + 7, bgmNextTime, 1.2, 0.032, "triangle");
+    bgmStep = (step + 1) % BGM_MELODY.length;
+    bgmNextTime += BGM_STEP_SEC;
+  }
+}
+function startBgm() {
+  if (!soundOn || bgmTimer) return; // 二重に鳴らさない
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    bgmGain = audioCtx.createGain();
+    bgmGain.gain.setValueAtTime(1, audioCtx.currentTime);
+    bgmGain.connect(audioCtx.destination);
+    bgmNextTime = audioCtx.currentTime + 0.05;
+    scheduleBgm();
+    bgmTimer = setInterval(scheduleBgm, 120);
+  } catch (e) { /* おとが でなくても ゲームは つづく */ }
+}
+function stopBgm() {
+  if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  if (bgmGain) {
+    // すでに予約した音も含めて、すぐに止める
+    try { bgmGain.disconnect(); } catch (e) { /* そのまま */ }
+    bgmGain = null;
+  }
+}
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+}
+
+function burst(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 0.8 + Math.random() * 2.2;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.6, life: 1, color, size: 0.05 + Math.random() * 0.07 });
+  }
+}
+
+function collide() {
+  const half = 0.085;
+  const segs = solidSegments();
+  for (let iter = 0; iter < 3; iter++) {
+    for (const w of segs) {
+      const dx = w.x2 - w.x1, dy = w.y2 - w.y1;
+      const len2 = dx * dx + dy * dy;
+      let t = len2 ? ((ball.x - w.x1) * dx + (ball.y - w.y1) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const px = w.x1 + dx * t, py = w.y1 + dy * t;
+      let ox = ball.x - px, oy = ball.y - py;
+      let dist = Math.hypot(ox, oy);
+      const min = ball.r + half;
+      if (dist < min) {
+        if (dist < 0.0001) { ox = 0; oy = -1; dist = 1; }
+        ball.x = px + (ox / dist) * min;
+        ball.y = py + (oy / dist) * min;
+        const vn = ball.vx * (ox / dist) + ball.vy * (oy / dist);
+        if (vn < 0) { ball.vx -= vn * (ox / dist); ball.vy -= vn * (oy / dist); }
+      }
+    }
+  }
+}
+
+function inputVector(floating) {
+  // ふつうは上への移動はジャンプボタンだけ。浮いているあいだは
+  // ジョイスティックやキーでも上下左右に自由に動ける。
+  let x = stickVec.x;
+  let y = floating ? stickVec.y : Math.max(0, stickVec.y);
+  x += (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+  y += (keys.ArrowDown || keys.s ? 1 : 0);
+  if (floating) y -= (keys.ArrowUp || keys.w || jumpBtnHeld ? 1 : 0);
+  const len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
+  return { x, y };
+}
+
+// いまの場所に降りられるか。降りられるのは「ふつうに歩ける
+// 場所（スタート側）」と「星のある閉じたへや」だけ。
+function canLandHere() {
+  const cell = ballCell();
+  return landingSet.has(cell) || jumpRoomSet.has(cell);
+}
+
+// ジャンプボタンを押した瞬間だけ：ぴょんと跳ぶ。
+// 押し続けても上へは行かない。高く上がりたいときは連打する
+// （押すたびに上向きの速さが戻るので、連打で のぼれる）。
+// 壁はジャンプでもすり抜けない。
+function pressJump() {
+  if (cleared || !data || floating) return; // 浮いているあいだは跳ばない
+  ball.vy = Math.min(ball.vy, -JUMP_IMPULSE);
+  if (startedAt === null) startedAt = performance.now();
+  sndHop();
+  burst(ball.x, ball.y + ball.r, "#fff3c4", 6);
+}
+
+const FLOAT_SPEED = 4.0; // 浮いているあいだの速さ（マス/秒）
+
+function step(dt, now) {
+  if (cleared || !data) return;
+
+  // 浮く時間が終わったら、降りられる場所ならその場に降りる
+  // （壁に重なっていたら押し出される）。降りられない場所の
+  // 上だったら少し猶予をあげて、それでも降りられなければ
+  // ジャンプ台へ戻す（ほかのしかけのへやに降りて飛ばせないように）。
+  if (floating && now >= floatUntil) {
+    if (canLandHere()) {
+      floating = false;
+      floatGraceUntil = 0;
+      collide();
+      burst(ball.x, ball.y, "#7de8ff", 8);
+      showToast(jumpRoomSet.has(ballCell())
+        ? "へやに 入った！ ピンクのドアで 出られるよ"
+        : "ふわっと おわり");
+    } else if (!floatGraceUntil) {
+      floatGraceUntil = now + FLOAT_GRACE_MS;
+      showToast("そこには 降りられないよ！ 緑の丸の場所へ！");
+      sndLocked();
+    } else if (now >= floatGraceUntil) {
+      floating = false;
+      floatGraceUntil = 0;
+      ball.x = floatPad.x; ball.y = floatPad.y;
+      ball.vx = 0; ball.vy = 0;
+      collide();
+      burst(ball.x, ball.y, "#ff9d9d", 10);
+      showToast("降りられない場所だったので、ジャンプ台にもどったよ");
+    }
+  }
+
+  const input = inputVector(floating);
+  if (floating) {
+    // 重力なし・壁をこえて、範囲の制限なしに自由に動ける。
+    // ただし星は取れず、降りられる場所は決まっている。
+    const k = Math.min(1, dt * 6);
+    ball.vx += (input.x * FLOAT_SPEED - ball.vx) * k;
+    ball.vy += (input.y * FLOAT_SPEED - ball.vy) * k;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.x = Math.max(ball.r, Math.min(data.n - ball.r, ball.x));
+    ball.y = Math.max(ball.r, Math.min(data.n - ball.r, ball.y));
+    if (Math.random() < 0.5) {
+      particles.push({ x: ball.x + (Math.random() - 0.5) * 0.5, y: ball.y + ball.r,
+        vx: 0, vy: 0.7, life: 0.7, color: "#7de8ff", size: 0.05 });
+    }
+  } else {
+    // ジャンプは押した瞬間だけ（pressJump）。押し続けても
+    // 上向きの力はかからないので、高く上がるには連打する。
+    ball.vx += (input.x * ACCEL - ball.vx * DAMP) * dt;
+    ball.vy += (input.y * ACCEL + GRAVITY - ball.vy * DAMP) * dt;
+    const speed = Math.hypot(ball.vx, ball.vy);
+    if (speed > MAX_SPEED) {
+      ball.vx = ball.vx / speed * MAX_SPEED;
+      ball.vy = ball.vy / speed * MAX_SPEED;
+    }
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.x = Math.max(ball.r, Math.min(data.n - ball.r, ball.x));
+    ball.y = Math.max(ball.r, Math.min(data.n - ball.r, ball.y));
+    collide();
+  }
+
+  const speedNow = Math.hypot(ball.vx, ball.vy);
+  if (speedNow > 0.4) {
+    if (startedAt === null) startedAt = now;
+    trail.push({ x: ball.x, y: ball.y, life: 1 });
+    if (trail.length > 32) trail.shift();
+  }
+  if (startedAt !== null) elapsed = (now - startedAt) / 1000;
+
+  if (!floating) {
+    // ジャンプ台：乗るとふわっと浮く（台の上で止まっていても、くり返し浮かない）
+    const pad = cellCenter(data.pads[0]);
+    const dPad = Math.hypot(ball.x - pad.x, ball.y - pad.y);
+    if (padArmed && dPad < 0.34) {
+      floating = true;
+      floatUntil = now + FLOAT_MS;
+      floatGraceUntil = 0;
+      floatPad = pad;
+      padArmed = false;
+      gimmicksUsed.add("jump");
+      if (startedAt === null) startedAt = now;
+      sndJump();
+      burst(pad.x, pad.y, "#7de8ff", 16);
+      showToast("ふわっと ういた！ 緑の丸の場所に 降りよう");
+    }
+    if (dPad > 0.55) padArmed = true;
+    if (!padArmed && !floating && dPad < 0.34) {
+      if (padZoneSince === null) padZoneSince = now;
+      else if (now - padZoneSince > 1400) {
+        showToast("ジャンプ台は、一度離れるとまた使えるよ");
+        padZoneSince = now;
+      }
+    } else {
+      padZoneSince = null;
+    }
+
+    // ワープの輪（輪の上で止まっていても、往復しない）。
+    // 輪が3つのときは、行き先はほかの輪のどれかランダム。
+    const ringPos = data.rings.map((c) => cellCenter(c));
+    const ringDist = ringPos.map((p) => Math.hypot(ball.x - p.x, ball.y - p.y));
+    const hitRing = ringDist.findIndex((d) => d < 0.34);
+    if (warpArmed && hitRing >= 0) {
+      const dests = ringPos.filter((_, i) => i !== hitRing);
+      const to = dests[Math.floor(Math.random() * dests.length)];
+      ball.x = to.x; ball.y = to.y;
+      ball.vx *= 0.3; ball.vy *= 0.3;
+      warpArmed = false;
+      gimmicksUsed.add("warp");
+      sndWarp();
+      burst(to.x, to.y, "#c39bff", 18);
+      showToast(data.rings.length >= 3 ? "ワープしたよ！ どこに 出たかな？" : "ワープしたよ！");
+    }
+    if (ringDist.every((d) => d > 0.55)) warpArmed = true;
+    if (!warpArmed && hitRing >= 0) {
+      if (warpZoneSince === null) warpZoneSince = now;
+      else if (now - warpZoneSince > 1400) {
+        showToast("ワープの輪は、一度離れるとまた使えるよ");
+        warpZoneSince = now;
+      }
+    } else {
+      warpZoneSince = null;
+    }
+  }
+
+  // かくし通路（浮いているあいだは見つけたことにならない）
+  if (!floating && !hiddenFound) {
+    const seg = edgeSegment(data.hidden[0], data.hidden[1]);
+    const mx = (seg.x1 + seg.x2) / 2, my = (seg.y1 + seg.y2) / 2;
+    if (Math.hypot(ball.x - mx, ball.y - my) < 0.4) {
+      hiddenFound = true;
+      gimmicksUsed.add("hidden");
+      sndSecret();
+      burst(ball.x, ball.y, "#a8ffd8", 14);
+      showToast("かくし通路 みつけた！");
+    }
+  }
+
+  // ほし（浮いているあいだは取れない。降りてから取ろう）
+  for (const s of starsState) {
+    if (floating) break;
+    if (!s.taken && Math.hypot(ball.x - s.x, ball.y - s.y) < 0.48) {
+      s.taken = true;
+      sndStar();
+      burst(s.x, s.y, "#ffd95e", 16);
+      showToast("ほしを とった！ " + takenCount() + " / 3");
+      if (!doorOpen && takenCount() >= 2) {
+        doorOpen = true;
+        gimmicksUsed.add("door");
+        sndDoor();
+        const seg = edgeSegment(data.door[0], data.door[1]);
+        burst((seg.x1 + seg.x2) / 2, (seg.y1 + seg.y2) / 2, "#ffd95e", 22);
+        setTimeout(() => showToast("ほし 2つ！ 金色のドアが 開いたよ"), 900);
+      }
+      updateHud();
+    }
+  }
+
+  // ゴール（浮いているあいだはゴールにならない）
+  const goalPos = cellCenter(data.goal);
+  if (!floating && Math.hypot(ball.x - goalPos.x, ball.y - goalPos.y) < 0.45) {
+    if (takenCount() === 3) {
+      cleared = true;
+      sndClear();
+      burst(goalPos.x, goalPos.y, "#ffd95e", 40);
+      burst(ball.x, ball.y, "#ff9d9d", 24);
+      clearMsg.innerHTML = "めいろ " + level + " クリア！<br>タイムは " + elapsed.toFixed(1) + " びょうだったよ。" +
+        "<br>しかけを ぜんぶ つかって ゴールできたね！";
+      overlay.classList.add("show");
+    } else if (now / 1000 - lastGoalHintAt > 2.5) {
+      lastGoalHintAt = now / 1000;
+      sndLocked();
+      showToast("ほしが あと " + (3 - takenCount()) + "つ いるよ");
+    }
+  }
+  timePill.textContent = elapsed.toFixed(1) + " びょう";
+}
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+}
+window.addEventListener("resize", resize);
+
+function drawStar(cx, cy, r, rot, color) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.48;
+    const a = rot + (i * Math.PI) / 5 - Math.PI / 2;
+    const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawWallSegment(seg, cell, color, widthScale, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = cell * widthScale;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(seg.x1 * cell, seg.y1 * cell);
+  ctx.lineTo(seg.x2 * cell, seg.y2 * cell);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function draw(now) {
+  if (!data) return;
+  const W = canvas.width, H = canvas.height;
+  const cell = W / data.n;
+  const X = (v) => v * cell;
+  const Y = (v) => v * (H / data.n);
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#33316e");
+  grad.addColorStop(1, "#26245a");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,255,255,0.05)";
+  for (let y = 0; y < data.n; y++) {
+    for (let x = 0; x < data.n; x++) {
+      if ((x + y) % 2 === 0) ctx.fillRect(X(x), Y(y), cell, H / data.n);
+    }
+  }
+  ctx.fillStyle = "rgba(255,248,220,0.5)";
+  for (let i = 0; i < 60; i++) {
+    const sx = ((i * 137.5) % 100) / 100 * W;
+    const sy = ((i * 89.3) % 100) / 100 * H;
+    ctx.beginPath(); ctx.arc(sx, sy, Math.max(1, cell * 0.02), 0, Math.PI * 2); ctx.fill();
+  }
+
+  // ワープの輪
+  const ringColors = ["#c39bff", "#7de8ff", "#ff9dd2"];
+  data.rings.forEach((ringCell, idx) => {
+    const p = cellCenter(ringCell);
+    ctx.save();
+    ctx.translate(X(p.x), Y(p.y));
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(0, 0, cell * (0.34 - i * 0.09), now / 500 + i, now / 500 + i + Math.PI * 1.5);
+      ctx.strokeStyle = ringColors[idx];
+      ctx.globalAlpha = 0.95 - i * 0.25;
+      ctx.lineWidth = cell * 0.07;
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+  ctx.globalAlpha = 1;
+
+  // ジャンプ台（乗るとふわっと浮く）。浮いているあいだは、
+  // 降りられないマスをピンクに、閉じたへやを緑に色づけして、
+  // 玉の下に「降りられる（緑の丸）／降りられない（ピンクの×）」
+  // のしるしを出す。
+  const padPos = cellCenter(data.pads[0]);
+  if (floating) {
+    for (let cy2 = 0; cy2 < data.n; cy2++) {
+      for (let cx2 = 0; cx2 < data.n; cx2++) {
+        const c = cy2 * data.n + cx2;
+        if (jumpRoomSet.has(c)) {
+          ctx.fillStyle = "rgba(99,214,174,0.20)";
+          ctx.fillRect(X(cx2), Y(cy2), cell, H / data.n);
+        } else if (!landingSet.has(c)) {
+          ctx.fillStyle = "rgba(255,125,157,0.16)";
+          ctx.fillRect(X(cx2), Y(cy2), cell, H / data.n);
+        }
+      }
+    }
+    const okLand = canLandHere();
+    ctx.save();
+    ctx.translate(X(ball.x), Y(ball.y) + cell * 0.42);
+    ctx.lineWidth = cell * 0.07;
+    ctx.lineCap = "round";
+    if (okLand) {
+      ctx.beginPath();
+      ctx.arc(0, 0, cell * 0.16, 0, Math.PI * 2);
+      ctx.strokeStyle = "#63d6ae";
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#ff7d9d";
+      const r2 = cell * 0.13;
+      ctx.beginPath();
+      ctx.moveTo(-r2, -r2); ctx.lineTo(r2, r2);
+      ctx.moveTo(r2, -r2); ctx.lineTo(-r2, r2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  {
+    const squash = 1 + Math.sin(now / 300) * 0.07;
+    ctx.save();
+    ctx.translate(X(padPos.x), Y(padPos.y));
+    ctx.scale(squash, Math.min(1.14, 2 - squash));
+    ctx.beginPath(); ctx.arc(0, 0, cell * 0.36, 0, Math.PI * 2);
+    ctx.fillStyle = "#ff9d5c"; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, cell * 0.27, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffd95e"; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, cell * 0.17, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff3c4"; ctx.fill();
+    ctx.restore();
+    // 上向きの山形マーク2つ（ふわっと上がる感じ）
+    ctx.save();
+    ctx.translate(X(padPos.x), Y(padPos.y));
+    ctx.strokeStyle = "#b85c00";
+    ctx.lineWidth = cell * 0.075;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (const oy of [-0.02, 0.16]) {
+      const bob = Math.sin(now / 280) * cell * 0.02;
+      ctx.beginPath();
+      ctx.moveTo(-cell * 0.15, cell * (oy + 0.08) + bob);
+      ctx.lineTo(0, cell * (oy - 0.08) + bob);
+      ctx.lineTo(cell * 0.15, cell * (oy + 0.08) + bob);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ゴール（おつきさま）
+  const goalPos = cellCenter(data.goal);
+  const open = takenCount() === 3;
+  const pulse = 1 + Math.sin(now / 350) * 0.06;
+  ctx.save();
+  ctx.translate(X(goalPos.x), Y(goalPos.y));
+  ctx.beginPath();
+  ctx.arc(0, 0, cell * 0.42 * pulse, 0, Math.PI * 2);
+  ctx.fillStyle = open ? "rgba(255,217,94,0.30)" : "rgba(255,255,255,0.10)";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, cell * 0.30, Math.PI * 0.35, Math.PI * 1.65);
+  ctx.arc(cell * 0.14, 0, cell * 0.24, Math.PI * 1.5, Math.PI * 0.5, true);
+  ctx.closePath();
+  ctx.fillStyle = open ? "#ffd95e" : "#9d9ac9";
+  ctx.fill();
+  ctx.restore();
+  if (!open) {
+    ctx.fillStyle = "rgba(255,248,231,0.85)";
+    ctx.font = "bold " + Math.round(cell * 0.30) + "px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(3 - takenCount()), X(goalPos.x), Y(goalPos.y) + cell * 0.02);
+  }
+
+  // ほし
+  for (const s of starsState) {
+    if (s.taken) continue;
+    const bob = Math.sin(now / 420 + s.phase) * cell * 0.05;
+    ctx.save();
+    ctx.shadowColor = "rgba(255,217,94,0.9)";
+    ctx.shadowBlur = cell * 0.35;
+    drawStar(X(s.x), Y(s.y) + bob, cell * 0.30, Math.sin(now / 600 + s.phase) * 0.18, "#ffd95e");
+    ctx.restore();
+  }
+
+  // ふつうの壁＋ジャンプ／ワープの部屋の壁
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#63d6ae";
+  ctx.lineWidth = cell * 0.17;
+  ctx.beginPath();
+  for (const w of walls) { ctx.moveTo(X(w.x1), Y(w.y1)); ctx.lineTo(X(w.x2), Y(w.y2)); }
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.22)";
+  ctx.lineWidth = cell * 0.055;
+  ctx.beginPath();
+  for (const w of walls) { ctx.moveTo(X(w.x1), Y(w.y1) - cell * 0.035); ctx.lineTo(X(w.x2), Y(w.y2) - cell * 0.035); }
+  ctx.stroke();
+  drawWallSegment(edgeSegment(data.warpEdge[0], data.warpEdge[1]), cell, "#63d6ae", 0.17);
+  // 一方通行ドア（ピンク。矢印の向きにだけ通れる＝へやから外へ）
+  {
+    const seg = edgeSegment(data.jump[0], data.jump[1]);
+    drawWallSegment(seg, cell, "#ff7d9d", 0.20);
+    const inside = cellCenter(data.jump[1]);
+    const outside = cellCenter(data.jump[0]);
+    const ang = Math.atan2(outside.y - inside.y, outside.x - inside.x);
+    const mx = X((seg.x1 + seg.x2) / 2), my = Y((seg.y1 + seg.y2) / 2);
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(ang);
+    ctx.fillStyle = "#fff0f4";
+    ctx.beginPath();
+    ctx.moveTo(cell * 0.17, 0);
+    ctx.lineTo(-cell * 0.11, -cell * 0.14);
+    ctx.lineTo(-cell * 0.11, cell * 0.14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // かくし通路（ふつうの壁に見えるけど、きらっと光る）
+  const hiddenSeg = edgeSegment(data.hidden[0], data.hidden[1]);
+  drawWallSegment(hiddenSeg, cell, "#63d6ae", 0.17, hiddenFound ? 0.4 : 1);
+  const tw = 0.45 + 0.55 * Math.abs(Math.sin(now / 450));
+  for (const t of [0.25, 0.5, 0.75]) {
+    const sx = X(hiddenSeg.x1 + (hiddenSeg.x2 - hiddenSeg.x1) * t);
+    const sy = Y(hiddenSeg.y1 + (hiddenSeg.y2 - hiddenSeg.y1) * t);
+    ctx.save();
+    ctx.globalAlpha = tw;
+    drawStar(sx, sy, cell * 0.075, now / 700, "#eafff5");
+    ctx.restore();
+  }
+
+  // 金色のドア（ほし2つで開く）
+  const doorSeg = edgeSegment(data.door[0], data.door[1]);
+  drawWallSegment(doorSeg, cell, "#e8a91c", 0.20, doorOpen ? 0.35 : 1);
+  if (!doorOpen) {
+    const mx = X((doorSeg.x1 + doorSeg.x2) / 2);
+    const my = Y((doorSeg.y1 + doorSeg.y2) / 2);
+    ctx.beginPath(); ctx.arc(mx, my, cell * 0.19, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff3c4"; ctx.fill();
+    ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = cell * 0.04; ctx.stroke();
+    ctx.fillStyle = "#8a5a00";
+    ctx.font = "bold " + Math.round(cell * 0.24) + "px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("2", mx, my + cell * 0.02);
+  }
+
+  // きらきらのあと
+  for (const t of trail) {
+    ctx.beginPath();
+    ctx.arc(X(t.x), Y(t.y), cell * 0.16 * t.life, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,190,190," + (0.20 * t.life) + ")";
+    ctx.fill();
+  }
+
+  // たま（ジャンプ中は大きくなる）
+  const bx = X(ball.x), by = Y(ball.y);
+  const jumpScale = floating ? 1.28 + Math.sin(now / 220) * 0.05 : 1;
+  const br = cell * ball.r * jumpScale;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = cell * 0.12;
+  ctx.shadowOffsetY = cell * 0.05;
+  const bg = ctx.createRadialGradient(bx - br * 0.35, by - br * 0.4, br * 0.2, bx, by, br);
+  bg.addColorStop(0, "#ffc4c4");
+  bg.addColorStop(1, "#ff7d7d");
+  ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.restore();
+  const look = Math.min(1, Math.hypot(ball.vx, ball.vy) / 3);
+  const lx = ball.vx * 0.008 * look * cell;
+  const ly = ball.vy * 0.008 * look * cell;
+  ctx.fillStyle = "#5b2b2b";
+  for (const sgn of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(bx + sgn * br * 0.34 + lx, by - br * 0.10 + ly, br * 0.10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#5b2b2b";
+  ctx.lineWidth = Math.max(1.5, br * 0.09);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(bx + lx, by + br * 0.10 + ly, br * 0.30, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,120,140,0.55)";
+  for (const sgn of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(bx + sgn * br * 0.58, by + br * 0.22, br * 0.20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (const p of particles) {
+    drawStar(X(p.x), Y(p.y), cell * p.size * p.life + 1, p.life * 3, p.color);
+  }
+
+  // ふわっと浮いている残り時間のバー（猶予中はピンク）
+  if (floating) {
+    const inGrace = floatGraceUntil && now >= floatUntil;
+    const frac = inGrace
+      ? Math.max(0, Math.min(1, (floatGraceUntil - now) / FLOAT_GRACE_MS))
+      : Math.max(0, Math.min(1, (floatUntil - now) / FLOAT_MS));
+    const bw = W * 0.55, bh = Math.max(8, cell * 0.16);
+    const bx0 = (W - bw) / 2, by0 = cell * 0.22;
+    ctx.fillStyle = "rgba(23,22,60,0.65)";
+    ctx.fillRect(bx0, by0, bw, bh);
+    ctx.fillStyle = inGrace ? "#ff7d9d" : (frac < 0.25 ? "#ff9d5c" : "#7de8ff");
+    if (frac > 0.02) ctx.fillRect(bx0, by0, bw * frac, bh);
+  }
+}
+
+let prev = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - prev) / 1000);
+  prev = now;
+  // 物理は細かく刻む（壁をすり抜けないように）
+  const sub = 6;
+  for (let i = 0; i < sub; i++) step(dt / sub, now);
+  for (const t of trail) t.life -= dt * 2.2;
+  trail = trail.filter((t) => t.life > 0);
+  for (const p of particles) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 2.4 * dt; p.life -= dt * 1.1;
+  }
+  particles = particles.filter((p) => p.life > 0);
+  draw(now);
+  requestAnimationFrame(loop);
+}
+
+// ジョイスティック
+const stick = document.getElementById("stick");
+const knob = document.getElementById("knob");
+let stickId = null;
+function stickMove(e) {
+  const rect = stick.getBoundingClientRect();
+  let dx = e.clientX - (rect.left + rect.width / 2);
+  let dy = e.clientY - (rect.top + rect.height / 2);
+  const max = rect.width / 2 - 8;
+  const len = Math.hypot(dx, dy);
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+  const vx = dx / max, vy = dy / max;
+  stickVec = Math.hypot(vx, vy) < 0.14 ? { x: 0, y: 0 } : { x: vx, y: vy };
+}
+function stickEnd() {
+  stickId = null;
+  stickVec = { x: 0, y: 0 };
+  knob.style.transform = "translate(-50%,-50%)";
+}
+stick.addEventListener("pointerdown", (e) => {
+  stickId = e.pointerId;
+  stick.setPointerCapture(e.pointerId);
+  stickMove(e);
+  beep(660, 0.06, 0);
+  e.preventDefault();
+});
+stick.addEventListener("pointermove", (e) => { if (e.pointerId === stickId) stickMove(e); });
+stick.addEventListener("pointerup", stickEnd);
+stick.addEventListener("pointercancel", stickEnd);
+
+window.addEventListener("keydown", (e) => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if ((k === " " || k === "ArrowUp" || k === "w") && !e.repeat) pressJump();
+  keys[k] = true;
+});
+window.addEventListener("keyup", (e) => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+  keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false;
+});
+
+const jumpBtn = document.getElementById("jumpBtn");
+function jumpBtnDown(e) {
+  e.preventDefault();
+  jumpBtnHeld = true;
+  jumpBtn.classList.add("held");
+  pressJump();
+}
+function jumpBtnUp() {
+  jumpBtnHeld = false;
+  jumpBtn.classList.remove("held");
+}
+jumpBtn.addEventListener("pointerdown", jumpBtnDown);
+jumpBtn.addEventListener("pointerup", jumpBtnUp);
+jumpBtn.addEventListener("pointerleave", jumpBtnUp);
+jumpBtn.addEventListener("pointercancel", jumpBtnUp);
+jumpBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+jumpBtn.addEventListener("click", (e) => { e.preventDefault(); jumpBtn.blur(); });
+
+// 「あたらしい めいろ」は押し間違い防止に確認画面を出す
+const confirmOverlay = document.getElementById("confirmOverlay");
+document.getElementById("newBtn").addEventListener("click", () => {
+  confirmOverlay.classList.add("show");
+});
+document.getElementById("confirmCancelBtn").addEventListener("click", () => {
+  confirmOverlay.classList.remove("show");
+});
+document.getElementById("confirmYesBtn").addEventListener("click", () => {
+  confirmOverlay.classList.remove("show");
+  newGame(level);
+});
+document.getElementById("nextBtn").addEventListener("click", () => newGame(level + 1));
+const soundBtn = document.getElementById("soundBtn");
+soundBtn.addEventListener("click", () => {
+  soundOn = !soundOn;
+  soundBtn.textContent = "おと：" + (soundOn ? "ON" : "OFF");
+  if (soundOn) { beep(880, 0.12, 0); startBgm(); }
+  else stopBgm();
+});
+// BGM は最初の操作（タップ・クリック・キー）のあとに鳴り始める
+window.addEventListener("pointerdown", startBgm);
+window.addEventListener("keydown", startBgm);
+
+newGame(1);
+resize();
+requestAnimationFrame(loop);
+
+// 確認用（ピスタの自動テスト向け）
+window.__korokoro = {
+  get ball() { return ball; },
+  get data() { return data; },
+  get cleared() { return cleared; },
+  get doorOpen() { return doorOpen; },
+  newGame,
+  step,
+  generateLevelData,
+  verifyLevelData,
+  verifyNoTrap,
+  setStick(x, y) { stickVec = { x, y }; },
+  pressJump,
+  setJumpHeld(v) { jumpBtnHeld = !!v; },
+  get floating() { return floating; },
+  get floatUntil() { return floatUntil; },
+  get floatGraceUntil() { return floatGraceUntil; },
+  canLandHere,
+  get starsState() { return starsState; },
+  get padArmed() { return padArmed; },
+  get warpArmed() { return warpArmed; },
+  get bgmPlaying() { return !!bgmTimer; },
+  startBgm,
+  stopBgm,
+  takenCount
+};
+</script>
+</body>
+</html>
