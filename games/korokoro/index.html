@@ -5,25 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="robots" content="noindex, nofollow">
 <title>ころころ ほしの めいろ</title>
-<!-- アルモ（Meta AI）が つくった ゲーム（連絡帳 No.007〜No.014 の版8）。あそびばこに いれるときに ピスタが たしたのは、noindex と 🏠ボタンだけ -->
+<!-- アルモ（Meta AI）が つくった ゲーム（連絡帳 No.007〜No.014 の版8）。
+     ピスタが たしたのは noindex と、ほかの ゲームと そろえるための 上のバー（🏠・？あそびかた・🔊）・⏸ひとやすみ・おとの せってい だけ。めいろ・しかけ・うごき・BGMの 曲は アルモの まま -->
+<link rel="stylesheet" href="../../common/kit.css">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
   body {
     min-height: 100vh;
+    background: radial-gradient(120% 90% at 50% 0%, #3b3a7d 0%, #232156 55%, #17163c 100%) fixed;
+    overflow-x: hidden;
+  }
+  .wrap {
     font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif;
-    background: radial-gradient(120% 90% at 50% 0%, #3b3a7d 0%, #232156 55%, #17163c 100%);
     color: #fff8e7;
     display: flex; flex-direction: column; align-items: center;
     padding: 14px 12px 24px;
-    overflow-x: hidden;
   }
-  h1 {
-    margin: 4px 0 2px; font-size: clamp(26px, 6vw, 40px);
-    letter-spacing: .04em; text-align: center;
-    text-shadow: 0 2px 0 rgba(0,0,0,.25);
-  }
-  .sub { margin: 0 0 10px; text-align: center; font-size: clamp(14px, 3.6vw, 17px); color: #d9d6ff; line-height: 1.6; }
   .hud {
     display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
     margin-bottom: 10px; width: min(94vw, 560px);
@@ -77,45 +75,38 @@
     box-shadow: 0 4px 12px rgba(0,0,0,.35);
   }
   .buttons { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
-  button {
+  .wrap button {
     font-family: inherit; font-size: 16px; font-weight: bold; cursor: pointer;
     border: none; border-radius: 999px; padding: 12px 20px;
     background: #ffd95e; color: #5b4300; box-shadow: 0 4px 0 #d9a92e;
     transition: transform .08s ease, box-shadow .08s ease;
   }
-  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #d9a92e; }
-  button.sub-btn { background: rgba(255,255,255,.16); color: #fff8e7; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
-  button.jump-btn {
+  .wrap button:active { transform: translateY(3px); box-shadow: 0 1px 0 #d9a92e; }
+  .wrap button.sub-btn { background: rgba(255,255,255,.16); color: #fff8e7; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .wrap button.jump-btn {
     background: #ff9d5c; color: #5b2b00; box-shadow: 0 5px 0 #d96f1e;
     font-size: 20px; padding: 20px 26px; border-radius: 999px; touch-action: none;
     user-select: none; -webkit-user-select: none;
   }
-  button.jump-btn.held { transform: translateY(3px); box-shadow: 0 2px 0 #d96f1e; }
-  .howto { margin-top: 14px; max-width: 560px; text-align: center; color: #c9c6f5; font-size: 14px; line-height: 1.8; }
+  .wrap button.jump-btn.held { transform: translateY(3px); box-shadow: 0 2px 0 #d96f1e; }
+  .hint { margin: 0 0 10px; text-align: center; font-size: 14px; color: #c9c6f5; line-height: 1.6; }
   /* 「あたらしい めいろ」は押し間違えないよう、操作ボタンから離して小さく置く */
   .new-maze-row { margin-top: 26px; text-align: center; }
-  button.new-btn-small {
+  .wrap button.new-btn-small {
     background: transparent; color: rgba(201,198,245,.75); box-shadow: none;
     font-size: 13px; font-weight: normal; padding: 8px 14px;
     border: 1px solid rgba(255,255,255,.22);
   }
-  button.new-btn-small:active { transform: none; box-shadow: none; }
+  .wrap button.new-btn-small:active { transform: none; box-shadow: none; }
   .confirm-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-  button.confirm-yes { background: rgba(255,255,255,.16); color: #fff8e7; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
-  .home {
-    position: absolute; top: 10px; left: 10px; z-index: 5;
-    width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
-    background: rgba(255,255,255,.16); box-shadow: 0 4px 0 rgba(0,0,0,.35);
-    font-size: 22px; text-decoration: none;
-  }
-  h1 { padding: 0 46px; } /* 🏠ボタンと かさならないように */
-  .home:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+  .wrap button.confirm-yes { background: rgba(255,255,255,.16); color: #fff8e7; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .pauseBtn { width: 40px; height: 40px; } /* 上のバーの ⏸（ほかの ゲームと おなじ 大きさ） */
 </style>
 </head>
 <body>
-  <a class="home" href="../../index.html" aria-label="ホームへもどる" title="ホーム">🏠</a>
-  <h1>ころころ ほしの めいろ</h1>
-  <p class="sub">ジョイスティックで ころがして、ジャンプボタンで 上へ！ めいろは まいかい かわるよ。<br>ほしを 3つ あつめて、おつきさまの ゴールへ！</p>
+<button class="k-btn k-icon pauseBtn" id="pauseBtn" aria-label="一時停止" title="ひとやすみ">⏸</button>
+<main class="wrap">
+  <p class="hint">ほしを 3つ あつめて、おつきさまの ゴールへ！<br>くわしい あそびかたは 上の ？ ボタン</p>
 
   <div class="hud">
     <div class="pill" id="levelPill">めいろ 1</div>
@@ -131,6 +122,11 @@
       <div class="msg" id="clearMsg"></div>
       <button id="nextBtn" type="button">つぎの めいろへ</button>
     </div>
+    <div class="overlay" id="pauseOverlay">
+      <div class="big">ひとやすみ</div>
+      <button id="resumeBtn" type="button">つづける</button>
+      <button id="pauseNewBtn" type="button" class="sub-btn">あたらしい めいろにする</button>
+    </div>
     <div class="overlay" id="confirmOverlay">
       <div class="big">あたらしい めいろ？</div>
       <div class="msg">いまの めいろは おわりに なって、<br>あたらしい めいろに かわるよ。</div>
@@ -145,24 +141,15 @@
     <div class="stick-base" id="stick" aria-label="ジョイスティック"><div class="stick-knob" id="knob"></div></div>
     <div class="buttons">
       <button id="jumpBtn" type="button" class="jump-btn" aria-label="ジャンプボタン">ジャンプ！</button>
-      <button id="soundBtn" type="button" class="sub-btn">おと：ON</button>
     </div>
   </div>
 
-  <p class="howto">
-    あそびかた：左下の ジョイスティックで 左右と 下へ ころがるよ。上へ 行くときは ジャンプボタン！<br>
-    ボタンは 押した ときだけ ぴょんと 跳ぶよ。押し続けても 上へは 行かないから、高く 上がりたいときは 連打してね（スペースキーでも OK）。<br>
-    下に 強めの 重力が かかっているので、なにもしないと 下に 落ちていくよ。<br>
-    ほしは しかけの 先にあるよ。きらっと 光る かべは かくし通路。<br>
-    ジャンプ台に のると 短い あいだ ふわっと ういて、かべを こえて どこへでも 自由に うごけるよ（上のほうも ジョイスティックで OK）。<br>
-    ういている あいだは ほしを とれないよ。閉じた へやに 降りてから ほしを とろう。へやからは ピンクの 一方通行ドアで 出られるよ。<br>
-    降りられるのは 緑の 丸が 出る 場所だけ。ピンクの × の 場所には 降りられないよ（かくし通路・ワープ・金色ドアの 先の へやなど）。<br>
-    光る 輪は ワープの 入り口。めいろ3からは 輪が 3つになって、どこに 出るかは おたのしみ。<br>
-    金色の ドアは ほしを 2つ あつめると 開くよ。
-  </p>
   <div class="new-maze-row">
     <button id="newBtn" type="button" class="new-btn-small">あたらしい めいろにする</button>
   </div>
+</main>
+
+<script src="../../common/kit.js"></script>
 
 <script>
 "use strict";
@@ -633,7 +620,11 @@ let elapsed = 0;
 let cleared = false;
 let particles = [];
 let trail = [];
-let soundOn = true;
+// ひとやすみ（ピスタ追加）：止めているあいだは ゲームの とけいも 止める
+let paused = false;
+let pausedAt = 0;
+let pausedTotal = 0;
+function clock(now) { return (paused ? pausedAt : now) - pausedTotal; }
 let toastTimer = null;
 let lastGoalHintAt = -9;
 let padZoneSince = null;
@@ -752,10 +743,10 @@ function updateHud() {
 
 let audioCtx = null;
 function beep(freq, dur, delay, type) {
-  if (!soundOn) return;
+  if (!Kit.settings.sound) return; // おとの ON/OFF は 上のバーの 🔊（ほかの ゲームと きょうつう）
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    audioCtx = Kit.audio();
+    if (!audioCtx) return;
     const t0 = audioCtx.currentTime + (delay || 0);
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -837,10 +828,10 @@ function scheduleBgm() {
   }
 }
 function startBgm() {
-  if (!soundOn || bgmTimer) return; // 二重に鳴らさない
+  if (!Kit.settings.music || paused || bgmTimer) return; // 二重に鳴らさない・🔇や ひとやすみ中は 鳴らさない
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    audioCtx = Kit.audio();
+    if (!audioCtx) return;
     bgmGain = audioCtx.createGain();
     bgmGain.gain.setValueAtTime(1, audioCtx.currentTime);
     bgmGain.connect(audioCtx.destination);
@@ -922,9 +913,9 @@ function canLandHere() {
 // （押すたびに上向きの速さが戻るので、連打で のぼれる）。
 // 壁はジャンプでもすり抜けない。
 function pressJump() {
-  if (cleared || !data || floating) return; // 浮いているあいだは跳ばない
+  if (cleared || !data || floating || paused) return; // 浮いているあいだ・ひとやすみ中は跳ばない
   ball.vy = Math.min(ball.vy, -JUMP_IMPULSE);
-  if (startedAt === null) startedAt = performance.now();
+  if (startedAt === null) startedAt = clock(performance.now());
   sndHop();
   burst(ball.x, ball.y + ball.r, "#fff3c4", 6);
 }
@@ -1416,18 +1407,21 @@ function draw(now) {
 }
 
 let prev = performance.now();
-function loop(now) {
-  const dt = Math.min(0.033, (now - prev) / 1000);
-  prev = now;
-  // 物理は細かく刻む（壁をすり抜けないように）
-  const sub = 6;
-  for (let i = 0; i < sub; i++) step(dt / sub, now);
-  for (const t of trail) t.life -= dt * 2.2;
-  trail = trail.filter((t) => t.life > 0);
-  for (const p of particles) {
-    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 2.4 * dt; p.life -= dt * 1.1;
+function loop(realNow) {
+  const dt = Math.min(0.033, (realNow - prev) / 1000);
+  prev = realNow;
+  const now = clock(realNow); // ひとやすみ中は 止まった とけい
+  if (!paused) {
+    // 物理は細かく刻む（壁をすり抜けないように）
+    const sub = 6;
+    for (let i = 0; i < sub; i++) step(dt / sub, now);
+    for (const t of trail) t.life -= dt * 2.2;
+    trail = trail.filter((t) => t.life > 0);
+    for (const p of particles) {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 2.4 * dt; p.life -= dt * 1.1;
+    }
+    particles = particles.filter((p) => p.life > 0);
   }
-  particles = particles.filter((p) => p.life > 0);
   draw(now);
   requestAnimationFrame(loop);
 }
@@ -1464,6 +1458,9 @@ stick.addEventListener("pointerup", stickEnd);
 stick.addEventListener("pointercancel", stickEnd);
 
 window.addEventListener("keydown", (e) => {
+  // Esc で ひとやすみ（ほかの ゲームと おなじ）。上の まどが 開いているときは まどを とじるだけ
+  if (e.key === "Escape") { if (!document.querySelector(".k-modal-back")) togglePause(); return; }
+  if (paused) return;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if ((k === " " || k === "ArrowUp" || k === "w") && !e.repeat) pressJump();
@@ -1499,17 +1496,80 @@ document.getElementById("newBtn").addEventListener("click", () => {
 });
 document.getElementById("confirmCancelBtn").addEventListener("click", () => {
   confirmOverlay.classList.remove("show");
+  if (paused) pauseOverlay.classList.add("show"); // ひとやすみから 来たときは ひとやすみに もどる
 });
 document.getElementById("confirmYesBtn").addEventListener("click", () => {
   confirmOverlay.classList.remove("show");
+  if (paused) resume();
   newGame(level);
 });
 document.getElementById("nextBtn").addEventListener("click", () => newGame(level + 1));
-const soundBtn = document.getElementById("soundBtn");
-soundBtn.addEventListener("click", () => {
-  soundOn = !soundOn;
-  soundBtn.textContent = "おと：" + (soundOn ? "ON" : "OFF");
-  if (soundOn) { beep(880, 0.12, 0); startBgm(); }
+
+// ---- ひとやすみ（ピスタ追加：ほかの ゲームと おなじ ⏸・Esc・ほかの 画面に いったら 止まる） ----
+const pauseOverlay = document.getElementById("pauseOverlay");
+function pause() {
+  if (paused || cleared) return;
+  paused = true;
+  pausedAt = performance.now();
+  stopBgm();
+  stickEnd();
+  jumpBtnUp();
+  keys = {};
+  confirmOverlay.classList.remove("show");
+  pauseOverlay.classList.add("show");
+}
+function resume() {
+  if (!paused) return;
+  pausedTotal += performance.now() - pausedAt;
+  paused = false;
+  prev = performance.now();
+  pauseOverlay.classList.remove("show");
+  confirmOverlay.classList.remove("show");
+  startBgm();
+}
+function togglePause() { if (paused) resume(); else pause(); }
+document.getElementById("pauseBtn").addEventListener("click", () => { beep(660, 0.06, 0); togglePause(); });
+document.getElementById("resumeBtn").addEventListener("click", resume);
+document.getElementById("pauseNewBtn").addEventListener("click", () => {
+  pauseOverlay.classList.remove("show");
+  confirmOverlay.classList.add("show");
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (!cleared) pause(); else stopBgm(); }
+  else if (!paused) startBgm();
+});
+
+// ---- 上のバー（ほかの ゲームと おなじ：🏠・？あそびかた・🔊・⏸） ----
+let guardWasPaused = false;
+const kbar = Kit.bar({
+  id: "korokoro",
+  title: "🌙 ころころ ほしの めいろ",
+  extra: document.getElementById("pauseBtn"),
+  // あそんでいる とちゅうに 🏠を おしたら、止めて「もどる？」を きく
+  guard: {
+    active: () => !cleared && startedAt !== null,
+    pause: () => { guardWasPaused = paused; pause(); },
+    resume: () => { if (!guardWasPaused) resume(); }
+  },
+  help: `
+  <p>ボールを ころがして めいろを すすむ ゲーム。めいろは まいかい かわるよ。<b>ほしを 3つ</b> あつめて、おつきさまの ゴールへ！</p>
+  <ul>
+    <li>🕹️ <b>ジョイスティック</b>（左下）：左右と 下へ ころがる（パソコンは ← → ↓ / A D S）</li>
+    <li>⬆️ <b>ジャンプボタン</b>：押した ときだけ ぴょんと 跳ぶ。高く 上がりたいときは 連打（スペース・↑・W でも OK）</li>
+    <li>⬇️ 下に 強めの 重力が かかっているので、なにもしないと 下に 落ちていくよ</li>
+    <li>⭐ ほしは しかけの 先に あるよ。きらっと 光る かべは <b>かくし通路</b></li>
+    <li>🚀 <b>ジャンプ台</b>：のると 短い あいだ ふわっと ういて、かべを こえて 上下左右に うごける。ういている あいだは ほしを とれないよ</li>
+    <li>🟢 降りられるのは 緑の 丸が 出る 場所だけ。ピンクの × の 場所には 降りられないよ。閉じた へやからは ピンクの <b>一方通行ドア</b>で 出られる</li>
+    <li>🌀 光る 輪は <b>ワープ</b>の 入り口。めいろ3からは 輪が 3つに なって、どこに 出るかは おたのしみ</li>
+    <li>🚪 <b>金色の ドア</b>は ほしを 2つ あつめると 開くよ</li>
+    <li>⏸ 上の ⏸ で ひとやすみ（パソコンは Esc）。「あたらしい めいろにする」は ひとやすみの 中と、画面の いちばん 下に あるよ</li>
+  </ul>`
+});
+// ？ で あそびかたを 見ている あいだは 止めておく
+kbar.querySelector('[data-k="help"]').addEventListener("click", () => { if (startedAt !== null) pause(); });
+// 🔊 を おしたら BGM も いっしょに 止める・鳴らす
+kbar.querySelector('[data-k="sound"]').addEventListener("click", () => {
+  if (Kit.settings.sound) { beep(880, 0.12, 0); startBgm(); }
   else stopBgm();
 });
 // BGM は最初の操作（タップ・クリック・キー）のあとに鳴り始める
@@ -1542,6 +1602,10 @@ window.__korokoro = {
   get padArmed() { return padArmed; },
   get warpArmed() { return warpArmed; },
   get bgmPlaying() { return !!bgmTimer; },
+  get paused() { return paused; },
+  pause,
+  resume,
+  clock,
   startBgm,
   stopBgm,
   takenCount
