@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="robots" content="noindex, nofollow">
 <title>ころころ ほしの めいろ</title>
-<!-- アルモ（Meta AI）が つくった ゲーム（連絡帳 No.007〜No.013 の版7）。あそびばこに いれるときに ピスタが たしたのは、noindex と 🏠ボタンだけ -->
+<!-- アルモ（Meta AI）が つくった ゲーム（連絡帳 No.007〜No.014 の版8）。あそびばこに いれるときに ピスタが たしたのは、noindex と 🏠ボタンだけ -->
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -117,13 +117,11 @@
   <h1>ころころ ほしの めいろ</h1>
   <p class="sub">ジョイスティックで ころがして、ジャンプボタンで 上へ！ めいろは まいかい かわるよ。<br>ほしを 3つ あつめて、おつきさまの ゴールへ！</p>
 
-
   <div class="hud">
     <div class="pill" id="levelPill">めいろ 1</div>
     <div class="pill" id="starPill" aria-label="あつめた ほし"></div>
     <div class="pill" id="timePill">0.0 びょう</div>
   </div>
-
 
   <div class="board-wrap">
     <canvas id="game" aria-label="ころころ ほしの めいろ ゲーム画面"></canvas>
@@ -143,7 +141,6 @@
     </div>
   </div>
 
-
   <div class="controls">
     <div class="stick-base" id="stick" aria-label="ジョイスティック"><div class="stick-knob" id="knob"></div></div>
     <div class="buttons">
@@ -151,7 +148,6 @@
       <button id="soundBtn" type="button" class="sub-btn">おと：ON</button>
     </div>
   </div>
-
 
   <p class="howto">
     あそびかた：左下の ジョイスティックで 左右と 下へ ころがるよ。上へ 行くときは ジャンプボタン！<br>
@@ -168,10 +164,8 @@
     <button id="newBtn" type="button" class="new-btn-small">あたらしい めいろにする</button>
   </div>
 
-
 <script>
 "use strict";
-
 
 // ============================================================
 // めいろ作り（版7）
@@ -198,7 +192,6 @@ const FLOAT_MS = 3000;       // ふわっと浮いている時間（版6の5秒�
 const FLOAT_GRACE_MS = 1500; // 降りられない場所の上だったときの猶予
 const PAD_REACH = 4.8;       // 台から閉じたへやまで、浮く時間で届く距離の上限（マス）
 
-
 function mulberry32(seed) {
   let s = seed >>> 0;
   return function () {
@@ -210,9 +203,7 @@ function mulberry32(seed) {
   };
 }
 
-
 function edgeKey(a, b) { return a < b ? a + "-" + b : b + "-" + a; }
-
 
 function bfsCells(adj, start, blockedKey) {
   const dist = new Map([[start, 0]]);
@@ -232,7 +223,6 @@ function bfsCells(adj, start, blockedKey) {
   return { dist, parent };
 }
 
-
 function pathTo(parent, target) {
   const path = [];
   let cur = target;
@@ -242,7 +232,6 @@ function pathTo(parent, target) {
   }
   return path.reverse();
 }
-
 
 // スタートを根にした木で、各マスの「その先全部」の集まり。
 // スタートから星／ゴールへの道の辺を切ると、先側はちょうどこの集まりになる。
@@ -267,7 +256,6 @@ function subtreeSets(adj, parent, start) {
   }
   return sets;
 }
-
 
 // マス単位の移動先（しかけ込み）。disabled は止めるしかけ。
 // ジャンプ台からは、閉じたへやと「ふつうに歩ける場所」の
@@ -304,7 +292,6 @@ function levelNextCells(data, cell, starCount, disabled) {
   return nexts;
 }
 
-
 // しかけを1つ止めたらクリアできなくなるかまで含めて確かめる。
 // disabled: null（全部使える）/ "hidden" / "jump" / "warp" / "door"
 function verifyLevelData(data, disabled) {
@@ -324,7 +311,6 @@ function verifyLevelData(data, disabled) {
   }
   return false;
 }
-
 
 // 詰みがないか：たどり着けるどの状態（マス×星）からでも、
 // ゴール（星3つ）まで行けること。ワープの行き先がどれでも、
@@ -369,13 +355,11 @@ function verifyNoTrap(data) {
   return true;
 }
 
-
 function tryGenerate(n, rand, ringCount) {
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
   const id = (x, y) => y * n + x;
   const cx = (c) => c % n;
   const cy = (c) => Math.floor(c / n);
-
 
   // ふつうの迷路（全部のマスがつながっていて、道は1通りだけ）
   const adj = Array.from({ length: n * n }, () => []);
@@ -396,12 +380,10 @@ function tryGenerate(n, rand, ringCount) {
     stack.push(nb);
   }
 
-
   const start = 0;
   const { dist, parent } = bfsCells(adj, start, null);
   const subtrees = subtreeSets(adj, parent, start);
   const cells = Array.from({ length: n * n }, (_, i) => i);
-
 
   const farCells = cells.filter((c) => dist.get(c) >= n + 2);
   if (!farCells.length) return null;
@@ -409,7 +391,6 @@ function tryGenerate(n, rand, ringCount) {
   // 「しかけの先の小さな部屋」にしやすい
   const goalCands = farCells.filter((c) => subtrees.get(c).size <= 5);
   const goal = pick(goalCands.length ? goalCands : farCells);
-
 
   let starCands = cells.filter((c) => dist.get(c) >= 4 && c !== goal && subtrees.get(c).size <= 5);
   if (starCands.length < 6) {
@@ -425,7 +406,6 @@ function tryGenerate(n, rand, ringCount) {
     if (stars.length === 3) break;
   }
   if (stars.length < 3) return null;
-
 
   // 金色のドア：ゴールへの道の途中。ドアの先に星はあっても1つまでで、
   // 手前で星を2つ集められる場所（星2つで開けて、先へ行ける）
@@ -443,7 +423,6 @@ function tryGenerate(n, rand, ringCount) {
   const door = pick(doorOptions);
   const doorBeyond = subtrees.get(door[1]);
 
-
   // 星1つずつに、しかけを1つずつ割り当てる
   const kinds = ["hidden", "jump", "warp"];
   for (let i = kinds.length - 1; i > 0; i--) {
@@ -454,7 +433,6 @@ function tryGenerate(n, rand, ringCount) {
   const gateBeyond = {};
   const usedEdges = new Set([edgeKey(door[0], door[1])]);
   const occupied = new Set([start, goal, ...stars]);
-
 
   for (let k = 0; k < 3; k++) {
     const kind = kinds[k];
@@ -478,7 +456,6 @@ function tryGenerate(n, rand, ringCount) {
     gateBeyond[kind] = chosen.beyond;
     usedEdges.add(edgeKey(chosen.edge[0], chosen.edge[1]));
   }
-
 
   // ジャンプ台とワープの輪の置き場所（版7）。
   // 浮いて降りられる「ふつうに歩ける場所」は、スタートから
@@ -582,7 +559,6 @@ function tryGenerate(n, rand, ringCount) {
   }
   if (!pads || !rings) return null;
 
-
   const data = {
     n, adj, start, goal, stars, door,
     hidden: gates.hidden,
@@ -602,7 +578,6 @@ function tryGenerate(n, rand, ringCount) {
   return data;
 }
 
-
 function generateLevelData(levelNo, seed) {
   const rand = seed === undefined || seed === null ? Math.random : mulberry32(seed);
   const n = Math.min(7 + levelNo, 11);
@@ -613,7 +588,6 @@ function generateLevelData(levelNo, seed) {
   }
   return null;
 }
-
 
 // ============================================================
 // ゲーム本体
@@ -627,7 +601,6 @@ const overlay = document.getElementById("overlay");
 const clearMsg = document.getElementById("clearMsg");
 const toastEl = document.getElementById("toast");
 
-
 const ACCEL = 38;      // ジョイスティックの力（版5で速くした）
 const GRAVITY = 16;    // 下向きの重力（版7で強くした）
 const DAMP = 4.5;      // 転がりの抵抗
@@ -635,7 +608,6 @@ const MAX_SPEED = 7.2;
 const JUMP_IMPULSE = 7.4;  // ジャンプボタンを押した瞬間だけの跳び上がり。
                            // 押し続けても上へは行かず、高く上がるには連打する。
                            // 連打（1秒に3〜4回）で、どの縦の通路ものぼれる強さ。
-
 
 let level = 1;
 let data = null;
@@ -667,11 +639,9 @@ let lastGoalHintAt = -9;
 let padZoneSince = null;
 let warpZoneSince = null;
 
-
 function cellCenter(c) {
   return { x: (c % data.n) + 0.5, y: Math.floor(c / data.n) + 0.5 };
 }
-
 
 function edgeSegment(a, b) {
   const ca = cellCenter(a), cb = cellCenter(b);
@@ -682,7 +652,6 @@ function edgeSegment(a, b) {
   const y = Math.max(ca.y, cb.y) - 0.5;
   return { x1: ca.x - 0.5, y1: y, x2: ca.x + 0.5, y2: y };
 }
-
 
 function buildWalls() {
   walls = [];
@@ -719,13 +688,11 @@ function buildWalls() {
   );
 }
 
-
 function ballCell() {
   const x = Math.max(0, Math.min(data.n - 1, Math.floor(ball.x)));
   const y = Math.max(0, Math.min(data.n - 1, Math.floor(ball.y)));
   return y * data.n + x;
 }
-
 
 function solidSegments() {
   const segs = walls.slice();
@@ -736,7 +703,6 @@ function solidSegments() {
   // かくし通路の壁は通り抜けられるので入れない
   return segs;
 }
-
 
 function newGame(lv) {
   level = lv;
@@ -772,9 +738,7 @@ function newGame(lv) {
   showToast("ほしは しかけの先！ 上へは ジャンプ連打");
 }
 
-
 function takenCount() { return starsState.filter((s) => s.taken).length; }
-
 
 function updateHud() {
   levelPill.textContent = "めいろ " + level;
@@ -785,7 +749,6 @@ function updateHud() {
   starPill.innerHTML = html;
   timePill.textContent = elapsed.toFixed(1) + " びょう";
 }
-
 
 let audioCtx = null;
 function beep(freq, dur, delay, type) {
@@ -814,6 +777,86 @@ const sndDoor = () => { [659, 880, 1046].forEach((f, i) => beep(f, 0.22, i * 0.1
 const sndSecret = () => { beep(1174, 0.14, 0); beep(1567, 0.20, 0.08); };
 const sndHop = () => beep(587, 0.10, 0, "triangle");
 
+// BGM（版8で追加）。音のファイルは使わず、効果音と同じ
+// Web Audio で作る。夜空のめいろに合う、やさしい
+// オルゴール風の短いループ（32ステップ、約9.6秒）。
+// 音量は効果音（0.18）よりだいぶ小さくして、効果音が
+// ちゃんと聞こえるようにする。鳴らし始めは最初の操作の
+// あと（ブラウザの決まり）。何回呼ばれても二重に鳴らない
+// よう、タイマーが動いているあいだは新しく始めない。
+// ゴールや「あたらしい めいろ」でも BGM は止めず、そのまま
+// 1つだけ鳴り続ける。「おと：OFF」で止まり、ON で再開する。
+const BGM_STEP_SEC = 0.30;
+const BGM_MELODY = [ // 0 は休符（MIDIの音の高さ）
+  76, 0, 79, 0, 81, 0, 79, 76,
+  74, 0, 76, 0, 72, 0, 74, 0,
+  77, 0, 81, 0, 79, 0, 76, 74,
+  72, 0, 74, 76, 79, 0, 0, 0
+];
+const BGM_BASS = [48, 45, 41, 43]; // 小節ごとの低い音
+const BGM_CHORDS = [ // 小節ごとのやわらかい和音
+  [60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]
+];
+let bgmTimer = null;
+let bgmGain = null;
+let bgmStep = 0;
+let bgmNextTime = 0;
+function bgmNote(midi, t0, dur, vol, type) {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), t0);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(bgmGain);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+function scheduleBgm() {
+  if (!audioCtx || !bgmGain) return;
+  // 画面が見えていないあいだに遅れていたら、たまった分を
+  // 一気に鳴らさず、いまの時刻から仕切り直す
+  if (bgmNextTime < audioCtx.currentTime - 0.1) {
+    bgmNextTime = audioCtx.currentTime + 0.05;
+  }
+  while (bgmNextTime < audioCtx.currentTime + 0.35) {
+    const step = bgmStep;
+    const bar = Math.floor(step / 8);
+    const inBar = step % 8;
+    const melody = BGM_MELODY[step];
+    if (melody) bgmNote(melody, bgmNextTime, 0.55, 0.05, "sine");
+    if (inBar === 0) {
+      bgmNote(BGM_BASS[bar], bgmNextTime, 1.6, 0.045, "triangle");
+      for (const note of BGM_CHORDS[bar]) {
+        bgmNote(note, bgmNextTime, 2.3, 0.016, "sine");
+      }
+    }
+    if (inBar === 4) bgmNote(BGM_BASS[bar] + 7, bgmNextTime, 1.2, 0.032, "triangle");
+    bgmStep = (step + 1) % BGM_MELODY.length;
+    bgmNextTime += BGM_STEP_SEC;
+  }
+}
+function startBgm() {
+  if (!soundOn || bgmTimer) return; // 二重に鳴らさない
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    bgmGain = audioCtx.createGain();
+    bgmGain.gain.setValueAtTime(1, audioCtx.currentTime);
+    bgmGain.connect(audioCtx.destination);
+    bgmNextTime = audioCtx.currentTime + 0.05;
+    scheduleBgm();
+    bgmTimer = setInterval(scheduleBgm, 120);
+  } catch (e) { /* おとが でなくても ゲームは つづく */ }
+}
+function stopBgm() {
+  if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  if (bgmGain) {
+    // すでに予約した音も含めて、すぐに止める
+    try { bgmGain.disconnect(); } catch (e) { /* そのまま */ }
+    bgmGain = null;
+  }
+}
 
 function showToast(msg) {
   toastEl.textContent = msg;
@@ -822,7 +865,6 @@ function showToast(msg) {
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
 }
 
-
 function burst(x, y, color, count) {
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -830,7 +872,6 @@ function burst(x, y, color, count) {
     particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.6, life: 1, color, size: 0.05 + Math.random() * 0.07 });
   }
 }
-
 
 function collide() {
   const half = 0.085;
@@ -856,7 +897,6 @@ function collide() {
   }
 }
 
-
 function inputVector(floating) {
   // ふつうは上への移動はジャンプボタンだけ。浮いているあいだは
   // ジョイスティックやキーでも上下左右に自由に動ける。
@@ -870,14 +910,12 @@ function inputVector(floating) {
   return { x, y };
 }
 
-
 // いまの場所に降りられるか。降りられるのは「ふつうに歩ける
 // 場所（スタート側）」と「星のある閉じたへや」だけ。
 function canLandHere() {
   const cell = ballCell();
   return landingSet.has(cell) || jumpRoomSet.has(cell);
 }
-
 
 // ジャンプボタンを押した瞬間だけ：ぴょんと跳ぶ。
 // 押し続けても上へは行かない。高く上がりたいときは連打する
@@ -891,13 +929,10 @@ function pressJump() {
   burst(ball.x, ball.y + ball.r, "#fff3c4", 6);
 }
 
-
 const FLOAT_SPEED = 4.0; // 浮いているあいだの速さ（マス/秒）
-
 
 function step(dt, now) {
   if (cleared || !data) return;
-
 
   // 浮く時間が終わったら、降りられる場所ならその場に降りる
   // （壁に重なっていたら押し出される）。降りられない場所の
@@ -926,7 +961,6 @@ function step(dt, now) {
       showToast("降りられない場所だったので、ジャンプ台にもどったよ");
     }
   }
-
 
   const input = inputVector(floating);
   if (floating) {
@@ -960,7 +994,6 @@ function step(dt, now) {
     collide();
   }
 
-
   const speedNow = Math.hypot(ball.vx, ball.vy);
   if (speedNow > 0.4) {
     if (startedAt === null) startedAt = now;
@@ -968,7 +1001,6 @@ function step(dt, now) {
     if (trail.length > 32) trail.shift();
   }
   if (startedAt !== null) elapsed = (now - startedAt) / 1000;
-
 
   if (!floating) {
     // ジャンプ台：乗るとふわっと浮く（台の上で止まっていても、くり返し浮かない）
@@ -996,7 +1028,6 @@ function step(dt, now) {
     } else {
       padZoneSince = null;
     }
-
 
     // ワープの輪（輪の上で止まっていても、往復しない）。
     // 輪が3つのときは、行き先はほかの輪のどれかランダム。
@@ -1026,7 +1057,6 @@ function step(dt, now) {
     }
   }
 
-
   // かくし通路（浮いているあいだは見つけたことにならない）
   if (!floating && !hiddenFound) {
     const seg = edgeSegment(data.hidden[0], data.hidden[1]);
@@ -1039,7 +1069,6 @@ function step(dt, now) {
       showToast("かくし通路 みつけた！");
     }
   }
-
 
   // ほし（浮いているあいだは取れない。降りてから取ろう）
   for (const s of starsState) {
@@ -1061,7 +1090,6 @@ function step(dt, now) {
     }
   }
 
-
   // ゴール（浮いているあいだはゴールにならない）
   const goalPos = cellCenter(data.goal);
   if (!floating && Math.hypot(ball.x - goalPos.x, ball.y - goalPos.y) < 0.45) {
@@ -1082,7 +1110,6 @@ function step(dt, now) {
   timePill.textContent = elapsed.toFixed(1) + " びょう";
 }
 
-
 function resize() {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1090,7 +1117,6 @@ function resize() {
   canvas.height = Math.round(rect.height * dpr);
 }
 window.addEventListener("resize", resize);
-
 
 function drawStar(cx, cy, r, rot, color) {
   ctx.beginPath();
@@ -1105,7 +1131,6 @@ function drawStar(cx, cy, r, rot, color) {
   ctx.fill();
 }
 
-
 function drawWallSegment(seg, cell, color, widthScale, alpha) {
   ctx.save();
   ctx.globalAlpha = alpha === undefined ? 1 : alpha;
@@ -1119,14 +1144,12 @@ function drawWallSegment(seg, cell, color, widthScale, alpha) {
   ctx.restore();
 }
 
-
 function draw(now) {
   if (!data) return;
   const W = canvas.width, H = canvas.height;
   const cell = W / data.n;
   const X = (v) => v * cell;
   const Y = (v) => v * (H / data.n);
-
 
   const grad = ctx.createLinearGradient(0, 0, 0, H);
   grad.addColorStop(0, "#33316e");
@@ -1146,7 +1169,6 @@ function draw(now) {
     ctx.beginPath(); ctx.arc(sx, sy, Math.max(1, cell * 0.02), 0, Math.PI * 2); ctx.fill();
   }
 
-
   // ワープの輪
   const ringColors = ["#c39bff", "#7de8ff", "#ff9dd2"];
   data.rings.forEach((ringCell, idx) => {
@@ -1165,7 +1187,6 @@ function draw(now) {
     ctx.restore();
   });
   ctx.globalAlpha = 1;
-
 
   // ジャンプ台（乗るとふわっと浮く）。浮いているあいだは、
   // 降りられないマスをピンクに、閉じたへやを緑に色づけして、
@@ -1234,7 +1255,6 @@ function draw(now) {
     ctx.restore();
   }
 
-
   // ゴール（おつきさま）
   const goalPos = cellCenter(data.goal);
   const open = takenCount() === 3;
@@ -1259,7 +1279,6 @@ function draw(now) {
     ctx.fillText(String(3 - takenCount()), X(goalPos.x), Y(goalPos.y) + cell * 0.02);
   }
 
-
   // ほし
   for (const s of starsState) {
     if (s.taken) continue;
@@ -1270,7 +1289,6 @@ function draw(now) {
     drawStar(X(s.x), Y(s.y) + bob, cell * 0.30, Math.sin(now / 600 + s.phase) * 0.18, "#ffd95e");
     ctx.restore();
   }
-
 
   // ふつうの壁＋ジャンプ／ワープの部屋の壁
   ctx.lineCap = "round";
@@ -1306,7 +1324,6 @@ function draw(now) {
     ctx.restore();
   }
 
-
   // かくし通路（ふつうの壁に見えるけど、きらっと光る）
   const hiddenSeg = edgeSegment(data.hidden[0], data.hidden[1]);
   drawWallSegment(hiddenSeg, cell, "#63d6ae", 0.17, hiddenFound ? 0.4 : 1);
@@ -1319,7 +1336,6 @@ function draw(now) {
     drawStar(sx, sy, cell * 0.075, now / 700, "#eafff5");
     ctx.restore();
   }
-
 
   // 金色のドア（ほし2つで開く）
   const doorSeg = edgeSegment(data.door[0], data.door[1]);
@@ -1336,7 +1352,6 @@ function draw(now) {
     ctx.fillText("2", mx, my + cell * 0.02);
   }
 
-
   // きらきらのあと
   for (const t of trail) {
     ctx.beginPath();
@@ -1344,7 +1359,6 @@ function draw(now) {
     ctx.fillStyle = "rgba(255,190,190," + (0.20 * t.life) + ")";
     ctx.fill();
   }
-
 
   // たま（ジャンプ中は大きくなる）
   const bx = X(ball.x), by = Y(ball.y);
@@ -1382,11 +1396,9 @@ function draw(now) {
     ctx.fill();
   }
 
-
   for (const p of particles) {
     drawStar(X(p.x), Y(p.y), cell * p.size * p.life + 1, p.life * 3, p.color);
   }
-
 
   // ふわっと浮いている残り時間のバー（猶予中はピンク）
   if (floating) {
@@ -1402,7 +1414,6 @@ function draw(now) {
     if (frac > 0.02) ctx.fillRect(bx0, by0, bw * frac, bh);
   }
 }
-
 
 let prev = performance.now();
 function loop(now) {
@@ -1420,7 +1431,6 @@ function loop(now) {
   draw(now);
   requestAnimationFrame(loop);
 }
-
 
 // ジョイスティック
 const stick = document.getElementById("stick");
@@ -1453,7 +1463,6 @@ stick.addEventListener("pointermove", (e) => { if (e.pointerId === stickId) stic
 stick.addEventListener("pointerup", stickEnd);
 stick.addEventListener("pointercancel", stickEnd);
 
-
 window.addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1464,7 +1473,6 @@ window.addEventListener("keyup", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
   keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false;
 });
-
 
 const jumpBtn = document.getElementById("jumpBtn");
 function jumpBtnDown(e) {
@@ -1484,7 +1492,6 @@ jumpBtn.addEventListener("pointercancel", jumpBtnUp);
 jumpBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 jumpBtn.addEventListener("click", (e) => { e.preventDefault(); jumpBtn.blur(); });
 
-
 // 「あたらしい めいろ」は押し間違い防止に確認画面を出す
 const confirmOverlay = document.getElementById("confirmOverlay");
 document.getElementById("newBtn").addEventListener("click", () => {
@@ -1502,14 +1509,16 @@ const soundBtn = document.getElementById("soundBtn");
 soundBtn.addEventListener("click", () => {
   soundOn = !soundOn;
   soundBtn.textContent = "おと：" + (soundOn ? "ON" : "OFF");
-  if (soundOn) beep(880, 0.12, 0);
+  if (soundOn) { beep(880, 0.12, 0); startBgm(); }
+  else stopBgm();
 });
-
+// BGM は最初の操作（タップ・クリック・キー）のあとに鳴り始める
+window.addEventListener("pointerdown", startBgm);
+window.addEventListener("keydown", startBgm);
 
 newGame(1);
 resize();
 requestAnimationFrame(loop);
-
 
 // 確認用（ピスタの自動テスト向け）
 window.__korokoro = {
@@ -1532,6 +1541,9 @@ window.__korokoro = {
   get starsState() { return starsState; },
   get padArmed() { return padArmed; },
   get warpArmed() { return warpArmed; },
+  get bgmPlaying() { return !!bgmTimer; },
+  startBgm,
+  stopBgm,
   takenCount
 };
 </script>
