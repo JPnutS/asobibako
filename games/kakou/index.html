@@ -4,15 +4,11 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>写真加工</title>
-<meta name="theme-color" content="#1f2328">
-<link rel="manifest" href="../../manifest.webmanifest">
-<link rel="icon" href="../../icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="../../../common/kit.css">
-<link rel="stylesheet" href="../../style.css">
+<title>しゃしん かこう</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../../common/kit.css">
 <style>
-  .k-wrap { max-width: 1000px; }
+  .k-wrap { max-width: 1000px; margin: 0 auto; padding: 14px max(14px, env(safe-area-inset-left, 0px)) 40px; }
   .drop { border: 1.5px dashed var(--muted); border-radius: 18px; padding: 36px 18px; text-align: center; background: var(--card); display: grid; gap: 12px; justify-items: center; }
   .drop .ico { font-size: 2.4rem; }
   .drop .k-row { justify-content: center; }
@@ -33,12 +29,12 @@
   .tabs button span { display: block; font-size: 1.15rem; }
   .tabs button[aria-pressed="true"] { background: var(--card); box-shadow: var(--shadow); font-weight: 700; }
   .pane { display: grid; gap: 10px; }
-  .row { display: grid; grid-template-columns: 5.2em 1fr 2.6em; gap: 10px; align-items: center; font-size: .9rem; }
+  .row { display: grid; grid-template-columns: 6.6em 1fr 2.4em; white-space: nowrap; gap: 10px; align-items: center; font-size: .9rem; }
   .row input[type=range] { width: 100%; accent-color: var(--ink); }
   .row .k-num { text-align: right; font-size: .85rem; color: var(--muted); }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg .k-chip { min-height: 36px; padding: 4px 12px; font-size: .88rem; }
-  .sws { display: flex; gap: 8px; flex-wrap: wrap; padding-left: 6.2em; }
+  .sws { display: flex; gap: 8px; flex-wrap: wrap; padding-left: 7.6em; }
   .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--card); outline: 1px solid var(--line); cursor: pointer; padding: 0; }
   .sw[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -56,11 +52,11 @@
 <main class="k-wrap">
   <section class="drop" id="drop">
     <span class="ico">📸</span>
-    <b style="font-size:1.2rem">写真を加工する</b>
-    <span class="k-muted" style="font-size:.92rem">目を大きく・輪郭をほっそり・美肌・メイク、<br>顔に合わせて動くスタンプ、シールや文字、フィルター。<br>写真はこの端末の中だけで処理し、どこにも送信しません。</span>
+    <b style="font-size:1.3rem">しゃしんを かこうしよう</b>
+    <span class="k-muted" style="font-size:.92rem">目を 大きく・りんかくを ほっそり・びはだ・メイク、<br>かおに あわせて うごく スタンプ、シールや もじ、フィルター。<br>しゃしんは この たんまつの 中だけで つかい、どこにも おくりません。</span>
     <div class="k-row">
-      <label class="k-btn is-sun">写真を選ぶ<input type="file" id="file" accept="image/*" hidden></label>
-      <label class="k-btn">カメラで撮る<input type="file" id="cam" accept="image/*" capture="user" hidden></label>
+      <label class="k-btn is-sun">しゃしんを えらぶ<input type="file" id="file" accept="image/*" hidden></label>
+      <label class="k-btn">カメラで とる<input type="file" id="cam" accept="image/*" capture="user" hidden></label>
     </div>
   </section>
 
@@ -68,7 +64,7 @@
     <div class="k-stack view">
       <div class="stage-wrap" id="wrap">
         <div class="stage" id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
-        <button class="cmp" id="cmp">押して くらべる</button>
+        <button class="cmp" id="cmp">おして くらべる</button>
         <div class="busy" id="busy" hidden></div>
       </div>
       <p class="hint" id="hint"></p>
@@ -78,26 +74,27 @@
       <div class="tabs" id="tabs"></div>
       <div class="k-card pane" id="pane"></div>
       <div class="acts">
-        <button class="k-btn is-sun wide" id="save">画像で保存</button>
-        <button class="k-btn is-small" id="share">共有</button>
+        <button class="k-btn is-sun wide" id="save">ほぞんする</button>
+        <button class="k-btn is-small" id="share">おくる</button>
         <button class="k-btn is-small" id="copy">コピー</button>
-        <button class="k-btn is-small wide" id="other">別の写真を開く</button>
+        <button class="k-btn is-small wide" id="other">ほかの しゃしんに する</button>
       </div>
     </div>
   </section>
 </main>
 
-<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script src="../../common/kit.js"></script>
 <script type="module">
 'use strict';
-Kit.bar({ id: 'kakou', title: '写真加工', help: `
-  <p><b>かお</b>：目を大きく、輪郭をほっそり、小顔、あご・鼻・口の形を変えられます。写っている顔が何人でも、全員にかかります。</p>
-  <p><b>はだ</b>：美肌（なめらかに）、明るい肌、リップ、チーク。</p>
-  <p><b>スタンプ</b>：ねこ耳やサングラスなど。顔の位置と向きに合わせて自動で付きます。</p>
-  <p><b>シール</b>：好きな所に貼れます。ドラッグで移動、右下の○で大きさと向き、左上の×で消します。2本指でも大きさと向きを変えられます。文字も入れられます。</p>
-  <p><b>フィルター</b>：写真全体の色合いと明るさ。</p>
-  <p>写真の右下の「押して くらべる」を押している間は、元の写真が見えます。</p>
-  <p>写真はこの端末の中だけで処理します。初回だけ顔を見つけるAI（約17MB）を読み込むので、ネットにつないで使ってください。</p>` });
+Kit.bar({ id: 'kakou', title: '📸 しゃしん かこう', help: `
+  <p><b>かお</b>：目を 大きく、りんかくを ほっそり、小がお、あご・はな・口の かたちを かえられるよ。うつっている かおが なん人でも、みんなに かかるよ。</p>
+  <p>かおが 見つからなかった ときは「＋ かおを ふやす」を おして、しゃしんの かおを タップしてね。もう いちど さがすよ。</p>
+  <p><b>はだ</b>：びはだ（つるつるに）、あかるい はだ、リップ、チーク。</p>
+  <p><b>スタンプ</b>：ねこの みみや サングラスなど。かおの ばしょと むきに あわせて つくよ。</p>
+  <p><b>シール</b>：すきな ところに はれるよ。ドラッグで うごかす、右下の ○で 大きさと むき、左上の ×で けす。2本ゆびでも 大きさと むきを かえられるよ。もじも 入れられるよ。</p>
+  <p><b>フィルター</b>：しゃしん ぜんたいの いろあい。</p>
+  <p>右下の「おして くらべる」を おしている あいだは、もとの しゃしんが 見えるよ。</p>
+  <p>はじめて つかう ときだけ、かおを 見つける AI（やく17MB）を よみこむので、ネットに つないで つかってね。</p>` });
 
 const $ = id => document.getElementById(id);
 const MAXSIDE = 1600, MAXOPS = 96;
@@ -106,7 +103,7 @@ const src = document.createElement('canvas');      // 元の写真（作業サ�
 const skin = document.createElement('canvas');     // 肌の所 = 白（美肌・明るい肌をかける場所）
 const mk = document.createElement('canvas');       // メイク（リップ・チーク）
 const glc = $('gl'), ov = $('ov'), og = ov.getContext('2d');
-let stickers = [], sel = -1;
+let stickers = [], sel = -1, addMode = false;
 
 const DEF = { eye: 0, slim: 0, small: 0, chin: 0, nose: 0, mouth: 0, smooth: 0, white: 0, lip: 0, lipC: '#d8475e', blush: 0, blushC: '#f28b9b', filter: 'none', fstr: 100, bright: 0, stamp: 'none' };
 const S = Object.assign({}, DEF, Kit.store.get('kakou:s', {}));
@@ -229,7 +226,7 @@ const FILTERS = [
   ['cool', 'すっきり', [.03, 1.05, .95, -.6, '#a8d8ff', .25, .1, 0]],
   ['film', 'フィルム', [0, .95, .8, .45, '#e8c48a', .3, .6, .35]],
   ['vivid', 'くっきり', [0, 1.15, 1.25, 0, '#808080', 0, 0, .15]],
-  ['mono', 'モノクロ', [0, 1.15, 0, 0, '#808080', 0, .15, .3]],
+  ['mono', 'しろくろ', [0, 1.15, 0, 0, '#808080', 0, .15, .3]],
   ['sepia', 'セピア', [.02, 1, .15, .5, '#c89a62', .55, .3, .35]],
 ];
 let ops = [], opsDirty = true, bypass = false;
@@ -503,6 +500,12 @@ function drawOverlay(g, ui) {
   g.clearRect(0, 0, W, H);
   if (bypass) return;
   if (S.stamp !== 'none' && FS_STAMPS[S.stamp]) for (const lm of faces) drawFaceStamp(g, S.stamp, lm);
+  if (ui && addMode) {   // 見つかっている かおを 線で しめす
+    const k = 1 / dispScale();
+    g.save(); g.lineWidth = 3 * k; g.strokeStyle = '#7cf0a0'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 4 * k; g.setLineDash([8 * k, 6 * k]);
+    for (const lm of faces) { g.beginPath(); OVAL.forEach((i, j) => g[j ? 'lineTo' : 'moveTo'](lm[i].x, lm[i].y)); g.closePath(); g.stroke(); }
+    g.restore();
+  }
   stickers.forEach(o => drawSticker(g, o));
   if (ui && tab === 'sticker' && stickers[sel]) {
     const o = stickers[sel], h = handles(o), k = 1 / dispScale();
@@ -536,6 +539,7 @@ function hit(p) {
   return -1;
 }
 ov.addEventListener('pointerdown', e => {
+  if (addMode && tab !== 'sticker') { tapFace(ipos(e)); return; }
   ov.setPointerCapture(e.pointerId);
   const p = ipos(e); pts.set(e.pointerId, p);
   if (pts.size === 2 && stickers[sel]) {
@@ -568,20 +572,20 @@ const up = e => { pts.delete(e.pointerId); if (!pts.size) act = null; else if (a
 ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
 
 /* ---------- 操作パネル ---------- */
-const TABS = [['face', '😊', 'かお'], ['skin', '💄', 'はだ'], ['stamp', '🐱', 'スタンプ'], ['sticker', '⭐', 'シール'], ['filter', '🎨', 'フィルター']];
+const TABS = [['face', '😊', 'かお'], ['skin', '💄', 'はだ'], ['stamp', '🐱', 'スタンプ'], ['sticker', '⭐', 'シール'], ['filter', '🎨', 'いろ']];
 const SLIDERS = {
-  face: [['eye', '目を大きく', 0, 100], ['slim', '輪郭', 0, 100], ['small', '小顔', 0, 100], ['chin', 'あご', -50, 50], ['nose', '鼻をほそく', 0, 100], ['mouth', '口の大きさ', -50, 50]],
-  skin: [['smooth', '美肌', 0, 100], ['white', '明るい肌', 0, 100], ['lip', 'リップ', 0, 100], ['blush', 'チーク', 0, 100]],
+  face: [['eye', '目を 大きく', 0, 100], ['slim', 'りんかく', 0, 100], ['small', '小がお', 0, 100], ['chin', 'あご', -50, 50], ['nose', 'はなを ほそく', 0, 100], ['mouth', '口の 大きさ', -50, 50]],
+  skin: [['smooth', 'びはだ', 0, 100], ['white', 'あかるい はだ', 0, 100], ['lip', 'リップ', 0, 100], ['blush', 'チーク', 0, 100]],
 };
 const LIP_COLS = ['#d8475e', '#f06b7e', '#c2453b', '#e8806a', '#a63a5c'];
 const BLUSH_COLS = ['#f28b9b', '#ff9e7a', '#f5a3c7', '#e07a7a'];
 const MAKEUP = new Set(['lip', 'blush', 'lipC', 'blushC']);
 const HINTS = {
-  face: '動かすと、写っている顔ぜんぶに かかります。',
-  skin: '美肌は顔の肌だけを なめらかにします（目・まゆ・口は そのまま）。',
-  stamp: '顔の位置と向きに合わせて付きます。',
-  sticker: '選んで貼ったら、ドラッグで移動。右下の○で大きさと向き、×で消します。',
-  filter: '写真全体の色合いです。',
+  face: 'うごかすと、うつっている かお みんなに かかるよ。',
+  skin: 'びはだは かおの はだだけを つるつるに するよ（目・まゆ・口は そのまま）。',
+  stamp: 'かおの ばしょと むきに あわせて つくよ。',
+  sticker: 'えらんで はったら、ドラッグで うごかす。右下の ○で 大きさと むき、×で けす。',
+  filter: 'しゃしん ぜんたいの いろあいだよ。',
 };
 function renderTabs() {
   $('tabs').innerHTML = '';
@@ -590,7 +594,8 @@ function renderTabs() {
     b.onclick = () => { tab = k; renderTabs(); renderPane(); render(); };
     $('tabs').appendChild(b);
   });
-  $('wrap').classList.toggle('stickering', tab === 'sticker');
+  if (tab === 'sticker' || tab === 'filter') addMode = false;
+  $('wrap').classList.toggle('stickering', tab === 'sticker' || addMode);
 }
 function slider([k, label, mn, mx]) {
   const r = Kit.el(`<div class="row"><span>${label}</span><input type="range" min="${mn}" max="${mx}" value="${S[k]}"><span class="k-num">${S[k]}</span></div>`);
@@ -605,7 +610,7 @@ function slider([k, label, mn, mx]) {
 function swatches(key, cols) {
   const box = Kit.el('<div class="sws"></div>');
   cols.forEach(c => {
-    const b = Kit.el(`<button class="sw" style="background:${c}" aria-pressed="${S[key] === c}" aria-label="色"></button>`);
+    const b = Kit.el(`<button class="sw" style="background:${c}" aria-pressed="${S[key] === c}" aria-label="いろ"></button>`);
     b.onclick = () => { S[key] = c; saveS(); paintMakeup(); render(); box.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', x === b)); };
     box.appendChild(b);
   });
@@ -620,7 +625,13 @@ function renderPane() {
   const p = $('pane'); p.innerHTML = '';
   $('hint').textContent = HINTS[tab];
   const noFace = !faces.length && (tab === 'face' || tab === 'skin' || tab === 'stamp');
-  if (noFace) p.appendChild(Kit.el(`<p class="hint" style="color:var(--berry)">${faceState === 'loading' ? '顔を さがしています…' : faceState === 'error' ? '顔を見つけるAIを読み込めませんでした。ネットにつないで、写真を開き直してください。' : 'この写真では顔が見つかりませんでした。正面に近い、明るい写真だと見つかりやすいです。'}</p>`));
+  if (noFace) p.appendChild(Kit.el(`<p class="hint" style="color:var(--berry)">${faceState === 'loading' ? 'かおを さがしているよ…' : faceState === 'error' ? 'かおを 見つける AIを よみこめなかったよ。ネットに つないで、しゃしんを えらびなおしてね。' : 'かおが 見つからなかったよ。下の「＋ かおを ふやす」を おして、かおを タップしてみてね。'}</p>`));
+  if ((tab === 'face' || tab === 'skin' || tab === 'stamp') && faceState !== 'loading' && faceState !== 'error') {
+    const r = Kit.el(`<div class="seg"><button class="k-chip" aria-pressed="${addMode}">${addMode ? '✓ おわる' : '＋ かおを ふやす'}</button></div>`);
+    r.querySelector('button').onclick = () => { addMode = !addMode; renderTabs(); renderPane(); render(); };
+    if (addMode) r.appendChild(Kit.el('<p class="hint" style="width:100%">しゃしんの かおを タップしてね。見つかった かおには みどりの 線が つくよ。線の 中を タップすると その かおを はずせるよ。</p>'));
+    p.appendChild(r);
+  }
   if (tab === 'face' || tab === 'skin') {
     SLIDERS[tab].forEach(d => {
       p.appendChild(slider(d));
@@ -658,22 +669,22 @@ function renderPane() {
       g.appendChild(b);
     });
     p.appendChild(g);
-    p.appendChild(Kit.el('<span class="k-label">文字</span>'));
-    const t = Kit.el('<div class="txtrow"><input type="text" maxlength="30" placeholder="文字を入れる"><button class="k-btn is-small">貼る</button></div>');
+    p.appendChild(Kit.el('<span class="k-label">もじ</span>'));
+    const t = Kit.el('<div class="txtrow"><input type="text" maxlength="30" placeholder="もじを 入れる"><button class="k-btn is-small">はる</button></div>');
     const ti = t.querySelector('input');
     const go = () => { const v = ti.value.trim(); if (!v) { ti.focus(); return; } addSticker('text', v); ti.value = ''; ti.blur(); };
     t.querySelector('button').onclick = go; ti.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
     p.appendChild(t);
     const sw = Kit.el('<div class="sws" style="padding-left:0"></div>');
     TEXT_COLS.forEach(c => {
-      const b = Kit.el(`<button class="sw" style="background:${c}" aria-pressed="${textCol === c}" aria-label="文字の色"></button>`);
+      const b = Kit.el(`<button class="sw" style="background:${c}" aria-pressed="${textCol === c}" aria-label="もじの いろ"></button>`);
       b.onclick = () => { textCol = c; sw.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', x === b)); const o = stickers[sel]; if (o && o.k === 'text') { o.c = c; render(); } };
       sw.appendChild(b);
     });
     p.appendChild(sw);
     if (stickers.length) {
-      const r = Kit.el('<div class="seg"><button class="k-chip">シールを全部消す</button></div>');
-      r.querySelector('button').onclick = async () => { if (await Kit.ask('貼ったシールと文字を全部消しますか？', '消す', 'やめる')) { stickers = []; sel = -1; renderPane(); render(); } };
+      const r = Kit.el('<div class="seg"><button class="k-chip">シールを ぜんぶ けす</button></div>');
+      r.querySelector('button').onclick = async () => { if (await Kit.ask('はった シールと もじを ぜんぶ けす？', 'けす', 'やめる')) { stickers = []; sel = -1; renderPane(); render(); } };
       p.appendChild(r);
     }
   }
@@ -685,8 +696,8 @@ function renderPane() {
       g.appendChild(b);
     });
     p.appendChild(g);
-    p.appendChild(slider(['fstr', 'フィルターの強さ', 0, 100]));
-    p.appendChild(slider(['bright', '明るさ', -50, 50]));
+    p.appendChild(slider(['fstr', 'つよさ', 0, 100]));
+    p.appendChild(slider(['bright', 'あかるさ', -50, 50]));
   }
 }
 function applyAll() { saveS(); opsDirty = true; paintMakeup(); renderPane(); render(); }
@@ -697,7 +708,7 @@ function busy(msg, sub = '') { $('busy').hidden = !msg; $('busy').innerHTML = ms
 function ensureLmk() {
   if (lmk) return Promise.resolve(lmk);
   if (lmkLoading) return lmkLoading;
-  const base = new URL('../../vendor/mediapipe/', location.href).href;
+  const base = new URL('../../tools/vendor/mediapipe/', location.href).href;
   lmkLoading = (async () => {
     const { FilesetResolver, FaceLandmarker } = await import(base + 'vision_bundle.mjs');
     const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
@@ -708,9 +719,54 @@ function ensureLmk() {
   })().catch(e => { lmkLoading = null; throw e; });
   return lmkLoading;
 }
+/* タップした ところの まわりを 切りだして、大きくしたり かたむけたりして もう いちど さがす */
+function inside(p, lm) {
+  let c = false;
+  for (let i = 0, j = OVAL.length - 1; i < OVAL.length; j = i++) {
+    const a = lm[OVAL[i]], b = lm[OVAL[j]];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+let tapping = false;
+async function tapFace(p) {
+  if (tapping) return;
+  const hitI = faces.findIndex(lm => inside(p, lm));
+  if (hitI >= 0) {
+    if (await Kit.ask('この かおを はずす？', 'はずす', 'やめる')) { faces.splice(hitI, 1); refreshFaces(); }
+    return;
+  }
+  tapping = true;
+  busy('かおを さがしているよ…');
+  await new Promise(r => setTimeout(r, 30));
+  let found = null;
+  try {
+    const l = await ensureLmk();
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+    const m = Math.min(W, H);
+    outer: for (const a of [0, -.4, .4, -Math.PI / 2, Math.PI / 2, -.8, .8, Math.PI]) {
+      for (const sz of [.22, .35, .13, .55, .8, 1.1]) {
+        const side = m * sz;
+        g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+        g.translate(N / 2, N / 2); g.rotate(a); g.scale(N / side, N / side); g.translate(-p.x, -p.y);
+        g.drawImage(src, 0, 0);
+        const res = l.detect(c);
+        const ca = Math.cos(-a), sa = Math.sin(-a);
+        for (const f of res.faceLandmarks || []) {
+          const lm = f.map(q => { const x = (q.x * N - N / 2) * side / N, y = (q.y * N - N / 2) * side / N; return { x: x * ca - y * sa + p.x, y: x * sa + y * ca + p.y }; });
+          if (inside(p, lm) || D(lm[4], p) < D(lm[234], lm[454]) * .8) { found = lm; break outer; }
+        }
+      }
+    }
+  } catch (e) { console.error(e); }
+  busy(''); tapping = false;
+  if (found) { faces.push(found); refreshFaces(); Kit.sfx('pop'); Kit.toast('かおが 見つかったよ！'); }
+  else Kit.toast('ごめんね、ここでは かおが 見つからなかったよ。目と 口が 見える かおで ためしてね', 3500);
+}
+function refreshFaces() { paintSkin(); paintMakeup(); opsDirty = true; renderPane(); render(); }
 async function findFaces() {
   faceState = 'loading'; renderPane();
-  busy('顔を さがしています…', lmk ? '' : '初回は顔を見つけるAI（約17MB）を読み込みます。2回目からはすぐです。');
+  busy('かおを さがしているよ…', lmk ? '' : 'はじめてだけ、かおを 見つける AI（やく17MB）を よみこむよ。つぎからは すぐだよ。');
   try {
     const l = await ensureLmk();
     await new Promise(r => setTimeout(r, 30));
@@ -719,26 +775,26 @@ async function findFaces() {
     faceState = 'done';
   } catch (e) {
     console.error(e); faces = []; faceState = 'error';
-    Kit.toast('顔を見つけるAIを読み込めませんでした。シールとフィルターは使えます。', 4000);
+    Kit.toast('かおを 見つける AIを よみこめなかったよ。シールと いろは つかえるよ。', 4000);
   }
   busy('');
   paintSkin(); paintMakeup(); opsDirty = true;
-  if (faceState === 'done') Kit.toast(faces.length ? (faces.length > 1 ? `顔が ${faces.length}人 見つかりました` : '顔が見つかりました') : '顔が見つかりませんでした');
+  if (faceState === 'done') Kit.toast(faces.length ? (faces.length > 1 ? `かおが ${faces.length}人 見つかったよ` : 'かおが 見つかったよ') : 'かおが 見つからなかったよ');
   renderPane(); render();
 }
 async function load(f) {
-  if (!f || !f.type.startsWith('image/')) { Kit.toast('画像ファイルを選んでください'); return; }
+  if (!f || !f.type.startsWith('image/')) { Kit.toast('しゃしんを えらんでね'); return; }
   name = (f.name || 'photo').replace(/\.[^.]+$/, '');
   let bmp;
   try { bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
-  catch (e) { Kit.toast('この画像は開けませんでした'); return; }
-  if (!gl && !initGL()) { Kit.toast('この端末では加工の機能が使えません（WebGLに対応していません）', 4000); return; }
+  catch (e) { Kit.toast('この しゃしんは ひらけなかったよ'); return; }
+  if (!gl && !initGL()) { Kit.toast('この たんまつでは かこうが つかえないよ（WebGLに たいおうしていません）', 4000); return; }
   const s = Math.min(1, MAXSIDE / Math.max(bmp.width, bmp.height));
   W = Math.round(bmp.width * s); H = Math.round(bmp.height * s);
   for (const c of [src, glc, ov]) { c.width = W; c.height = H; }
   src.getContext('2d').drawImage(bmp, 0, 0, W, H);
   upload(0, src);
-  faces = []; stickers = []; sel = -1;
+  faces = []; stickers = []; sel = -1; addMode = false;
   paintSkin(); paintMakeup(); opsDirty = true;
   $('drop').hidden = true; $('editor').hidden = false;
   fit(); renderTabs(); renderPane(); render();
@@ -759,8 +815,8 @@ $('other').onclick = () => { $('editor').hidden = true; $('drop').hidden = false
 
 /* くらべる：押している間だけ元の写真 */
 const cmp = $('cmp');
-const cmpOn = e => { e.preventDefault(); bypass = true; cmp.classList.add('on'); cmp.textContent = '元の写真'; render(); };
-const cmpOff = () => { if (!bypass) return; bypass = false; cmp.classList.remove('on'); cmp.textContent = '押して くらべる'; render(); };
+const cmpOn = e => { e.preventDefault(); bypass = true; cmp.classList.add('on'); cmp.textContent = 'もとの しゃしん'; render(); };
+const cmpOff = () => { if (!bypass) return; bypass = false; cmp.classList.remove('on'); cmp.textContent = 'おして くらべる'; render(); };
 cmp.addEventListener('pointerdown', cmpOn); cmp.addEventListener('pointerup', cmpOff); cmp.addEventListener('pointercancel', cmpOff); cmp.addEventListener('pointerleave', cmpOff);
 cmp.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -774,16 +830,16 @@ function output() {
 const toBlob = c => new Promise(r => c.toBlob(r, 'image/jpeg', .92));
 const fname = () => `${name}-kakou.jpg`;
 function download(blob, n) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
-$('save').onclick = async () => { download(await toBlob(output()), fname()); Kit.toast('保存しました'); };
+$('save').onclick = async () => { download(await toBlob(output()), fname()); Kit.toast('ほぞんしたよ'); };
 $('share').onclick = async () => {
   const file = new File([await toBlob(output())], fname(), { type: 'image/jpeg' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) { /* 取り消し */ } }
-  else { download(file, file.name); Kit.toast('共有に対応していないので、保存しました'); }
+  else { download(file, file.name); Kit.toast('おくれないので、ほぞんしたよ'); }
 };
 $('copy').onclick = async () => {
   const c = output();
-  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(r => c.toBlob(r, 'image/png')) })]); Kit.toast('コピーしました'); }
-  catch (e) { Kit.toast('この端末ではコピーできません。保存か共有を使ってください'); }
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(r => c.toBlob(r, 'image/png')) })]); Kit.toast('コピーしたよ'); }
+  catch (e) { Kit.toast('この たんまつでは コピーできないよ。「ほぞんする」か「おくる」を つかってね'); }
 };
 </script>
 </body>

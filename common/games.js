@@ -68,6 +68,7 @@ self.ASOBI_GAMES = [
   { id: 'omatsuri', cat: 'use', name: 'おこづかい電卓', icon: '💰', color: 'orange', tag: 'べんり', who: '', desc: '買った物を記録して、残りがすぐわかる電卓' },
   { id: 'kaimono', cat: 'use', name: 'おかいもの算数', icon: '🛒', color: 'grass', tag: 'べんり', who: '', desc: '何割引でいくら？どっちがおトク？計算のしかたが見える' },
   { id: 'mirror', cat: 'use', name: 'どうがはんてん', icon: '🪞', color: 'grass', tag: 'つくる', who: '', desc: 'ダンスれんしゅうに。はんてん・スロー・くりかえし・じぶんとくらべる' },
+  { id: 'kakou', cat: 'use', name: 'しゃしん かこう', icon: '📸', color: 'berry', tag: 'つくる', who: '', desc: '目を大きく・りんかく・びはだ、かおに あわせて うごく スタンプ、シールや フィルター' },
   { id: 'beads', cat: 'use', name: 'アイロンビーズ', icon: '🎨', color: 'sun', tag: 'つくる', who: '', desc: '写真から図案。ぬりなおしもできる' },
   { id: 'oshi', cat: 'use', name: '推し活ノート', icon: '💖', color: 'berry', tag: 'つくる', who: '', desc: 'カウントダウン・推し貯金・きろく', hidden: true },
 ];
