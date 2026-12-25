@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>写真加工</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<style>
+  .k-wrap { max-width: 1000px; }
+  .drop { border: 1.5px dashed var(--muted); border-radius: 18px; padding: 36px 18px; text-align: center; background: var(--card); display: grid; gap: 12px; justify-items: center; }
+  .drop .ico { font-size: 2.4rem; }
+  .drop .k-row { justify-content: center; }
+  .layout { display: grid; gap: 14px; }
+  @media (min-width: 860px) { .layout { grid-template-columns: 1fr 340px; align-items: start; } .side { position: sticky; top: 76px; } }
+  @media (max-width: 859px) { .view { position: sticky; top: 64px; z-index: 4; background: var(--paper); padding-bottom: 6px; } }
+  .stage-wrap { position: relative; border-radius: 14px; overflow: hidden; background: #111; display: grid; place-items: center; min-height: 200px; }
+  .stage { position: relative; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #ov { pointer-events: none; }
+  .adding #ov { pointer-events: auto; touch-action: none; cursor: crosshair; }
+  .busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 22, 26, .5); color: #fff; font-weight: 700; text-align: center; padding: 16px; z-index: 3; }
+  .busy small { display: block; font-weight: 400; opacity: .85; margin-top: 6px; }
+  .cmp { position: absolute; right: 8px; bottom: 8px; z-index: 2; border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(20,22,26,.72); color: #fff; font: inherit; font-size: .85rem; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .cmp.on { background: #fff; color: #111; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--soft); padding: 4px; border-radius: 14px; }
+  .tabs button { border: 0; background: transparent; border-radius: 10px; padding: 10px 2px; font: inherit; font-size: .8rem; color: var(--ink); cursor: pointer; line-height: 1.25; }
+  .tabs button span { display: block; font-size: 1.15rem; }
+  .tabs button[aria-pressed="true"] { background: var(--card); box-shadow: var(--shadow); font-weight: 700; }
+  .pane { display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: 5.2em 1fr 2.6em; gap: 10px; align-items: center; font-size: .9rem; }
+  .row input[type=range] { width: 100%; accent-color: var(--ink); }
+  .row .k-num { text-align: right; font-size: .85rem; color: var(--muted); }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg .k-chip { min-height: 36px; padding: 4px 12px; font-size: .88rem; }
+  .sws { display: flex; gap: 8px; flex-wrap: wrap; padding-left: 6.2em; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--card); outline: 1px solid var(--line); cursor: pointer; padding: 0; }
+  .sw[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .grid button { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 4px 2px 6px; cursor: pointer; font: inherit; font-size: .74rem; color: var(--ink); display: grid; justify-items: center; gap: 2px; }
+  .grid button[aria-pressed="true"] { border-color: var(--ink); outline: 2px solid var(--ink); }
+  .grid canvas { width: 56px; height: 56px; }
+  .hint { font-size: .85rem; color: var(--muted); margin: 0; }
+  .txtrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .txtrow input { min-width: 0; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts .wide { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <section class="drop" id="drop">
+    <span class="ico">📸</span>
+    <b style="font-size:1.2rem">写真を加工する</b>
+    <span class="k-muted" style="font-size:.92rem">目を大きく・輪郭をほっそり・美肌・メイク。<br>フィルターで色合いも整えられます。<br>写真はこの端末の中だけで処理し、どこにも送信しません。</span>
+    <div class="k-row">
+      <label class="k-btn is-sun">写真を選ぶ<input type="file" id="file" accept="image/*" hidden></label>
+      <label class="k-btn">カメラで撮る<input type="file" id="cam" accept="image/*" capture="user" hidden></label>
+    </div>
+  </section>
+
+  <section id="editor" class="layout" hidden>
+    <div class="k-stack view">
+      <div class="stage-wrap" id="wrap">
+        <div class="stage" id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
+        <button class="cmp" id="cmp">押して くらべる</button>
+        <div class="busy" id="busy" hidden></div>
+      </div>
+      <p class="hint" id="hint"></p>
+    </div>
+
+    <div class="side k-stack">
+      <div class="tabs" id="tabs"></div>
+      <div class="k-card pane" id="pane"></div>
+      <div class="acts">
+        <button class="k-btn is-sun wide" id="save">画像で保存</button>
+        <button class="k-btn is-small" id="share">共有</button>
+        <button class="k-btn is-small" id="copy">コピー</button>
+        <button class="k-btn is-small wide" id="other">別の写真を開く</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script type="module">
+'use strict';
+Kit.bar({ id: 'kakou', title: '写真加工', help: `
+  <p><b>顔</b>：目を大きく、輪郭をほっそり、小顔、あご・鼻・口の形を変えられます。写っている顔が何人でも、全員にかかります。</p>
+  <p><b>肌・メイク</b>：美肌（なめらかに）、明るい肌、リップ、チーク。</p>
+  <p>顔が見つからなかった時は「＋ 顔を追加」を押して、その顔をタップしてください。拡大・回転して探し直します。</p>
+  <p><b>フィルター</b>：写真全体の色合いと明るさ。</p>
+  <p>写真の右下の「押して くらべる」を押している間は、元の写真が見えます。</p>
+  <p>写真はこの端末の中だけで処理します。初回だけ顔を見つけるAI（約17MB）を読み込むので、ネットにつないで使ってください。</p>` });
+
+const $ = id => document.getElementById(id);
+const MAXSIDE = 1600, MAXOPS = 96;
+let W = 0, H = 0, name = 'photo', faces = [], tab = 'face';
+const src = document.createElement('canvas');      // 元の写真（作業サイズ）
+const skin = document.createElement('canvas');     // 肌の所 = 白（美肌・明るい肌をかける場所）
+const mk = document.createElement('canvas');       // メイク（リップ・チーク）
+const glc = $('gl'), ov = $('ov'), og = ov.getContext('2d');
+let addMode = false;
+
+const DEF = { eye: 0, slim: 0, small: 0, chin: 0, nose: 0, mouth: 0, smooth: 0, white: 0, lip: 0, lipC: '#d8475e', blush: 0, blushC: '#f28b9b', filter: 'none', fstr: 100, bright: 0 };
+const S = Object.assign({}, DEF, Kit.store.get('kakou:s', {}));
+const saveS = () => Kit.store.set('kakou:s', S);
+const AUTO = { eye: 35, slim: 35, small: 20, chin: 0, nose: 20, mouth: 0, smooth: 45, white: 20 };
+
+/* ---------- 顔の目印（MediaPipe Face Mesh の番号） ---------- */
+const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+const EYE_R = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+const EYE_L = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
+const BROW_R = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46];
+const BROW_L = [300, 293, 334, 296, 336, 285, 295, 282, 283, 276];
+const LIP_O = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+const LIP_I = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
+const JAW_A = [93, 132, 58, 172, 136, 150, 149, 176], JAW_B = [323, 361, 288, 397, 365, 379, 378, 400];
+const JAW_W = [.35, .6, .85, 1, 1, .95, .8, .55];
+const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mid = (...ps) => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length });
+const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+/* 顔ごとの向きと大きさ。1 = 顔の横はば、原点 = 両目のまん中、x → 顔の左から右、y → 下 */
+function frame(lm) {
+  const a = lm[234], b = lm[454], fw = D(a, b);
+  const xh = { x: (b.x - a.x) / fw, y: (b.y - a.y) / fw }, yh = { x: -xh.y, y: xh.x };
+  const o = mid(lm[468] || lm[33], lm[473] || lm[263]);
+  const loc = p => { const dx = p.x - o.x, dy = p.y - o.y; return { x: (dx * xh.x + dy * xh.y) / fw, y: (dx * yh.x + dy * yh.y) / fw }; };
+  return { fw, xh, yh, o, loc, fh: D(lm[10], lm[152]) };
+}
+
+/* ---------- WebGL：ゆがみ・美肌・メイク・フィルターを1回で描く ---------- */
+const VS = `attribute vec2 a; varying vec2 v; void main(){ v = vec2(a.x * .5 + .5, .5 - a.y * .5); gl_Position = vec4(a, 0., 1.); }`;
+const FS = `precision highp float;
+varying vec2 v;
+uniform sampler2D uImg, uSkin, uMk;
+uniform vec2 uSize;
+uniform int uN;
+uniform vec4 uA[${MAXOPS}], uB[${MAXOPS}];
+uniform float uSmooth, uWhite, uSR, uBypass;
+uniform float uBr, uCon, uSat, uWarm, uFade, uVig, uMix, uTintA, uUser;
+uniform vec3 uTint;
+vec3 soft(vec3 a, vec3 b){ return mix(2.*a*b + a*a*(1.-2.*b), 2.*a*(1.-b) + sqrt(a)*(2.*b-1.), step(.5, b)); }
+void main(){
+  if (uBypass > .5) { gl_FragColor = texture2D(uImg, v); return; }
+  vec2 p = v * uSize;
+  // 寄せる（輪郭・鼻・あご）：重なった所は平均して、なめらかに
+  vec2 dm = vec2(0.); float ws = 0.;
+  for (int i = 0; i < ${MAXOPS}; i++) {
+    if (i >= uN) break;
+    vec4 a = uA[i];
+    if (a.w > .5) {
+      vec2 d = p - a.xy; float r2 = dot(d, d), R2 = a.z * a.z;
+      if (r2 < R2) { vec4 b = uB[i]; float w = (R2 - r2) / (R2 - r2 + dot(b.xy, b.xy)); w *= w; dm += w * b.xy; ws += w; }
+    }
+  }
+  p -= dm / max(1., ws);
+  // 大きく／小さく（目・口・小顔）
+  for (int i = 0; i < ${MAXOPS}; i++) {
+    if (i >= uN) break;
+    vec4 a = uA[i];
+    if (a.w < .5) {
+      vec2 d = p - a.xy; float r2 = dot(d, d), R2 = a.z * a.z;
+      if (r2 < R2) { float t = 1. - r2 / R2; p = a.xy + d * (1. - uB[i].z * t * t); }
+    }
+  }
+  vec2 uv = clamp(p / uSize, 0., 1.);
+  vec3 c = texture2D(uImg, uv).rgb;
+  float m = texture2D(uSkin, uv).r;
+  if (uSmooth > 0. && m > .01) {
+    vec3 acc = c; float sw = 1.;
+    for (int i = 0; i < 20; i++) {
+      float fi = float(i), an = fi * 2.39996, rr = uSR * sqrt((fi + .5) / 20.);
+      vec3 s = texture2D(uImg, clamp((p + vec2(cos(an), sin(an)) * rr) / uSize, 0., 1.)).rgb;
+      vec3 dd = s - c; float w = exp(-dot(dd, dd) * 60.);
+      acc += s * w; sw += w;
+    }
+    c = mix(c, acc / sw, m * uSmooth);
+  }
+  if (uWhite > 0.) { vec3 sc = 1. - (1. - c) * (1. - c); c = mix(c, sc * vec3(1., .985, .985), m * uWhite * .55); }
+  vec4 k = texture2D(uMk, uv);
+  if (k.a > 0.) c = mix(c, soft(soft(c, k.rgb), k.rgb), k.a);
+  vec3 g = c + uBr;
+  g = (g - .5) * uCon + .5;
+  float l = dot(g, vec3(.299, .587, .114)); g = mix(vec3(l), g, uSat);
+  g += vec3(uWarm * .07, uWarm * .01, -uWarm * .07);
+  g = mix(g, soft(clamp(g, 0., 1.), uTint), uTintA);
+  g = g * (1. - uFade * .22) + uFade * .13;
+  vec2 q = v - .5; g *= 1. - uVig * dot(q, q) * 1.7;
+  c = mix(c, g, uMix);
+  c += uUser;
+  gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
+}`;
+let gl = null, prog = null, U = {}, tex = [];
+function initGL() {
+  gl = glc.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false, antialias: false });
+  if (!gl) return false;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const al = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uImg', 'uSkin', 'uMk', 'uSize', 'uN', 'uA', 'uB', 'uSmooth', 'uWhite', 'uSR', 'uBypass', 'uBr', 'uCon', 'uSat', 'uWarm', 'uFade', 'uVig', 'uMix', 'uTintA', 'uUser', 'uTint']) U[n] = gl.getUniformLocation(prog, n);
+  tex = [0, 1, 2].map(i => {
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  });
+  gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uSkin, 1); gl.uniform1i(U.uMk, 2);
+  return true;
+}
+function upload(i, c) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); }
+
+/* フィルターの中身：明るさ, コントラスト, 彩度, 暖かさ, 色, 色の強さ, ふんわり, 周辺を暗く */
+const FILTERS = [
+  ['none', 'なし', [0, 1, 1, 0, '#808080', 0, 0, 0]],
+  ['fuwa', 'ふんわり', [.05, .9, .92, .25, '#ffd6dc', .25, .55, 0]],
+  ['peach', 'ピーチ', [.03, 1, 1.05, .35, '#ff9a8a', .35, .2, 0]],
+  ['cool', 'すっきり', [.03, 1.05, .95, -.6, '#a8d8ff', .25, .1, 0]],
+  ['film', 'フィルム', [0, .95, .8, .45, '#e8c48a', .3, .6, .35]],
+  ['vivid', 'くっきり', [0, 1.15, 1.25, 0, '#808080', 0, 0, .15]],
+  ['mono', 'モノクロ', [0, 1.15, 0, 0, '#808080', 0, .15, .3]],
+  ['sepia', 'セピア', [.02, 1, .15, .5, '#c89a62', .55, .3, .35]],
+];
+let ops = [], opsDirty = true, bypass = false;
+function buildOps() {
+  ops = [];
+  const add = (cx, cy, R, type, mx, my, k) => { if (ops.length < MAXOPS) ops.push([cx, cy, R, type, mx, my, k]); };
+  for (const lm of faces) {
+    const f = frame(lm);
+    // 目（目の大きさに合わせて、まん中ほど大きく）
+    if (S.eye) for (const [o, i] of [[33, 133], [362, 263]]) {
+      const c = mid(lm[o], lm[i]), ew = D(lm[o], lm[i]);
+      add(c.x, c.y, ew * 1.2, 0, 0, 0, S.eye / 100 * .3);
+    }
+    // 口
+    if (S.mouth) { const c = mid(lm[61], lm[291], lm[13], lm[14]); add(c.x, c.y, D(lm[61], lm[291]) * .9, 0, 0, 0, S.mouth / 100 * .25); }
+    // 鼻：小鼻を内側へ
+    if (S.nose) { const n = lm[4], r = D(lm[129], lm[358]) * .7; for (const i of [129, 358]) add(lm[i].x, lm[i].y, r, 1, (n.x - lm[i].x) * S.nose / 100 * .22, (n.y - lm[i].y) * S.nose / 100 * .22, 0); }
+    // 輪郭：あごのラインを顔のまん中の線へ寄せる
+    if (S.slim) {
+      const top = lm[168], bot = lm[152], ax = { x: bot.x - top.x, y: bot.y - top.y }, al = Math.hypot(ax.x, ax.y);
+      const foot = p => { const t = ((p.x - top.x) * ax.x + (p.y - top.y) * ax.y) / (al * al); return { x: top.x + ax.x * t, y: top.y + ax.y * t }; };
+      for (const side of [JAW_A, JAW_B]) side.forEach((i, j) => {
+        const p = lm[i], q = foot(p), k = S.slim / 100 * .14 * JAW_W[j];
+        add(p.x, p.y, f.fw * .3, 1, (q.x - p.x) * k, (q.y - p.y) * k, 0);
+      });
+    }
+    // あご：長く／短く
+    if (S.chin) { const c = lm[152], m = f.fh * S.chin / 100 * .07; add(c.x, c.y, f.fw * .38, 1, f.yh.x * m, f.yh.y * m, 0); }
+    // 小顔：顔全体を少し小さく
+    if (S.small) { const c = lerp(lm[168], lm[152], .45); add(c.x, c.y, f.fh * .95, 0, 0, 0, -S.small / 100 * .13); }
+  }
+  opsDirty = false;
+}
+function paintSkin() {
+  // 肌の範囲：顔の輪郭の中から目・まゆ・くちびるを抜いて、ふちをぼかす（半分の大きさで十分）
+  const w = skin.width = Math.ceil(W / 2), h = skin.height = Math.ceil(H / 2), s = .5;
+  const g = skin.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  const t = document.createElement('canvas'); t.width = w; t.height = h; const tg = t.getContext('2d');
+  const poly = (ctx, lm, ids) => { ctx.beginPath(); ids.forEach((i, j) => ctx[j ? 'lineTo' : 'moveTo'](lm[i].x * s, lm[i].y * s)); ctx.closePath(); };
+  for (const lm of faces) {
+    const fw = frame(lm).fw * s;
+    tg.clearRect(0, 0, w, h);
+    tg.fillStyle = '#fff'; poly(tg, lm, OVAL); tg.fill();
+    tg.globalCompositeOperation = 'destination-out';
+    tg.lineWidth = fw * .04; tg.lineJoin = 'round';
+    for (const ids of [EYE_R, EYE_L, BROW_R, BROW_L, LIP_O]) { poly(tg, lm, ids); tg.fill(); tg.stroke(); }
+    tg.globalCompositeOperation = 'source-over';
+    g.save(); g.filter = `blur(${fw * .03}px)`; g.globalCompositeOperation = 'lighter'; g.drawImage(t, 0, 0); g.restore();
+  }
+  upload(1, skin);
+}
+function paintMakeup() {
+  const w = mk.width = Math.ceil(W / 2), h = mk.height = Math.ceil(H / 2), s = .5;
+  const g = mk.getContext('2d'); g.clearRect(0, 0, w, h);
+  for (const lm of faces) {
+    const fw = frame(lm).fw * s;
+    if (S.blush) for (const i of [50, 280]) {
+      const p = lm[i], r = fw * .15;
+      const gr = g.createRadialGradient(p.x * s, p.y * s, 0, p.x * s, p.y * s, r);
+      gr.addColorStop(0, hexA(S.blushC, S.blush / 100 * .8)); gr.addColorStop(1, hexA(S.blushC, 0));
+      g.fillStyle = gr; g.beginPath(); g.ellipse(p.x * s, p.y * s, r, r * .8, 0, 0, Math.PI * 2); g.fill();
+    }
+    if (S.lip) {
+      g.save(); g.filter = `blur(${fw * .006}px)`; g.fillStyle = hexA(S.lipC, S.lip / 100);
+      g.beginPath();
+      for (const ids of [LIP_O, LIP_I]) ids.forEach((i, j) => g[j ? 'lineTo' : 'moveTo'](lm[i].x * s, lm[i].y * s));
+      g.fill('evenodd'); g.restore();
+    }
+  }
+  upload(2, mk);
+}
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+
+let raf = 0;
+function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
+function renderNow() {
+  if (!gl || !W) return;
+  if (opsDirty) buildOps();
+  gl.viewport(0, 0, W, H);
+  gl.uniform2f(U.uSize, W, H);
+  gl.uniform1f(U.uBypass, bypass ? 1 : 0);
+  const A = new Float32Array(MAXOPS * 4), B = new Float32Array(MAXOPS * 4);
+  ops.forEach((o, i) => { A.set(o.slice(0, 4), i * 4); B.set([o[4], o[5], o[6], 0], i * 4); });
+  gl.uniform1i(U.uN, ops.length); gl.uniform4fv(U.uA, A); gl.uniform4fv(U.uB, B);
+  const fw = faces.length ? Math.max(...faces.map(lm => frame(lm).fw)) : 100;
+  gl.uniform1f(U.uSmooth, S.smooth / 100 * .9); gl.uniform1f(U.uWhite, S.white / 100); gl.uniform1f(U.uSR, fw * .022);
+  const F = (FILTERS.find(f => f[0] === S.filter) || FILTERS[0])[2];
+  const tn = parseInt(F[4].slice(1), 16);
+  gl.uniform1f(U.uBr, F[0]); gl.uniform1f(U.uCon, F[1]); gl.uniform1f(U.uSat, F[2]); gl.uniform1f(U.uWarm, F[3]);
+  gl.uniform3f(U.uTint, (tn >> 16) / 255, ((tn >> 8) & 255) / 255, (tn & 255) / 255); gl.uniform1f(U.uTintA, F[5]);
+  gl.uniform1f(U.uFade, F[6]); gl.uniform1f(U.uVig, F[7]); gl.uniform1f(U.uMix, S.fstr / 100); gl.uniform1f(U.uUser, S.bright / 100 * .25);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  drawOverlay(og, true);
+}
+
+/* ---------- 顔の追加（自動で見つからなかった顔をタップで） ---------- */
+const dispScale = () => ov.getBoundingClientRect().width / W || 1;
+function ipos(e) { const r = ov.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function drawOverlay(g, ui) {
+  g.clearRect(0, 0, W, H);
+  if (bypass || !ui || !addMode) return;
+  const k = 1 / dispScale();   // 見つかっている顔を線で示す
+  g.save(); g.lineWidth = 2.5 * k; g.strokeStyle = '#7cf0a0'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 4 * k; g.setLineDash([8 * k, 6 * k]);
+  for (const lm of faces) { g.beginPath(); OVAL.forEach((i, j) => g[j ? 'lineTo' : 'moveTo'](lm[i].x, lm[i].y)); g.closePath(); g.stroke(); }
+  g.restore();
+}
+ov.addEventListener('pointerdown', e => { if (addMode) tapFace(ipos(e)); });
+
+/* ---------- 操作パネル ---------- */
+const TABS = [['face', '◡', '顔'], ['skin', '◌', '肌・メイク'], ['filter', '◐', 'フィルター']];
+const SLIDERS = {
+  face: [['eye', '目を大きく', 0, 100], ['slim', '輪郭', 0, 100], ['small', '小顔', 0, 100], ['chin', 'あご', -50, 50], ['nose', '鼻をほそく', 0, 100], ['mouth', '口の大きさ', -50, 50]],
+  skin: [['smooth', '美肌', 0, 100], ['white', '明るい肌', 0, 100], ['lip', 'リップ', 0, 100], ['blush', 'チーク', 0, 100]],
+};
+const LIP_COLS = ['#d8475e', '#f06b7e', '#c2453b', '#e8806a', '#a63a5c'];
+const BLUSH_COLS = ['#f28b9b', '#ff9e7a', '#f5a3c7', '#e07a7a'];
+const MAKEUP = new Set(['lip', 'blush', 'lipC', 'blushC']);
+const HINTS = {
+  face: '動かすと、写っている顔ぜんぶに かかります。',
+  skin: '美肌は顔の肌だけを なめらかにします（目・まゆ・口は そのまま）。',
+  filter: '写真全体の色合いです。',
+};
+function renderTabs() {
+  $('tabs').innerHTML = '';
+  TABS.forEach(([k, i, l]) => {
+    const b = Kit.el(`<button aria-pressed="${tab === k}">${l}</button>`);
+    b.onclick = () => { tab = k; renderTabs(); renderPane(); render(); };
+    $('tabs').appendChild(b);
+  });
+  if (tab === 'filter') addMode = false;
+  $('wrap').classList.toggle('adding', addMode);
+}
+function slider([k, label, mn, mx]) {
+  const r = Kit.el(`<div class="row"><span>${label}</span><input type="range" min="${mn}" max="${mx}" value="${S[k]}"><span class="k-num">${S[k]}</span></div>`);
+  r.querySelector('input').addEventListener('input', e => {
+    S[k] = +e.target.value; r.querySelector('.k-num').textContent = S[k];
+    if (MAKEUP.has(k)) paintMakeup(); else opsDirty = true;
+    render();
+  });
+  r.querySelector('input').addEventListener('change', saveS);
+  return r;
+}
+function swatches(key, cols) {
+  const box = Kit.el('<div class="sws"></div>');
+  cols.forEach(c => {
+    const b = Kit.el(`<button class="sw" style="background:${c}" aria-pressed="${S[key] === c}" aria-label="色"></button>`);
+    b.onclick = () => { S[key] = c; saveS(); paintMakeup(); render(); box.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+    box.appendChild(b);
+  });
+  return box;
+}
+function renderPane() {
+  const p = $('pane'); p.innerHTML = '';
+  $('hint').textContent = HINTS[tab];
+  const noFace = !faces.length && (tab === 'face' || tab === 'skin');
+  if (noFace) p.appendChild(Kit.el(`<p class="hint" style="color:var(--berry)">${faceState === 'loading' ? '顔を さがしています…' : faceState === 'error' ? '顔を見つけるAIを読み込めませんでした。ネットにつないで、写真を開き直してください。' : '顔が見つかりませんでした。下の「＋ 顔を追加」を押して、顔をタップしてください。'}</p>`));
+  if ((tab === 'face' || tab === 'skin') && (faceState === 'done' || faceState === 'idle')) {
+    const r = Kit.el(`<div class="seg"><button class="k-chip" aria-pressed="${addMode}">${addMode ? '✓ 顔の追加を終える' : '＋ 顔を追加'}</button></div>`);
+    r.querySelector('button').onclick = () => { addMode = !addMode; renderTabs(); renderPane(); render(); };
+    if (addMode) r.appendChild(Kit.el('<p class="hint" style="width:100%">写真の顔をタップすると、その周りを拡大・回転して探し直します。対象の顔は緑の線で示し、線の中をタップすると外せます。</p>'));
+    p.appendChild(r);
+  }
+  if (tab === 'face' || tab === 'skin') {
+    SLIDERS[tab].forEach(d => {
+      p.appendChild(slider(d));
+      if (d[0] === 'lip') p.appendChild(swatches('lipC', LIP_COLS));
+      if (d[0] === 'blush') p.appendChild(swatches('blushC', BLUSH_COLS));
+    });
+    const r = Kit.el('<div class="seg"><button class="k-chip">おまかせ</button><button class="k-chip">リセット</button></div>');
+    const [auto, reset] = r.querySelectorAll('button');
+    auto.onclick = () => { SLIDERS[tab].forEach(([k]) => { if (k in AUTO) S[k] = AUTO[k]; }); applyAll(); };
+    reset.onclick = () => { SLIDERS[tab].forEach(([k]) => { S[k] = 0; }); applyAll(); };
+    p.appendChild(r);
+  }
+  if (tab === 'filter') {
+    const g = Kit.el('<div class="seg"></div>');
+    FILTERS.forEach(([k, l]) => {
+      const b = Kit.el(`<button class="k-chip" aria-pressed="${S.filter === k}">${l}</button>`);
+      b.onclick = () => { S.filter = k; saveS(); renderPane(); render(); };
+      g.appendChild(b);
+    });
+    p.appendChild(g);
+    p.appendChild(slider(['fstr', 'フィルターの強さ', 0, 100]));
+    p.appendChild(slider(['bright', '明るさ', -50, 50]));
+  }
+}
+function applyAll() { saveS(); opsDirty = true; paintMakeup(); renderPane(); render(); }
+
+/* ---------- 読みこみと顔さがし ---------- */
+let lmk = null, lmkLoading = null, faceState = 'idle';
+function busy(msg, sub = '') { $('busy').hidden = !msg; $('busy').innerHTML = msg ? `<div>${msg}${sub ? `<small>${sub}</small>` : ''}</div>` : ''; }
+function ensureLmk() {
+  if (lmk) return Promise.resolve(lmk);
+  if (lmkLoading) return lmkLoading;
+  const base = new URL('../../vendor/mediapipe/', location.href).href;
+  lmkLoading = (async () => {
+    const { FilesetResolver, FaceLandmarker } = await import(base + 'vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
+    const opts = d => ({ baseOptions: { modelAssetPath: base + 'face_landmarker.task', delegate: d }, runningMode: 'IMAGE', numFaces: 6, minFaceDetectionConfidence: .4 });
+    try { lmk = await FaceLandmarker.createFromOptions(fs, opts('GPU')); }
+    catch (e) { lmk = await FaceLandmarker.createFromOptions(fs, opts('CPU')); }
+    return lmk;
+  })().catch(e => { lmkLoading = null; throw e; });
+  return lmkLoading;
+}
+/* タップした所のまわりを切り出し、拡大・回転して探し直す */
+function inside(p, lm) {
+  let c = false;
+  for (let i = 0, j = OVAL.length - 1; i < OVAL.length; j = i++) {
+    const a = lm[OVAL[i]], b = lm[OVAL[j]];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+let tapping = false;
+async function tapFace(p) {
+  if (tapping) return;
+  const hitI = faces.findIndex(lm => inside(p, lm));
+  if (hitI >= 0) {
+    if (await Kit.ask('この顔を対象から外しますか？', '外す', 'やめる')) { faces.splice(hitI, 1); refreshFaces(); }
+    return;
+  }
+  tapping = true;
+  busy('顔を探しています…');
+  await new Promise(r => setTimeout(r, 30));
+  let found = null;
+  try {
+    const l = await ensureLmk();
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+    const m = Math.min(W, H);
+    outer: for (const a of [0, -.4, .4, -Math.PI / 2, Math.PI / 2, -.8, .8, Math.PI]) {
+      for (const sz of [.22, .35, .13, .55, .8, 1.1]) {
+        const side = m * sz;
+        g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+        g.translate(N / 2, N / 2); g.rotate(a); g.scale(N / side, N / side); g.translate(-p.x, -p.y);
+        g.drawImage(src, 0, 0);
+        const res = l.detect(c);
+        const ca = Math.cos(-a), sa = Math.sin(-a);
+        for (const f of res.faceLandmarks || []) {
+          const lm = f.map(q => { const x = (q.x * N - N / 2) * side / N, y = (q.y * N - N / 2) * side / N; return { x: x * ca - y * sa + p.x, y: x * sa + y * ca + p.y }; });
+          if (inside(p, lm) || D(lm[4], p) < D(lm[234], lm[454]) * .8) { found = lm; break outer; }
+        }
+      }
+    }
+  } catch (e) { console.error(e); }
+  busy(''); tapping = false;
+  if (found) { faces.push(found); refreshFaces(); Kit.sfx('pop'); Kit.toast('顔が見つかりました'); }
+  else Kit.toast('ここでは顔が見つかりませんでした。目と口が見える位置をタップしてください', 3500);
+}
+function refreshFaces() { paintSkin(); paintMakeup(); opsDirty = true; renderPane(); render(); }
+async function findFaces() {
+  faceState = 'loading'; renderPane();
+  busy('顔を さがしています…', lmk ? '' : '初回は顔を見つけるAI（約17MB）を読み込みます。2回目からはすぐです。');
+  try {
+    const l = await ensureLmk();
+    await new Promise(r => setTimeout(r, 30));
+    const res = l.detect(src);
+    faces = (res.faceLandmarks || []).map(f => f.map(p => ({ x: p.x * W, y: p.y * H })));
+    faceState = 'done';
+  } catch (e) {
+    console.error(e); faces = []; faceState = 'error';
+    Kit.toast('顔を見つけるAIを読み込めませんでした。シールとフィルターは使えます。', 4000);
+  }
+  busy('');
+  paintSkin(); paintMakeup(); opsDirty = true;
+  if (faceState === 'done') Kit.toast(faces.length ? (faces.length > 1 ? `顔が ${faces.length}人 見つかりました` : '顔が見つかりました') : '顔が見つかりませんでした');
+  renderPane(); render();
+}
+async function load(f) {
+  if (!f || !f.type.startsWith('image/')) { Kit.toast('画像ファイルを選んでください'); return; }
+  name = (f.name || 'photo').replace(/\.[^.]+$/, '');
+  let bmp;
+  try { bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
+  catch (e) { Kit.toast('この画像は開けませんでした'); return; }
+  if (!gl && !initGL()) { Kit.toast('この端末では加工の機能が使えません（WebGLに対応していません）', 4000); return; }
+  const s = Math.min(1, MAXSIDE / Math.max(bmp.width, bmp.height));
+  W = Math.round(bmp.width * s); H = Math.round(bmp.height * s);
+  for (const c of [src, glc, ov]) { c.width = W; c.height = H; }
+  src.getContext('2d').drawImage(bmp, 0, 0, W, H);
+  upload(0, src);
+  faces = []; addMode = false;
+  paintSkin(); paintMakeup(); opsDirty = true;
+  $('drop').hidden = true; $('editor').hidden = false;
+  fit(); renderTabs(); renderPane(); render();
+  findFaces();
+}
+function fit() {
+  const box = $('wrap').getBoundingClientRect();
+  const maxH = Math.min(innerHeight * (innerWidth < 860 ? .5 : .78), 900);
+  const k = Math.min((box.width || 360) / W, maxH / H);
+  $('stage').style.width = (W * k) + 'px'; $('stage').style.height = (H * k) + 'px';
+}
+addEventListener('resize', () => { if (W) { fit(); render(); } });
+for (const id of ['file', 'cam']) $(id).addEventListener('change', e => load(e.target.files[0]));
+$('drop').addEventListener('dragover', e => e.preventDefault());
+$('drop').addEventListener('drop', e => { e.preventDefault(); load(e.dataTransfer.files[0]); });
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/')); if (f) load(f); });
+$('other').onclick = () => { $('editor').hidden = true; $('drop').hidden = false; $('file').value = ''; $('cam').value = ''; };
+
+/* くらべる：押している間だけ元の写真 */
+const cmp = $('cmp');
+const cmpOn = e => { e.preventDefault(); bypass = true; cmp.classList.add('on'); cmp.textContent = '元の写真'; render(); };
+const cmpOff = () => { if (!bypass) return; bypass = false; cmp.classList.remove('on'); cmp.textContent = '押して くらべる'; render(); };
+cmp.addEventListener('pointerdown', cmpOn); cmp.addEventListener('pointerup', cmpOff); cmp.addEventListener('pointercancel', cmpOff); cmp.addEventListener('pointerleave', cmpOff);
+cmp.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- 書き出し ---------- */
+function output() {
+  renderNow();
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.drawImage(glc, 0, 0); drawOverlay(g, false);
+  return c;
+}
+const toBlob = c => new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+const fname = () => `${name}-kakou.jpg`;
+function download(blob, n) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+$('save').onclick = async () => { download(await toBlob(output()), fname()); Kit.toast('保存しました'); };
+$('share').onclick = async () => {
+  const file = new File([await toBlob(output())], fname(), { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) { /* 取り消し */ } }
+  else { download(file, file.name); Kit.toast('共有に対応していないので、保存しました'); }
+};
+$('copy').onclick = async () => {
+  const c = output();
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(r => c.toBlob(r, 'image/png')) })]); Kit.toast('コピーしました'); }
+  catch (e) { Kit.toast('この端末ではコピーできません。保存か共有を使ってください'); }
+};
+</script>
+</body>
+</html>
