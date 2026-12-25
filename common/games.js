@@ -16,6 +16,7 @@ self.ASOBI_GAMES = [
   { id: 'mizumichi', cat: 'play', name: 'みずみち パズル', icon: '🚰', color: 'sky', tag: '一人で', who: '1人', desc: 'パイプを まわして、スタートから ゴールまで みずの みちを つなげよう' },
   { id: 'tsumikazu', cat: 'play', name: 'つみき いくつ？', icon: '🧊', color: 'orange', tag: '一人で', who: '1人', desc: 'みえない ところも かんがえて、つみきの かずを かぞえよう。3Dで まわせる ヒントつき' },
   { id: 'irotsunagi', cat: 'play', name: 'おなじ いろ つなぎ', icon: '🔗', color: 'grape', tag: '一人で', who: '1人', desc: 'おなじ いろの たまを、せんが まじわらないように ぜんぶ つなごう' },
+  { id: 'slide', cat: 'play', name: 'スライド パズル', icon: '🧩', color: 'grass', tag: '一人で', who: '1人', desc: 'タイルを すべらせて え を もとどおりに。12ステージ。じぶんの しゃしんも パズルに できるよ' },
   { id: 'kakurenbo', cat: 'play', name: 'おばけかくれんぼ', icon: '👻', color: 'grape', tag: '一人で', who: '1人', desc: '水でっぽうで さがす／おばけになって かくれる' },
   { id: 'onigokko', cat: 'play', name: 'おにごっこ', icon: '🏃', color: 'berry', tag: 'みんなで', who: '1〜4人＋CPU', desc: 'ふつう・こおりおに・ふえおに' },
   { id: 'puchi', cat: 'play', name: 'ぷちぷちエビ', icon: '🦐', color: 'orange', tag: '一人で', who: '1人', online: '2〜4人', desc: 'ねこを うごかして ぷちぷちを エビに！ オンラインで きょうりょくも' },
