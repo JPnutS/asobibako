@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>写真加工</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<style>
+  .k-wrap { max-width: 1000px; }
+  .drop { border: 1.5px dashed var(--muted); border-radius: 18px; padding: 36px 18px; text-align: center; background: var(--card); display: grid; gap: 12px; justify-items: center; }
+  .drop .ico { font-size: 2.4rem; }
+  .drop .k-row { justify-content: center; }
+  .layout { display: grid; gap: 14px; }
+  @media (min-width: 860px) { .layout { grid-template-columns: 1fr 340px; align-items: start; } .side { position: sticky; top: 76px; } }
+  @media (max-width: 859px) { .view { position: sticky; top: 64px; z-index: 4; background: var(--paper); padding-bottom: 6px; } }
+  .stage-wrap { position: relative; border-radius: 14px; overflow: hidden; background: #111; display: grid; place-items: center; min-height: 200px; }
+  .stage { position: relative; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #ov { pointer-events: none; }
+  .stickering #ov { pointer-events: auto; touch-action: none; }
+  .busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 22, 26, .5); color: #fff; font-weight: 700; text-align: center; padding: 16px; z-index: 3; }
+  .busy small { display: block; font-weight: 400; opacity: .85; margin-top: 6px; }
+  .cmp { position: absolute; right: 8px; bottom: 8px; z-index: 2; border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(20,22,26,.72); color: #fff; font: inherit; font-size: .85rem; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .cmp.on { background: #fff; color: #111; }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; background: var(--soft); padding: 4px; border-radius: 14px; }
+  .tabs button { border: 0; background: transparent; border-radius: 10px; padding: 8px 2px; font: inherit; font-size: .8rem; color: var(--ink); cursor: pointer; line-height: 1.25; }
+  .tabs button span { display: block; font-size: 1.15rem; }
+  .tabs button[aria-pressed="true"] { background: var(--card); box-shadow: var(--shadow); font-weight: 700; }
+  .pane { display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: 5.2em 1fr 2.6em; gap: 10px; align-items: center; font-size: .9rem; }
+  .row input[type=range] { width: 100%; accent-color: var(--ink); }
+  .row .k-num { text-align: right; font-size: .85rem; color: var(--muted); }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg .k-chip { min-height: 36px; padding: 4px 12px; font-size: .88rem; }
+  .sws { display: flex; gap: 8px; flex-wrap: wrap; padding-left: 6.2em; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--card); outline: 1px solid var(--line); cursor: pointer; padding: 0; }
+  .sw[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .grid button { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 4px 2px 6px; cursor: pointer; font: inherit; font-size: .74rem; color: var(--ink); display: grid; justify-items: center; gap: 2px; }
+  .grid button[aria-pressed="true"] { border-color: var(--ink); outline: 2px solid var(--ink); }
+  .grid canvas { width: 56px; height: 56px; }
+  .hint { font-size: .85rem; color: var(--muted); margin: 0; }
+  .txtrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .txtrow input { min-width: 0; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts .wide { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <section class="drop" id="drop">
+    <span class="ico">📸</span>
+    <b style="font-size:1.2rem">写真を加工する</b>
+    <span class="k-muted" style="font-size:.92rem">目を大きく・輪郭をほっそり・美肌・メイク、<br>顔に合わせて動くスタンプ、シールや文字、フィルター。<br>写真はこの端末の中だけで処理し、どこにも送信しません。</span>
+    <div class="k-row">
+      <label class="k-btn is-sun">写真を選ぶ<input type="file" id="file" accept="image/*" hidden></label>
+      <label class="k-btn">カメラで撮る<input type="file" id="cam" accept="image/*" capture="user" hidden></label>
+    </div>
+  </section>
+
+  <section id="editor" class="layout" hidden>
+    <div class="k-stack view">
+      <div class="stage-wrap" id="wrap">
+        <div class="stage" id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
+        <button class="cmp" id="cmp">押して くらべる</button>
+        <div class="busy" id="busy" hidden></div>
+      </div>
+      <p class="hint" id="hint"></p>
+    </div>
+
+    <div class="side k-stack">
+      <div class="tabs" id="tabs"></div>
+      <div class="k-card pane" id="pane"></div>
+      <div class="acts">
+        <button class="k-btn is-sun wide" id="save">画像で保存</button>
+        <button class="k-btn is-small" id="share">共有</button>
+        <button class="k-btn is-small" id="copy">コピー</button>
+        <button class="k-btn is-small wide" id="other">別の写真を開く</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script type="module">
+'use strict';
+Kit.bar({ id: 'kakou', title: '写真加工', help: `
+  <p><b>かお</b>：目を大きく、輪郭をほっそり、小顔、あご・鼻・口の形を変えられます。写っている顔が何人でも、全員にかかります。</p>
+  <p><b>はだ</b>：美肌（なめらかに）、明るい肌、リップ、チーク。</p>
+  <p><b>スタンプ</b>：ねこ耳やサングラスなど。顔の位置と向きに合わせて自動で付きます。</p>
+  <p><b>シール</b>：好きな所に貼れます。ドラッグで移動、右下の○で大きさと向き、左上の×で消します。2本指でも大きさと向きを変えられます。文字も入れられます。</p>
+  <p><b>フィルター</b>：写真全体の色合いと明るさ。</p>
+  <p>写真の右下の「押して くらべる」を押している間は、元の写真が見えます。</p>
+  <p>写真はこの端末の中だけで処理します。初回だけ顔を見つけるAI（約17MB）を読み込むので、ネットにつないで使ってください。</p>` });
+
+const $ = id => document.getElementById(id);
+const MAXSIDE = 1600, MAXOPS = 96;
+let W = 0, H = 0, name = 'photo', faces = [], tab = 'face';
+const src = document.createElement('canvas');      // 元の写真（作業サイズ）
+const skin = document.createElement('canvas');     // 肌の所 = 白（美肌・明るい肌をかける場所）
+const mk = document.createElement('canvas');       // メイク（リップ・チーク）
+const glc = $('gl'), ov = $('ov'), og = ov.getContext('2d');
+let stickers = [], sel = -1;
+
+const DEF = { eye: 0, slim: 0, small: 0, chin: 0, nose: 0, mouth: 0, smooth: 0, white: 0, lip: 0, lipC: '#d8475e', blush: 0, blushC: '#f28b9b', filter: 'none', fstr: 100, bright: 0, stamp: 'none' };
+const S = Object.assign({}, DEF, Kit.store.get('kakou:s', {}));
+const saveS = () => Kit.store.set('kakou:s', S);
+const AUTO = { eye: 35, slim: 35, small: 20, chin: 0, nose: 20, mouth: 0, smooth: 45, white: 20 };
+
+/* ---------- 顔の目印（MediaPipe Face Mesh の番号） ---------- */
+const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+const EYE_R = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+const EYE_L = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
+const BROW_R = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46];
+const BROW_L = [300, 293, 334, 296, 336, 285, 295, 282, 283, 276];
+const LIP_O = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+const LIP_I = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
+const JAW_A = [93, 132, 58, 172, 136, 150, 149, 176], JAW_B = [323, 361, 288, 397, 365, 379, 378, 400];
+const JAW_W = [.35, .6, .85, 1, 1, .95, .8, .55];
+const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mid = (...ps) => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length });
+const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+/* 顔ごとの向きと大きさ。1 = 顔の横はば、原点 = 両目のまん中、x → 顔の左から右、y → 下 */
+function frame(lm) {
+  const a = lm[234], b = lm[454], fw = D(a, b);
+  const xh = { x: (b.x - a.x) / fw, y: (b.y - a.y) / fw }, yh = { x: -xh.y, y: xh.x };
+  const o = mid(lm[468] || lm[33], lm[473] || lm[263]);
+  const loc = p => { const dx = p.x - o.x, dy = p.y - o.y; return { x: (dx * xh.x + dy * xh.y) / fw, y: (dx * yh.x + dy * yh.y) / fw }; };
+  return { fw, xh, yh, o, loc, fh: D(lm[10], lm[152]) };
+}
+
+/* ---------- WebGL：ゆがみ・美肌・メイク・フィルターを1回で描く ---------- */
+const VS = `attribute vec2 a; varying vec2 v; void main(){ v = vec2(a.x * .5 + .5, .5 - a.y * .5); gl_Position = vec4(a, 0., 1.); }`;
+const FS = `precision highp float;
+varying vec2 v;
+uniform sampler2D uImg, uSkin, uMk;
+uniform vec2 uSize;
+uniform int uN;
+uniform vec4 uA[${MAXOPS}], uB[${MAXOPS}];
+uniform float uSmooth, uWhite, uSR, uBypass;
+uniform float uBr, uCon, uSat, uWarm, uFade, uVig, uMix, uTintA, uUser;
+uniform vec3 uTint;
+vec3 soft(vec3 a, vec3 b){ return mix(2.*a*b + a*a*(1.-2.*b), 2.*a*(1.-b) + sqrt(a)*(2.*b-1.), step(.5, b)); }
+void main(){
+  if (uBypass > .5) { gl_FragColor = texture2D(uImg, v); return; }
+  vec2 p = v * uSize;
+  // 寄せる（輪郭・鼻・あご）：重なった所は平均して、なめらかに
+  vec2 dm = vec2(0.); float ws = 0.;
+  for (int i = 0; i < ${MAXOPS}; i++) {
+    if (i >= uN) break;
+    vec4 a = uA[i];
+    if (a.w > .5) {
+      vec2 d = p - a.xy; float r2 = dot(d, d), R2 = a.z * a.z;
+      if (r2 < R2) { vec4 b = uB[i]; float w = (R2 - r2) / (R2 - r2 + dot(b.xy, b.xy)); w *= w; dm += w * b.xy; ws += w; }
+    }
+  }
+  p -= dm / max(1., ws);
+  // 大きく／小さく（目・口・小顔）
+  for (int i = 0; i < ${MAXOPS}; i++) {
+    if (i >= uN) break;
+    vec4 a = uA[i];
+    if (a.w < .5) {
+      vec2 d = p - a.xy; float r2 = dot(d, d), R2 = a.z * a.z;
+      if (r2 < R2) { float t = 1. - r2 / R2; p = a.xy + d * (1. - uB[i].z * t * t); }
+    }
+  }
+  vec2 uv = clamp(p / uSize, 0., 1.);
+  vec3 c = texture2D(uImg, uv).rgb;
+  float m = texture2D(uSkin, uv).r;
+  if (uSmooth > 0. && m > .01) {
+    vec3 acc = c; float sw = 1.;
+    for (int i = 0; i < 20; i++) {
+      float fi = float(i), an = fi * 2.39996, rr = uSR * sqrt((fi + .5) / 20.);
+      vec3 s = texture2D(uImg, clamp((p + vec2(cos(an), sin(an)) * rr) / uSize, 0., 1.)).rgb;
+      vec3 dd = s - c; float w = exp(-dot(dd, dd) * 60.);
+      acc += s * w; sw += w;
+    }
+    c = mix(c, acc / sw, m * uSmooth);
+  }
+  if (uWhite > 0.) { vec3 sc = 1. - (1. - c) * (1. - c); c = mix(c, sc * vec3(1., .985, .985), m * uWhite * .55); }
+  vec4 k = texture2D(uMk, uv);
+  if (k.a > 0.) c = mix(c, soft(soft(c, k.rgb), k.rgb), k.a);
+  vec3 g = c + uBr;
+  g = (g - .5) * uCon + .5;
+  float l = dot(g, vec3(.299, .587, .114)); g = mix(vec3(l), g, uSat);
+  g += vec3(uWarm * .07, uWarm * .01, -uWarm * .07);
+  g = mix(g, soft(clamp(g, 0., 1.), uTint), uTintA);
+  g = g * (1. - uFade * .22) + uFade * .13;
+  vec2 q = v - .5; g *= 1. - uVig * dot(q, q) * 1.7;
+  c = mix(c, g, uMix);
+  c += uUser;
+  gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
+}`;
+let gl = null, prog = null, U = {}, tex = [];
+function initGL() {
+  gl = glc.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false, antialias: false });
+  if (!gl) return false;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const al = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uImg', 'uSkin', 'uMk', 'uSize', 'uN', 'uA', 'uB', 'uSmooth', 'uWhite', 'uSR', 'uBypass', 'uBr', 'uCon', 'uSat', 'uWarm', 'uFade', 'uVig', 'uMix', 'uTintA', 'uUser', 'uTint']) U[n] = gl.getUniformLocation(prog, n);
+  tex = [0, 1, 2].map(i => {
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  });
+  gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uSkin, 1); gl.uniform1i(U.uMk, 2);
+  return true;
+}
+function upload(i, c) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); }
+
+/* フィルターの中身：明るさ, コントラスト, 彩度, 暖かさ, 色, 色の強さ, ふんわり, 周辺を暗く */
+const FILTERS = [
+  ['none', 'なし', [0, 1, 1, 0, '#808080', 0, 0, 0]],
+  ['fuwa', 'ふんわり', [.05, .9, .92, .25, '#ffd6dc', .25, .55, 0]],
+  ['peach', 'ピーチ', [.03, 1, 1.05, .35, '#ff9a8a', .35, .2, 0]],
+  ['cool', 'すっきり', [.03, 1.05, .95, -.6, '#a8d8ff', .25, .1, 0]],
+  ['film', 'フィルム', [0, .95, .8, .45, '#e8c48a', .3, .6, .35]],
+  ['vivid', 'くっきり', [0, 1.15, 1.25, 0, '#808080', 0, 0, .15]],
+  ['mono', 'モノクロ', [0, 1.15, 0, 0, '#808080', 0, .15, .3]],
+  ['sepia', 'セピア', [.02, 1, .15, .5, '#c89a62', .55, .3, .35]],
+];
+let ops = [], opsDirty = true, bypass = false;
+function buildOps() {
+  ops = [];
+  const add = (cx, cy, R, type, mx, my, k) => { if (ops.length < MAXOPS) ops.push([cx, cy, R, type, mx, my, k]); };
+  for (const lm of faces) {
+    const f = frame(lm);
+    // 目（目の大きさに合わせて、まん中ほど大きく）
+    if (S.eye) for (const [o, i] of [[33, 133], [362, 263]]) {
+      const c = mid(lm[o], lm[i]), ew = D(lm[o], lm[i]);
+      add(c.x, c.y, ew * 1.2, 0, 0, 0, S.eye / 100 * .3);
+    }
+    // 口
+    if (S.mouth) { const c = mid(lm[61], lm[291], lm[13], lm[14]); add(c.x, c.y, D(lm[61], lm[291]) * .9, 0, 0, 0, S.mouth / 100 * .25); }
+    // 鼻：小鼻を内側へ
+    if (S.nose) { const n = lm[4], r = D(lm[129], lm[358]) * .7; for (const i of [129, 358]) add(lm[i].x, lm[i].y, r, 1, (n.x - lm[i].x) * S.nose / 100 * .22, (n.y - lm[i].y) * S.nose / 100 * .22, 0); }
+    // 輪郭：あごのラインを顔のまん中の線へ寄せる
+    if (S.slim) {
+      const top = lm[168], bot = lm[152], ax = { x: bot.x - top.x, y: bot.y - top.y }, al = Math.hypot(ax.x, ax.y);
+      const foot = p => { const t = ((p.x - top.x) * ax.x + (p.y - top.y) * ax.y) / (al * al); return { x: top.x + ax.x * t, y: top.y + ax.y * t }; };
+      for (const side of [JAW_A, JAW_B]) side.forEach((i, j) => {
+        const p = lm[i], q = foot(p), k = S.slim / 100 * .14 * JAW_W[j];
+        add(p.x, p.y, f.fw * .3, 1, (q.x - p.x) * k, (q.y - p.y) * k, 0);
+      });
+    }
+    // あご：長く／短く
+    if (S.chin) { const c = lm[152], m = f.fh * S.chin / 100 * .07; add(c.x, c.y, f.fw * .38, 1, f.yh.x * m, f.yh.y * m, 0); }
+    // 小顔：顔全体を少し小さく
+    if (S.small) { const c = lerp(lm[168], lm[152], .45); add(c.x, c.y, f.fh * .95, 0, 0, 0, -S.small / 100 * .13); }
+  }
+  opsDirty = false;
+}
+function paintSkin() {
+  // 肌の範囲：顔の輪郭の中から目・まゆ・くちびるを抜いて、ふちをぼかす（半分の大きさで十分）
+  const w = skin.width = Math.ceil(W / 2), h = skin.height = Math.ceil(H / 2), s = .5;
+  const g = skin.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  const t = document.createElement('canvas'); t.width = w; t.height = h; const tg = t.getContext('2d');
+  const poly = (ctx, lm, ids) => { ctx.beginPath(); ids.forEach((i, j) => ctx[j ? 'lineTo' : 'moveTo'](lm[i].x * s, lm[i].y * s)); ctx.closePath(); };
+  for (const lm of faces) {
+    const fw = frame(lm).fw * s;
+    tg.clearRect(0, 0, w, h);
+    tg.fillStyle = '#fff'; poly(tg, lm, OVAL); tg.fill();
+    tg.globalCompositeOperation = 'destination-out';
+    tg.lineWidth = fw * .04; tg.lineJoin = 'round';
+    for (const ids of [EYE_R, EYE_L, BROW_R, BROW_L, LIP_O]) { poly(tg, lm, ids); tg.fill(); tg.stroke(); }
+    tg.globalCompositeOperation = 'source-over';
+    g.save(); g.filter = `blur(${fw * .03}px)`; g.globalCompositeOperation = 'lighter'; g.drawImage(t, 0, 0); g.restore();
+  }
+  upload(1, skin);
+}
+function paintMakeup() {
+  const w = mk.width = Math.ceil(W / 2), h = mk.height = Math.ceil(H / 2), s = .5;
+  const g = mk.getContext('2d'); g.clearRect(0, 0, w, h);
+  for (const lm of faces) {
+    const fw = frame(lm).fw * s;
+    if (S.blush) for (const i of [50, 280]) {
+      const p = lm[i], r = fw * .15;
+      const gr = g.createRadialGradient(p.x * s, p.y * s, 0, p.x * s, p.y * s, r);
+      gr.addColorStop(0, hexA(S.blushC, S.blush / 100 * .8)); gr.addColorStop(1, hexA(S.blushC, 0));
+      g.fillStyle = gr; g.beginPath(); g.ellipse(p.x * s, p.y * s, r, r * .8, 0, 0, Math.PI * 2); g.fill();
+    }
+    if (S.lip) {
+      g.save(); g.filter = `blur(${fw * .006}px)`; g.fillStyle = hexA(S.lipC, S.lip / 100);
+      g.beginPath();
+      for (const ids of [LIP_O, LIP_I]) ids.forEach((i, j) => g[j ? 'lineTo' : 'moveTo'](lm[i].x * s, lm[i].y * s));
+      g.fill('evenodd'); g.restore();
+    }
+  }
+  upload(2, mk);
+}
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+
+let raf = 0;
+function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
+function renderNow() {
+  if (!gl || !W) return;
+  if (opsDirty) buildOps();
+  gl.viewport(0, 0, W, H);
+  gl.uniform2f(U.uSize, W, H);
+  gl.uniform1f(U.uBypass, bypass ? 1 : 0);
+  const A = new Float32Array(MAXOPS * 4), B = new Float32Array(MAXOPS * 4);
+  ops.forEach((o, i) => { A.set(o.slice(0, 4), i * 4); B.set([o[4], o[5], o[6], 0], i * 4); });
+  gl.uniform1i(U.uN, ops.length); gl.uniform4fv(U.uA, A); gl.uniform4fv(U.uB, B);
+  const fw = faces.length ? Math.max(...faces.map(lm => frame(lm).fw)) : 100;
+  gl.uniform1f(U.uSmooth, S.smooth / 100 * .9); gl.uniform1f(U.uWhite, S.white / 100); gl.uniform1f(U.uSR, fw * .022);
+  const F = (FILTERS.find(f => f[0] === S.filter) || FILTERS[0])[2];
+  const tn = parseInt(F[4].slice(1), 16);
+  gl.uniform1f(U.uBr, F[0]); gl.uniform1f(U.uCon, F[1]); gl.uniform1f(U.uSat, F[2]); gl.uniform1f(U.uWarm, F[3]);
+  gl.uniform3f(U.uTint, (tn >> 16) / 255, ((tn >> 8) & 255) / 255, (tn & 255) / 255); gl.uniform1f(U.uTintA, F[5]);
+  gl.uniform1f(U.uFade, F[6]); gl.uniform1f(U.uVig, F[7]); gl.uniform1f(U.uMix, S.fstr / 100); gl.uniform1f(U.uUser, S.bright / 100 * .25);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  drawOverlay(og, true);
+}
+
+/* ---------- 顔スタンプ（顔の向きに合わせて自動で付く） ---------- */
+const LW = .012;
+function path(g, pts) { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.closePath(); }
+function heart(g, x, y, s, rot = 0) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+  g.beginPath(); g.moveTo(0, .35); g.bezierCurveTo(-.55, -.05, -.35, -.55, 0, -.25); g.bezierCurveTo(.35, -.55, .55, -.05, 0, .35); g.closePath();
+  g.restore();
+}
+function spark(g, x, y, s) {
+  g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, r = i % 2 ? s * .22 : s; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  g.closePath();
+}
+function flower(g, x, y, r, col) {
+  g.fillStyle = col;
+  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2; g.beginPath(); g.arc(x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, r * .5, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x, y, r * .32, 0, Math.PI * 2); g.fill();
+}
+const FS_STAMPS = {
+  cat(g, P) {
+    for (const sd of [-1, 1]) {
+      const x = sd * .3, y = P.top.y - .13;
+      g.fillStyle = '#c98a5a'; g.strokeStyle = '#5a3a28'; g.lineWidth = LW * 1.4;
+      path(g, [[x - sd * .17, y + .06], [x + sd * .04, y - .34], [x + sd * .17, y + .02]]); g.fill(); g.stroke();
+      g.fillStyle = '#f6b8c4'; path(g, [[x - sd * .1, y + .02], [x + sd * .03, y - .23], [x + sd * .11, y]]); g.fill();
+    }
+    const n = P.nose;
+    g.fillStyle = '#f08aa0'; g.strokeStyle = '#8a3a4a'; g.lineWidth = LW * .8;
+    g.beginPath(); g.moveTo(n.x - .045, n.y - .02); g.quadraticCurveTo(n.x, n.y - .045, n.x + .045, n.y - .02); g.quadraticCurveTo(n.x, n.y + .05, n.x - .045, n.y - .02); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(40,28,20,.85)'; g.lineWidth = LW * .8; g.lineCap = 'round';
+    for (const sd of [-1, 1]) for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(n.x + sd * .12, n.y + .05 + i * .025); g.quadraticCurveTo(n.x + sd * .28, n.y + .03 + i * .05, n.x + sd * .42, n.y + .02 + i * .075); g.stroke(); }
+  },
+  rabbit(g, P) {
+    for (const sd of [-1, 1]) {
+      g.save(); g.translate(sd * .17, P.top.y - .5); g.rotate(sd * .2);
+      g.fillStyle = '#fff'; g.strokeStyle = '#b9b2ad'; g.lineWidth = LW * 1.2;
+      g.beginPath(); g.ellipse(0, 0, .1, .32, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#f7b6c6'; g.beginPath(); g.ellipse(0, .03, .05, .24, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+    const n = P.nose;
+    g.fillStyle = '#f39ab0'; g.beginPath(); g.ellipse(n.x, n.y - .01, .04, .028, 0, 0, Math.PI * 2); g.fill();
+    const m = P.mouth;
+    g.fillStyle = '#fff'; g.strokeStyle = '#b9b2ad'; g.lineWidth = LW * .6;
+    for (const sd of [-1, 1]) { g.beginPath(); g.roundRect(m.x + (sd < 0 ? -.045 : .002), m.y - .005, .043, .065, .01); g.fill(); g.stroke(); }
+  },
+  bear(g, P) {
+    for (const sd of [-1, 1]) {
+      g.fillStyle = '#8a5a3b'; g.beginPath(); g.arc(sd * .36, P.top.y - .1, .14, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#d9a77c'; g.beginPath(); g.arc(sd * .36, P.top.y - .1, .075, 0, Math.PI * 2); g.fill();
+    }
+    const n = P.nose;
+    g.fillStyle = 'rgba(236,206,172,.9)'; g.beginPath(); g.ellipse(n.x, n.y + .05, .15, .1, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3d2618'; g.beginPath(); g.ellipse(n.x, n.y + .005, .07, .045, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(n.x - .02, n.y - .012, .02, .01, 0, 0, Math.PI * 2); g.fill();
+  },
+  dog(g, P) {
+    for (const sd of [-1, 1]) {
+      g.fillStyle = '#7a5236'; g.strokeStyle = '#4a301e'; g.lineWidth = LW;
+      g.beginPath(); g.moveTo(sd * .3, P.top.y - .02);
+      g.bezierCurveTo(sd * .62, P.top.y - .08, sd * .66, P.top.y + .35, sd * .55, P.top.y + .5);
+      g.bezierCurveTo(sd * .48, P.top.y + .58, sd * .4, P.top.y + .4, sd * .42, P.top.y + .18);
+      g.closePath(); g.fill(); g.stroke();
+    }
+    const n = P.nose;
+    g.fillStyle = '#1e1714'; g.beginPath(); g.ellipse(n.x, n.y, .065, .045, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.65)'; g.beginPath(); g.ellipse(n.x - .02, n.y - .015, .02, .01, 0, 0, Math.PI * 2); g.fill();
+    const m = P.mouth;
+    g.fillStyle = '#f2738a'; g.strokeStyle = '#c24c63'; g.lineWidth = LW * .7;
+    g.beginPath(); g.moveTo(m.x - .06, m.y + .01); g.lineTo(m.x - .06, m.y + .1); g.arc(m.x, m.y + .1, .06, Math.PI, 0, true); g.lineTo(m.x + .06, m.y + .01); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(m.x, m.y + .03); g.lineTo(m.x, m.y + .12); g.stroke();
+  },
+  crown(g, P) {
+    const y = P.top.y - .16, w = .32;
+    const gr = g.createLinearGradient(0, y - .3, 0, y); gr.addColorStop(0, '#ffe27a'); gr.addColorStop(1, '#e0a52a');
+    g.fillStyle = gr; g.strokeStyle = '#a8761c'; g.lineWidth = LW;
+    path(g, [[-w, y], [-w, y - .2], [-w * .5, y - .1], [0, y - .3], [w * .5, y - .1], [w, y - .2], [w, y]]); g.fill(); g.stroke();
+    g.fillStyle = '#e53d5a'; g.beginPath(); g.arc(0, y - .06, .035, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3d86e5'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(sd * w * .6, y - .05, .025, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#fff6c8'; for (const [x, yy] of [[-w, y - .2], [0, y - .3], [w, y - .2]]) { g.beginPath(); g.arc(x, yy, .025, 0, Math.PI * 2); g.fill(); }
+  },
+  flowers(g, P) {
+    const cols = ['#ffb3c7', '#fff', '#c9b6ff', '#ffd1a1', '#ffb3c7', '#fff', '#c9b6ff'];
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6 * 2 - 1, x = t * .48, y = P.top.y - .04 - .1 * (1 - t * t);
+      g.fillStyle = '#6fb36a'; g.beginPath(); g.ellipse(x + .05, y + .03, .05, .022, .6, 0, Math.PI * 2); g.fill();
+      flower(g, x, y, i % 2 ? .07 : .085, cols[i]);
+    }
+  },
+  hearts(g, P) {
+    g.fillStyle = 'rgba(255,110,150,.85)';
+    for (const c of [P.cheekR, P.cheekL]) { heart(g, c.x, c.y, .22); g.fill(); }
+    for (const [x, y, s, r] of [[-.36, -.3, .2, -.3], [.05, -.46, .26, .1], [.38, -.28, .17, .35]]) { g.fillStyle = r > 0 ? '#ff5f8f' : '#ff94b5'; heart(g, x, y + P.top.y, s, r); g.fill(); }
+  },
+  sunglass(g, P) {
+        g.strokeStyle = '#111'; g.lineWidth = LW * 1.6;
+    g.beginPath(); g.moveTo(P.eyeR.x + .17, P.eyeR.y - .03); g.quadraticCurveTo(0, P.eyeR.y - .07, P.eyeL.x - .17, P.eyeL.y - .03); g.stroke();
+    for (const [e, sd] of [[P.eyeR, -1], [P.eyeL, 1]]) { g.beginPath(); g.moveTo(e.x + sd * .17, e.y - .05); g.lineTo(e.x + sd * .27, e.y - .03); g.stroke(); }
+    for (const e of [P.eyeR, P.eyeL]) {
+      const gr = g.createLinearGradient(0, e.y - .1, 0, e.y + .1); gr.addColorStop(0, 'rgba(30,30,40,.95)'); gr.addColorStop(1, 'rgba(70,60,90,.9)');
+      g.fillStyle = gr; g.beginPath(); g.roundRect(e.x - .17, e.y - .1, .34, .21, .08); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = LW; g.beginPath(); g.moveTo(e.x - .09, e.y - .05); g.lineTo(e.x - .03, e.y - .05); g.stroke(); g.strokeStyle = '#111'; g.lineWidth = LW * 1.6;
+    }
+  },
+  sparkle(g, P) {
+    for (const [x, y, s, c] of [[-.5, -.1, .09, '#ffe680'], [.52, -.18, .12, '#fff'], [.42, .25, .07, '#ffe680'], [-.44, .3, .06, '#fff'], [-.2, -.08 + P.top.y, .08, '#fff'], [.18, P.top.y - .14, .06, '#ffe680']]) {
+      g.fillStyle = c; g.shadowColor = 'rgba(255,240,180,.9)'; g.shadowBlur = .03 * fwCur; spark(g, x, y, s); g.fill();
+    }
+    g.shadowBlur = 0;
+    g.fillStyle = 'rgba(255,140,160,.35)'; for (const c of [P.cheekR, P.cheekL]) { g.beginPath(); g.ellipse(c.x, c.y, .09, .06, 0, 0, Math.PI * 2); g.fill(); }
+  },
+  pig(g, P) {
+    for (const sd of [-1, 1]) {
+      g.fillStyle = '#f4a3b5'; g.strokeStyle = '#c96a83'; g.lineWidth = LW;
+      path(g, [[sd * .2, P.top.y - .1], [sd * .4, P.top.y - .3], [sd * .44, P.top.y - .02]]); g.fill(); g.stroke();
+    }
+    const n = P.nose;
+    g.fillStyle = '#f4a3b5'; g.strokeStyle = '#c96a83'; g.lineWidth = LW;
+    g.beginPath(); g.ellipse(n.x, n.y, .1, .07, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#a84d66'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(n.x + sd * .035, n.y, .016, .028, 0, 0, Math.PI * 2); g.fill(); }
+  },
+};
+const FACE_STAMPS = [['none', 'なし'], ['cat', 'ねこ'], ['rabbit', 'うさぎ'], ['bear', 'くま'], ['dog', 'いぬ'], ['pig', 'ぶた'], ['crown', 'おうかん'], ['flowers', 'はな'], ['hearts', 'ハート'], ['sunglass', 'サングラス'], ['sparkle', 'キラキラ']];
+let fwCur = 100;
+function facePoints(f, lm) {
+  const L = i => f.loc(lm[i]);
+  return { top: L(10), nose: L(4), mouth: mid(L(13), L(14)), chin: L(152), cheekR: L(50), cheekL: L(280), eyeR: L(468) || L(33), eyeL: L(473) || L(263) };
+}
+function drawFaceStamp(g, key, lm) {
+  const f = frame(lm); fwCur = f.fw;
+  g.save(); g.setTransform(f.fw * f.xh.x, f.fw * f.xh.y, f.fw * f.yh.x, f.fw * f.yh.y, f.o.x, f.o.y);
+  FS_STAMPS[key](g, facePoints(f, lm));
+  g.restore();
+}
+
+/* ---------- シール（どこにでも貼れる） ---------- */
+const ST = {
+  heart(g) { const gr = g.createLinearGradient(0, -.4, 0, .4); gr.addColorStop(0, '#ff8fb1'); gr.addColorStop(1, '#ff4f7f'); g.fillStyle = gr; heart(g, 0, .05, 1.15); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(-.2, -.15, .08, .05, -.6, 0, Math.PI * 2); g.fill(); },
+  star(g) { g.fillStyle = '#ffd34d'; g.strokeStyle = '#e8a417'; g.lineWidth = .04; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? .2 : .46; g.lineTo(Math.cos(a) * r, Math.sin(a) * r + .03); } g.closePath(); g.fill(); g.stroke(); },
+  spark(g) { g.fillStyle = '#ffe680'; g.shadowColor = '#ffd34d'; g.shadowBlur = 8; spark(g, 0, 0, .46); g.fill(); g.shadowBlur = 0; g.fillStyle = '#fff'; spark(g, .3, -.3, .12); g.fill(); },
+  ribbon(g) { g.fillStyle = '#ff6f9c'; g.strokeStyle = '#d64a78'; g.lineWidth = .03; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(sd * .25, -.4, sd * .5, -.25, sd * .46, 0); g.bezierCurveTo(sd * .5, .25, sd * .25, .4, 0, 0); g.fill(); g.stroke(); g.beginPath(); g.moveTo(sd * .04, .04); g.lineTo(sd * .2, .42); g.lineTo(sd * .3, .32); g.closePath(); g.fill(); } g.beginPath(); g.ellipse(0, 0, .08, .1, 0, 0, Math.PI * 2); g.fill(); g.stroke(); },
+  flower(g) { flower(g, 0, 0, .42, '#ffb3c7'); },
+  crown(g) { g.fillStyle = '#ffd34d'; g.strokeStyle = '#c08a1e'; g.lineWidth = .035; g.lineJoin = 'round'; path(g, [[-.45, .25], [-.45, -.2], [-.22, 0], [0, -.35], [.22, 0], [.45, -.2], [.45, .25]]); g.fill(); g.stroke(); g.fillStyle = '#e53d5a'; g.beginPath(); g.arc(0, .1, .07, 0, Math.PI * 2); g.fill(); },
+  music(g) { g.fillStyle = '#5a6cff'; g.beginPath(); g.ellipse(-.2, .26, .14, .1, -.4, 0, Math.PI * 2); g.ellipse(.25, .16, .14, .1, -.4, 0, Math.PI * 2); g.fill(); g.fillRect(-.08, -.35, .05, .62); g.fillRect(.37, -.45, .05, .62); path(g, [[-.08, -.35], [.42, -.45], [.42, -.3], [-.08, -.2]]); g.fill(); },
+  cloud(g) { g.fillStyle = '#fff'; g.strokeStyle = '#b9c7d8'; g.lineWidth = .03; g.beginPath(); for (const [x, y, r] of [[-.25, .08, .2], [0, -.08, .26], [.26, .06, .2], [0, .14, .2]]) { g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2); } g.stroke(); g.fill(); },
+  rainbow(g) { ['#ff6b6b', '#ffb34d', '#ffe14d', '#6bd66b', '#4db3ff', '#9a7bff'].forEach((c, i) => { g.strokeStyle = c; g.lineWidth = .065; g.beginPath(); g.arc(0, .25, .44 - i * .065, Math.PI, 0); g.stroke(); }); },
+  moon(g) { g.fillStyle = '#ffe680'; g.beginPath(); g.arc(0, 0, .42, 0, Math.PI * 2); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(.2, -.12, .36, 0, Math.PI * 2); g.fill(); g.globalCompositeOperation = 'source-over'; },
+  drop(g) { g.fillStyle = '#7cc7ff'; g.strokeStyle = '#3b8fd1'; g.lineWidth = .035; g.beginPath(); g.moveTo(0, -.42); g.bezierCurveTo(.3, -.05, .34, .4, 0, .4); g.bezierCurveTo(-.34, .4, -.3, -.05, 0, -.42); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(-.08, .12, .05, .1, .3, 0, Math.PI * 2); g.fill(); },
+  angry(g) { g.strokeStyle = '#ff3b4a'; g.lineWidth = .1; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2 + Math.PI / 4); g.beginPath(); g.moveTo(-.12, -.35); g.quadraticCurveTo(-.1, -.12, -.35, -.12); g.stroke(); g.restore(); } },
+};
+const ST_LIST = ['heart', 'star', 'spark', 'ribbon', 'flower', 'crown', 'music', 'cloud', 'rainbow', 'moon', 'drop', 'angry'];
+const TEXT_COLS = ['#ffffff', '#ff5f8f', '#ffd34d', '#4db3ff', '#1f2328'];
+let textCol = TEXT_COLS[0];
+function stSize(o, g) {   // シールの半分の幅・高さ
+  if (o.k !== 'text') return [o.s / 2, o.s / 2];
+  g.save(); g.font = `800 ${o.s * .5}px ${FONT}`; const w = g.measureText(o.text).width; g.restore();
+  return [w / 2 + o.s * .12, o.s * .36];
+}
+const FONT = '"Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
+function drawSticker(g, o) {
+  g.save(); g.translate(o.x, o.y); g.rotate(o.r);
+  if (o.k === 'text') {
+    g.font = `800 ${o.s * .5}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = o.s * .1; g.strokeStyle = o.c === '#ffffff' ? '#1f2328' : '#fff'; g.strokeText(o.text, 0, 0);
+    g.fillStyle = o.c; g.fillText(o.text, 0, 0);
+  } else { g.scale(o.s, o.s); g.lineWidth = .03; ST[o.k](g); }
+  g.restore();
+}
+const dispScale = () => ov.getBoundingClientRect().width / W || 1;
+function handles(o) {
+  const [hx, hy] = stSize(o, og), c = Math.cos(o.r), s = Math.sin(o.r);
+  const at = (x, y) => ({ x: o.x + x * c - y * s, y: o.y + x * s + y * c });
+  return { del: at(-hx, -hy), rs: at(hx, hy), hx, hy };
+}
+function drawOverlay(g, ui) {
+  g.clearRect(0, 0, W, H);
+  if (bypass) return;
+  if (S.stamp !== 'none' && FS_STAMPS[S.stamp]) for (const lm of faces) drawFaceStamp(g, S.stamp, lm);
+  stickers.forEach(o => drawSticker(g, o));
+  if (ui && tab === 'sticker' && stickers[sel]) {
+    const o = stickers[sel], h = handles(o), k = 1 / dispScale();
+    g.save(); g.translate(o.x, o.y); g.rotate(o.r);
+    g.strokeStyle = '#fff'; g.lineWidth = 2 * k; g.setLineDash([6 * k, 5 * k]);
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 3 * k;
+    g.strokeRect(-h.hx, -h.hy, h.hx * 2, h.hy * 2); g.restore();
+    for (const [p, t, col] of [[h.del, '×', '#e5484d'], [h.rs, '⟲', '#1f2328']]) {
+      g.fillStyle = col; g.beginPath(); g.arc(p.x, p.y, 15 * k, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 2 * k; g.stroke();
+      g.fillStyle = '#fff'; g.font = `700 ${18 * k}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, p.x, p.y + k);
+    }
+  }
+}
+function addSticker(k, text) {
+  const s = Math.min(W, H) * (k === 'text' ? .16 : .2);
+  const o = { k, x: W / 2 + (Math.random() - .5) * W * .2, y: H / 2 + (Math.random() - .5) * H * .2, s, r: 0 };
+  if (k === 'text') { o.text = text; o.c = textCol; }
+  stickers.push(o); sel = stickers.length - 1; Kit.sfx('pop'); render();
+}
+
+/* シールの操作：ドラッグで移動、右下の○で大きさと向き、2本指でも */
+const pts = new Map(); let act = null;
+function ipos(e) { const r = ov.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function hit(p) {
+  for (let i = stickers.length - 1; i >= 0; i--) {
+    const o = stickers[i], [hx, hy] = stSize(o, og), dx = p.x - o.x, dy = p.y - o.y, c = Math.cos(-o.r), s = Math.sin(-o.r);
+    const lx = dx * c - dy * s, ly = dx * s + dy * c;
+    if (Math.abs(lx) <= hx * 1.1 && Math.abs(ly) <= hy * 1.1) return i;
+  }
+  return -1;
+}
+ov.addEventListener('pointerdown', e => {
+  ov.setPointerCapture(e.pointerId);
+  const p = ipos(e); pts.set(e.pointerId, p);
+  if (pts.size === 2 && stickers[sel]) {
+    const [a, b] = [...pts.values()], o = stickers[sel];
+    act = { m: 'pinch', d: D(a, b), an: Math.atan2(b.y - a.y, b.x - a.x), s: o.s, r: o.r };
+    return;
+  }
+  if (pts.size > 1) return;
+  const R = 22 / dispScale();
+  if (stickers[sel]) {
+    const h = handles(stickers[sel]), o = stickers[sel];
+    if (D(p, h.del) < R) { stickers.splice(sel, 1); sel = -1; act = null; render(); return; }
+    if (D(p, h.rs) < R) { act = { m: 'rs', d: D(p, o), an: Math.atan2(p.y - o.y, p.x - o.x), s: o.s, r: o.r }; return; }
+  }
+  sel = hit(p);
+  if (sel >= 0) { const o = stickers[sel]; stickers.push(stickers.splice(sel, 1)[0]); sel = stickers.length - 1; act = { m: 'move', dx: p.x - o.x, dy: p.y - o.y }; }
+  else act = null;
+  render();
+});
+ov.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const p = ipos(e); pts.set(e.pointerId, p);
+  const o = stickers[sel]; if (!act || !o) return;
+  if (act.m === 'move') { o.x = p.x - act.dx; o.y = p.y - act.dy; }
+  else if (act.m === 'rs') { o.s = Math.max(W * .03, act.s * D(p, o) / act.d); o.r = act.r + Math.atan2(p.y - o.y, p.x - o.x) - act.an; }
+  else if (act.m === 'pinch' && pts.size >= 2) { const [a, b] = [...pts.values()]; o.s = Math.max(W * .03, act.s * D(a, b) / act.d); o.r = act.r + Math.atan2(b.y - a.y, b.x - a.x) - act.an; }
+  render();
+});
+const up = e => { pts.delete(e.pointerId); if (!pts.size) act = null; else if (act && act.m === 'pinch') act = null; };
+ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
+
+/* ---------- 操作パネル ---------- */
+const TABS = [['face', '😊', 'かお'], ['skin', '💄', 'はだ'], ['stamp', '🐱', 'スタンプ'], ['sticker', '⭐', 'シール'], ['filter', '🎨', 'フィルター']];
+const SLIDERS = {
+  face: [['eye', '目を大きく', 0, 100], ['slim', '輪郭', 0, 100], ['small', '小顔', 0, 100], ['chin', 'あご', -50, 50], ['nose', '鼻をほそく', 0, 100], ['mouth', '口の大きさ', -50, 50]],
+  skin: [['smooth', '美肌', 0, 100], ['white', '明るい肌', 0, 100], ['lip', 'リップ', 0, 100], ['blush', 'チーク', 0, 100]],
+};
+const LIP_COLS = ['#d8475e', '#f06b7e', '#c2453b', '#e8806a', '#a63a5c'];
+const BLUSH_COLS = ['#f28b9b', '#ff9e7a', '#f5a3c7', '#e07a7a'];
+const MAKEUP = new Set(['lip', 'blush', 'lipC', 'blushC']);
+const HINTS = {
+  face: '動かすと、写っている顔ぜんぶに かかります。',
+  skin: '美肌は顔の肌だけを なめらかにします（目・まゆ・口は そのまま）。',
+  stamp: '顔の位置と向きに合わせて付きます。',
+  sticker: '選んで貼ったら、ドラッグで移動。右下の○で大きさと向き、×で消します。',
+  filter: '写真全体の色合いです。',
+};
+function renderTabs() {
+  $('tabs').innerHTML = '';
+  TABS.forEach(([k, i, l]) => {
+    const b = Kit.el(`<button aria-pressed="${tab === k}"><span>${i}</span>${l}</button>`);
+    b.onclick = () => { tab = k; renderTabs(); renderPane(); render(); };
+    $('tabs').appendChild(b);
+  });
+  $('wrap').classList.toggle('stickering', tab === 'sticker');
+}
+function slider([k, label, mn, mx]) {
+  const r = Kit.el(`<div class="row"><span>${label}</span><input type="range" min="${mn}" max="${mx}" value="${S[k]}"><span class="k-num">${S[k]}</span></div>`);
+  r.querySelector('input').addEventListener('input', e => {
+    S[k] = +e.target.value; r.querySelector('.k-num').textContent = S[k];
+    if (MAKEUP.has(k)) paintMakeup(); else opsDirty = true;
+    render();
+  });
+  r.querySelector('input').addEventListener('change', saveS);
+  return r;
+}
+function swatches(key, cols) {
+  const box = Kit.el('<div class="sws"></div>');
+  cols.forEach(c => {
+    const b = Kit.el(`<button class="sw" style="background:${c}" aria-pressed="${S[key] === c}" aria-label="色"></button>`);
+    b.onclick = () => { S[key] = c; saveS(); paintMakeup(); render(); box.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+    box.appendChild(b);
+  });
+  return box;
+}
+function thumb(drawFn) {
+  const c = document.createElement('canvas'); c.width = c.height = 112; const g = c.getContext('2d');
+  drawFn(g); return c;
+}
+const THUMB_FACE = { top: { x: 0, y: -.42 }, nose: { x: 0, y: .3 }, mouth: { x: 0, y: .5 }, chin: { x: 0, y: .8 }, cheekR: { x: -.27, y: .32 }, cheekL: { x: .27, y: .32 }, eyeR: { x: -.2, y: 0 }, eyeL: { x: .2, y: 0 } };
+function renderPane() {
+  const p = $('pane'); p.innerHTML = '';
+  $('hint').textContent = HINTS[tab];
+  const noFace = !faces.length && (tab === 'face' || tab === 'skin' || tab === 'stamp');
+  if (noFace) p.appendChild(Kit.el(`<p class="hint" style="color:var(--berry)">${faceState === 'loading' ? '顔を さがしています…' : faceState === 'error' ? '顔を見つけるAIを読み込めませんでした。ネットにつないで、写真を開き直してください。' : 'この写真では顔が見つかりませんでした。正面に近い、明るい写真だと見つかりやすいです。'}</p>`));
+  if (tab === 'face' || tab === 'skin') {
+    SLIDERS[tab].forEach(d => {
+      p.appendChild(slider(d));
+      if (d[0] === 'lip') p.appendChild(swatches('lipC', LIP_COLS));
+      if (d[0] === 'blush') p.appendChild(swatches('blushC', BLUSH_COLS));
+    });
+    const r = Kit.el('<div class="seg"><button class="k-chip">おまかせ</button><button class="k-chip">リセット</button></div>');
+    const [auto, reset] = r.querySelectorAll('button');
+    auto.onclick = () => { SLIDERS[tab].forEach(([k]) => { if (k in AUTO) S[k] = AUTO[k]; }); applyAll(); };
+    reset.onclick = () => { SLIDERS[tab].forEach(([k]) => { S[k] = 0; }); applyAll(); };
+    p.appendChild(r);
+  }
+  if (tab === 'stamp') {
+    const g = Kit.el('<div class="grid"></div>');
+    FACE_STAMPS.forEach(([k, l]) => {
+      const b = Kit.el(`<button aria-pressed="${S.stamp === k}"></button>`);
+      b.appendChild(thumb(x => {
+        x.translate(56, 62); x.scale(54, 54);
+        x.fillStyle = '#f3d6c0'; x.beginPath(); x.ellipse(0, .2, .5, .62, 0, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#3a2a22'; for (const sd of [-1, 1]) { x.beginPath(); x.arc(sd * .2, 0, .05, 0, Math.PI * 2); x.fill(); }
+        if (k !== 'none') { fwCur = 54; FS_STAMPS[k](x, THUMB_FACE); }
+      }));
+      b.appendChild(Kit.el(`<span>${l}</span>`));
+      b.onclick = () => { S.stamp = k; saveS(); Kit.sfx('select'); renderPane(); render(); };
+      g.appendChild(b);
+    });
+    p.appendChild(g);
+  }
+  if (tab === 'sticker') {
+    const g = Kit.el('<div class="grid"></div>');
+    ST_LIST.forEach(k => {
+      const b = Kit.el('<button aria-label="シール"></button>');
+      b.appendChild(thumb(x => { x.translate(56, 56); x.scale(90, 90); x.lineWidth = .03; ST[k](x); }));
+      b.onclick = () => addSticker(k);
+      g.appendChild(b);
+    });
+    p.appendChild(g);
+    p.appendChild(Kit.el('<span class="k-label">文字</span>'));
+    const t = Kit.el('<div class="txtrow"><input type="text" maxlength="30" placeholder="文字を入れる"><button class="k-btn is-small">貼る</button></div>');
+    const ti = t.querySelector('input');
+    const go = () => { const v = ti.value.trim(); if (!v) { ti.focus(); return; } addSticker('text', v); ti.value = ''; ti.blur(); };
+    t.querySelector('button').onclick = go; ti.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    p.appendChild(t);
+    const sw = Kit.el('<div class="sws" style="padding-left:0"></div>');
+    TEXT_COLS.forEach(c => {
+      const b = Kit.el(`<button class="sw" style="background:${c}" aria-pressed="${textCol === c}" aria-label="文字の色"></button>`);
+      b.onclick = () => { textCol = c; sw.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', x === b)); const o = stickers[sel]; if (o && o.k === 'text') { o.c = c; render(); } };
+      sw.appendChild(b);
+    });
+    p.appendChild(sw);
+    if (stickers.length) {
+      const r = Kit.el('<div class="seg"><button class="k-chip">シールを全部消す</button></div>');
+      r.querySelector('button').onclick = async () => { if (await Kit.ask('貼ったシールと文字を全部消しますか？', '消す', 'やめる')) { stickers = []; sel = -1; renderPane(); render(); } };
+      p.appendChild(r);
+    }
+  }
+  if (tab === 'filter') {
+    const g = Kit.el('<div class="seg"></div>');
+    FILTERS.forEach(([k, l]) => {
+      const b = Kit.el(`<button class="k-chip" aria-pressed="${S.filter === k}">${l}</button>`);
+      b.onclick = () => { S.filter = k; saveS(); renderPane(); render(); };
+      g.appendChild(b);
+    });
+    p.appendChild(g);
+    p.appendChild(slider(['fstr', 'フィルターの強さ', 0, 100]));
+    p.appendChild(slider(['bright', '明るさ', -50, 50]));
+  }
+}
+function applyAll() { saveS(); opsDirty = true; paintMakeup(); renderPane(); render(); }
+
+/* ---------- 読みこみと顔さがし ---------- */
+let lmk = null, lmkLoading = null, faceState = 'idle';
+function busy(msg, sub = '') { $('busy').hidden = !msg; $('busy').innerHTML = msg ? `<div>${msg}${sub ? `<small>${sub}</small>` : ''}</div>` : ''; }
+function ensureLmk() {
+  if (lmk) return Promise.resolve(lmk);
+  if (lmkLoading) return lmkLoading;
+  const base = new URL('../../vendor/mediapipe/', location.href).href;
+  lmkLoading = (async () => {
+    const { FilesetResolver, FaceLandmarker } = await import(base + 'vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
+    const opts = d => ({ baseOptions: { modelAssetPath: base + 'face_landmarker.task', delegate: d }, runningMode: 'IMAGE', numFaces: 6, minFaceDetectionConfidence: .4 });
+    try { lmk = await FaceLandmarker.createFromOptions(fs, opts('GPU')); }
+    catch (e) { lmk = await FaceLandmarker.createFromOptions(fs, opts('CPU')); }
+    return lmk;
+  })().catch(e => { lmkLoading = null; throw e; });
+  return lmkLoading;
+}
+async function findFaces() {
+  faceState = 'loading'; renderPane();
+  busy('顔を さがしています…', lmk ? '' : '初回は顔を見つけるAI（約17MB）を読み込みます。2回目からはすぐです。');
+  try {
+    const l = await ensureLmk();
+    await new Promise(r => setTimeout(r, 30));
+    const res = l.detect(src);
+    faces = (res.faceLandmarks || []).map(f => f.map(p => ({ x: p.x * W, y: p.y * H })));
+    faceState = 'done';
+  } catch (e) {
+    console.error(e); faces = []; faceState = 'error';
+    Kit.toast('顔を見つけるAIを読み込めませんでした。シールとフィルターは使えます。', 4000);
+  }
+  busy('');
+  paintSkin(); paintMakeup(); opsDirty = true;
+  if (faceState === 'done') Kit.toast(faces.length ? (faces.length > 1 ? `顔が ${faces.length}人 見つかりました` : '顔が見つかりました') : '顔が見つかりませんでした');
+  renderPane(); render();
+}
+async function load(f) {
+  if (!f || !f.type.startsWith('image/')) { Kit.toast('画像ファイルを選んでください'); return; }
+  name = (f.name || 'photo').replace(/\.[^.]+$/, '');
+  let bmp;
+  try { bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
+  catch (e) { Kit.toast('この画像は開けませんでした'); return; }
+  if (!gl && !initGL()) { Kit.toast('この端末では加工の機能が使えません（WebGLに対応していません）', 4000); return; }
+  const s = Math.min(1, MAXSIDE / Math.max(bmp.width, bmp.height));
+  W = Math.round(bmp.width * s); H = Math.round(bmp.height * s);
+  for (const c of [src, glc, ov]) { c.width = W; c.height = H; }
+  src.getContext('2d').drawImage(bmp, 0, 0, W, H);
+  upload(0, src);
+  faces = []; stickers = []; sel = -1;
+  paintSkin(); paintMakeup(); opsDirty = true;
+  $('drop').hidden = true; $('editor').hidden = false;
+  fit(); renderTabs(); renderPane(); render();
+  findFaces();
+}
+function fit() {
+  const box = $('wrap').getBoundingClientRect();
+  const maxH = Math.min(innerHeight * (innerWidth < 860 ? .5 : .78), 900);
+  const k = Math.min((box.width || 360) / W, maxH / H);
+  $('stage').style.width = (W * k) + 'px'; $('stage').style.height = (H * k) + 'px';
+}
+addEventListener('resize', () => { if (W) { fit(); render(); } });
+for (const id of ['file', 'cam']) $(id).addEventListener('change', e => load(e.target.files[0]));
+$('drop').addEventListener('dragover', e => e.preventDefault());
+$('drop').addEventListener('drop', e => { e.preventDefault(); load(e.dataTransfer.files[0]); });
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/')); if (f) load(f); });
+$('other').onclick = () => { $('editor').hidden = true; $('drop').hidden = false; $('file').value = ''; $('cam').value = ''; };
+
+/* くらべる：押している間だけ元の写真 */
+const cmp = $('cmp');
+const cmpOn = e => { e.preventDefault(); bypass = true; cmp.classList.add('on'); cmp.textContent = '元の写真'; render(); };
+const cmpOff = () => { if (!bypass) return; bypass = false; cmp.classList.remove('on'); cmp.textContent = '押して くらべる'; render(); };
+cmp.addEventListener('pointerdown', cmpOn); cmp.addEventListener('pointerup', cmpOff); cmp.addEventListener('pointercancel', cmpOff); cmp.addEventListener('pointerleave', cmpOff);
+cmp.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- 書き出し ---------- */
+function output() {
+  renderNow();
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.drawImage(glc, 0, 0); drawOverlay(g, false);
+  return c;
+}
+const toBlob = c => new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+const fname = () => `${name}-kakou.jpg`;
+function download(blob, n) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+$('save').onclick = async () => { download(await toBlob(output()), fname()); Kit.toast('保存しました'); };
+$('share').onclick = async () => {
+  const file = new File([await toBlob(output())], fname(), { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) { /* 取り消し */ } }
+  else { download(file, file.name); Kit.toast('共有に対応していないので、保存しました'); }
+};
+$('copy').onclick = async () => {
+  const c = output();
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(r => c.toBlob(r, 'image/png')) })]); Kit.toast('コピーしました'); }
+  catch (e) { Kit.toast('この端末ではコピーできません。保存か共有を使ってください'); }
+};
+</script>
+</body>
+</html>
