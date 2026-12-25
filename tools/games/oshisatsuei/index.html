@@ -444,7 +444,7 @@
                 </div>
               </div>
               <button type="button" class="primary mainbtn" id="runAiBtn">AIで切り抜く</button>
-              <p class="aiNote" id="aiNote"><span id="aiNoteFirst">初回だけ切り抜き用のAI（約20MB）を読み込みます。</span><br>写真は送信されず、この端末の中だけで処理します。</p>
+              <p class="aiNote" id="aiNote"><span id="aiNoteFirst">初回だけ切り抜き用のAI（約44MB）を読み込みます。</span><br>写真は送信されず、この端末の中だけで処理します。</p>
               <div class="progressWrap" id="aiProgress" hidden>
                 <p id="aiProgressText" role="status">準備中…</p>
                 <div class="progressBar"><i id="aiProgressBar"></i></div>
@@ -508,7 +508,7 @@
   <p><b>写真を比べる</b>：同じ場所で何枚か撮った写真を2枚ずつ並べて、残す方を選んでいきます。最後に残った1枚を保存できます。間違えて外した写真は「ひとつ戻す」や「戻す」で戻せます。</p>
   <p><b>スタンプで作る</b>：グッズの写真を切り抜いてスタンプにし、会場や風景の写真に置いて記念写真を作ります。大きさ・かたむき・左右反転・影を調整して保存できます。</p>
   <p>切り抜きは「AI切り抜き」「簡易」「丸」「四角」から選べます。AIのあとは「消す筆」「戻す筆」で手直しでき、「↩ 戻る」で取り消せます。</p>
-  <p>作ったスタンプはこの端末に保存され、次に開いたときも使えます。写真はこの端末の中だけで処理し、どこにも送信しません。初回だけ切り抜き用のAI（約20MB）を読み込むので、ネットにつないで使ってください。</p>` });
+  <p>作ったスタンプはこの端末に保存され、次に開いたときも使えます。写真はこの端末の中だけで処理し、どこにも送信しません。初回だけ切り抜き用のAI（約44MB）を読み込むので、ネットにつないで使ってください。</p>` });
   "use strict";
   /* 古い画面がキャッシュから復元されたら読み直す */
   window.addEventListener("pageshow",function(e){ if(e.persisted) location.reload(); });
@@ -1403,44 +1403,88 @@
     bar.parentNode.classList.toggle("busy",!!busy);
     if(!busy&&pct!=null)bar.style.width=clamp(pct,0,100)+"%";
   }
-  /* AI：背景削除と同じ、あそびばこの中に置いた端末内AI（MediaPipe の magic_touch）。
-     ほかのサイトからは読み込まない。一度読み込むとオフライン用の保存にも入る。 */
-  var AI_BASE=new URL(window.OSHI_AI_BASE||"../../vendor/mediapipe/",location.href).href;
-  var AI_FLAG="oshisatsuei:aiReady";
-  function aiWasReady(){try{return localStorage.getItem(AI_FLAG)==="1";}catch(e){return false;}}
-  function markAiReady(){try{localStorage.setItem(AI_FLAG,"1");}catch(e){}}
-  function checkAiCached(){return Promise.resolve(aiWasReady());}
+  /* 版7：AIのモデルを置く場所。ふつうはブラウザの保存場所（Cache Storage）。
+     それが使えない端末では、この端末の IndexedDB に自前で保存して、2回目から読み込みを省く。 */
+  var AI_LIB="https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js";
+  var AI_MODEL="onnx-community/ormbg-ONNX";
+  var AI_MODEL_FILE="https://huggingface.co/onnx-community/ormbg-ONNX/resolve/main/onnx/model_quantized.onnx";
+  var aiStore=null;
+  function browserCacheWorks(){
+    if(!window.caches||!caches.open)return Promise.resolve(false);
+    return caches.open("transformers-cache").then(function(){return true;},function(){return false;});
+  }
+  function idbFiles(mode,fn){
+    return new Promise(function(resolve,reject){
+      if(!window.indexedDB)return reject(new Error("no-indexeddb"));
+      var req;
+      try{req=indexedDB.open("oshigoods-ai",1);}catch(e){return reject(e);}
+      req.onupgradeneeded=function(){req.result.createObjectStore("files");};
+      req.onerror=function(){reject(req.error);};
+      req.onsuccess=function(){
+        var db=req.result,tx,out;
+        try{tx=db.transaction("files",mode);out=fn(tx.objectStore("files"));}
+        catch(e){db.close();return reject(e);}
+        tx.oncomplete=function(){db.close();resolve(out&&out.result);};
+        tx.onerror=function(){db.close();reject(tx.error);};
+      };
+    });
+  }
+  var idbModelCache={
+    match:function(key){
+      return idbFiles("readonly",function(st){return st.get(String(key&&key.url||key));})
+        .then(function(blob){return blob?new Response(blob):undefined;})
+        .catch(function(){return undefined;});
+    },
+    put:function(key,response){
+      return response.blob().then(function(blob){
+        return idbFiles("readwrite",function(st){st.put(blob,String(key&&key.url||key));});
+      }).catch(function(){});
+    }
+  };
+  function chooseAiStore(){
+    if(aiStore)return Promise.resolve(aiStore);
+    return browserCacheWorks().then(function(ok){aiStore=ok?"browser":"idb";return aiStore;});
+  }
+  function checkAiCached(){
+    return chooseAiStore().then(function(store){
+      if(store==="browser"){
+        return caches.open("transformers-cache").then(function(c){return c.match(AI_MODEL_FILE);})
+          .then(function(r){return !!r;});
+      }
+      return idbModelCache.match(AI_MODEL_FILE).then(function(r){return !!r;});
+    }).catch(function(){return false;});
+  }
   function updateAiNote(){
-    $("aiNoteFirst").textContent=aiCached?"グッズが写真のまん中にあると、うまく切り抜けます。":"初回だけ切り抜き用のAI（約20MB）を読み込みます。";
+    $("aiNoteFirst").textContent=aiCached?"AIは保存済みなので、すぐ使えます。":"初回だけ切り抜き用のAI（約44MB）を読み込みます。";
   }
   function loadSegmenter(){
     if(aiSegmenterPromise)return aiSegmenterPromise;
-    aiSegmenterPromise=import(AI_BASE+"vision_bundle.mjs").then(function(mod){
-      return mod.FilesetResolver.forVisionTasks(AI_BASE+"wasm").then(function(fs){
-        function opts(d){return {baseOptions:{modelAssetPath:AI_BASE+"magic_touch.tflite",delegate:d},outputCategoryMask:false,outputConfidenceMasks:true};}
-        var S=mod.InteractiveSegmenterLegacy||mod.InteractiveSegmenter;
-        return S.createFromOptions(fs,opts("GPU")).catch(function(){return S.createFromOptions(fs,opts("CPU"));});
+    aiSegmenterPromise=chooseAiStore().then(function(store){
+      return import(AI_LIB).then(function(mod){
+        if(mod.env){
+          mod.env.allowLocalModels=false;
+          mod.env.useBrowserCache=store==="browser";
+          if(store!=="browser"){mod.env.useCustomCache=true;mod.env.customCache=idbModelCache;}
+        }
+        return mod.pipeline("background-removal",AI_MODEL,{
+          device:"wasm",dtype:"q8",
+          progress_callback:function(ev){
+            if(!aiWaiting||!ev)return;
+            if(typeof ev.progress==="number"&&!aiCached){
+              setAiProgress("AIを読み込み中…（初回だけ・約44MB） "+Math.round(ev.progress)+"%",ev.progress,false);
+            }
+          }
+        }).then(function(segmenter){return {segmenter:segmenter,RawImage:mod.RawImage};});
       });
-    }).then(function(seg){markAiReady();return {segmenter:seg};})
-    .catch(function(err){aiSegmenterPromise=null;throw err;});
+    }).catch(function(err){aiSegmenterPromise=null;throw err;});
     return aiSegmenterPromise;
   }
-  /* 前に使ったことがあれば、スタンプの画面を開いた時点で準備を始めておく */
+  /* 版7：保存済みなら、写真を選ぶ前からAIの準備を始めておく（通信はほぼなし） */
   function warmAiIfSaved(){
     if(aiSegmenterPromise)return;
-    aiCached=aiWasReady();updateAiNote();
-    if(aiCached)loadSegmenter().catch(function(){});
-  }
-  /* まん中（と、その少し上下）を手がかりに、グッズの形を見つける */
-  function segmentAt(seg,src,x,y){
-    return new Promise(function(resolve,reject){
-      try{
-        seg.segment(src,{keypoint:{x:x,y:y}},function(res){
-          var m=res.confidenceMasks&&res.confidenceMasks[0];
-          if(!m)return resolve(null);
-          resolve({data:new Float32Array(m.getAsFloat32Array()),width:m.width,height:m.height});
-        });
-      }catch(e){reject(e);}
+    checkAiCached().then(function(saved){
+      aiCached=saved;updateAiNote();
+      if(saved)loadSegmenter().catch(function(){});
     });
   }
   function secs(ms){return ms<10000?(Math.round(ms/100)/10):Math.round(ms/1000);}
@@ -1459,28 +1503,34 @@
     var t0=performance.now(),tReady=0;
     setAiProgress("AIを準備中…",null,true);
     var src=scaledSource(1024);
-    Promise.resolve().then(function(){
-      if(!aiCached)setAiProgress("切り抜き用のAIを読み込み中…（初回だけ）",null,true);
+    (aiCached===null?checkAiCached().then(function(saved){aiCached=saved;updateAiNote();}):Promise.resolve()).then(function(){
+      if(!aiCached)setAiProgress("AIを読み込み中…（初回だけ・約44MB）",2,false);
       return loadSegmenter();
     }).then(function(tools){
       tReady=performance.now();
       setAiProgress("切り抜き中…",null,true);
+      /* 表示を先に出してから重い処理に入る */
       return new Promise(function(r){setTimeout(r,60);}).then(function(){
-        return segmentAt(tools.segmenter,src,0.5,0.5);
+        if(tools.RawImage.fromCanvas)return tools.segmenter(tools.RawImage.fromCanvas(src));
+        return canvasToPngBlob(src).then(function(blob){return tools.RawImage.fromBlob(blob);})
+          .then(function(image){return tools.segmenter(image);});
       });
-    }).then(function(result){
+    }).then(function(output){
+      var result=Array.isArray(output)?output[0]:output;
       if(!result||!result.data)throw new Error("no-result");
-      var mw=result.width,mh=result.height,w=src.width,h=src.height,hit=0;
-      var lay=mkCanvas(mw,mh),lctx=lay.getContext("2d"),id=lctx.createImageData(mw,mh);
-      for(var i=0;i<mw*mh;i++){
-        var v=result.data[i];var a=v<.15?0:(v>.85?255:Math.round(v*255));
-        id.data[i*4]=255;id.data[i*4+1]=255;id.data[i*4+2]=255;id.data[i*4+3]=a;if(a>128)hit++;
-      }
-      lctx.putImageData(id,0,0);
-      if(hit<mw*mh*0.01)throw new Error("not-found");
-      aiRgb=cloneCanvas(src);
+      var w=result.width,h=result.height,ch=result.channels||4;
+      aiRgb=mkCanvas(w,h);
+      aiRgb.getContext("2d").drawImage(src,0,0,w,h);
       aiAlpha=mkCanvas(w,h);
-      aiAlpha.getContext("2d").drawImage(lay,0,0,w,h);
+      var actx=aiAlpha.getContext("2d");
+      var alphaData=actx.createImageData(w,h);
+      for(var i=0;i<w*h;i++){
+        var a=ch>=4?result.data[i*ch+3]:result.data[i*ch];
+        if(a<18)a=0;else if(a>235)a=255;else a=Math.round((a-18)*255/217);
+        alphaData.data[i*4]=255;alphaData.data[i*4+1]=255;alphaData.data[i*4+2]=255;
+        alphaData.data[i*4+3]=a;
+      }
+      actx.putImageData(alphaData,0,0);
       aiAlphaRaw=cloneCanvas(aiAlpha);
       aiForSource=prepSource;
       clearBrushHistory();
