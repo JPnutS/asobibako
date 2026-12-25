@@ -96,7 +96,26 @@
   .compareStage img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;
     transition:transform .18s ease}
   .compareStage.dragging img{transition:none}
-  .pairStage{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  /* 版10：並べる画面は左右の余白まで使う。横長の写真は上下に並べて大きく */
+  .pairStage{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 -12px}
+  .pairStage.stack{grid-template-columns:1fr;gap:6px}
+  .pairStage .compareStage{border-width:3px;border-radius:12px}
+  .bigRow{display:flex;justify-content:flex-end;margin:0 0 8px}
+  .wrap .bigBtn{min-height:40px;padding:6px 14px;font-size:14px}
+  /* 全画面で比べる */
+  #compareMain.full{position:fixed;inset:0;z-index:60;margin:0;background:#000;display:flex;flex-direction:column;
+    padding:max(env(safe-area-inset-top,0px),6px) 6px max(env(safe-area-inset-bottom,0px),6px)}
+  #compareMain.full .compareHead,#compareMain.full .vsBanner,#compareMain.full .abRow,
+  #compareMain.full .hint,#compareMain.full #singleStage{display:none!important}
+  #compareMain.full .undoRow{margin-top:6px}
+  #compareMain.full .undoRow button{min-height:40px;background:#1c1e22;color:#ebe7de;border-color:#33373d}
+  #compareMain.full .bigRow{margin:0 0 6px}
+  #compareMain.full .pairStage{flex:1;min-height:0;margin:0;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr)}
+  #compareMain.full .pairStage.stack{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  #compareMain.full .pairFigure{aspect-ratio:auto!important;height:100%;min-height:0;background:#000}
+  #compareMain.full .pairFigure img{object-fit:contain}
+  #compareMain.full .chooseRow{margin-top:6px}
+  #compareMain.full .wrap button,#compareMain.full button{min-height:46px}
   .pairFigure{margin:0}
   .badge{position:absolute;top:12px;left:12px;z-index:2;background:rgba(18,10,26,.66);color:#fff;
     border-radius:999px;padding:6px 13px;font-size:14px;font-weight:800;pointer-events:none}
@@ -159,7 +178,6 @@
     .choice{min-height:146px;padding:20px}
     .choice strong{font-size:24px}
     .candidateGrid{grid-template-columns:repeat(4,1fr)}
-    .pairStage{gap:6px}
   }
   .vsBanner{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
     font-size:19px;font-weight:800;margin:0 0 12px;text-align:center}
@@ -226,7 +244,7 @@
   .sliderInlineRow .brushPreview{width:34px;height:34px;min-width:34px}
   .prepDock .hint{margin:0 0 2px;font-size:12.5px}
   .prepDock .aiNote{margin:0}
-  .addRow{display:grid;grid-template-columns:1.35fr 1fr .85fr;gap:8px}
+  .addRow{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
   .addRow button{min-height:52px;padding:10px 6px;font-size:14.5px;border-radius:16px}
   .addRow .primary{font-size:16px}
   @media (max-height:640px){#prepEditor{--prepCanvasMax:clamp(120px,calc(100dvh - 540px),260px) !important}}
@@ -286,6 +304,7 @@
 
 
         <p class="vsBanner" id="vsBanner" aria-live="polite"></p>
+        <div class="bigRow"><button type="button" class="bigBtn" id="fullBtn">全画面で比べる</button></div>
         <div class="compareStage" id="singleStage" hidden>
           <img id="singleImg" alt="比べている写真" />
           <span class="badge" id="singleBadge">A</span>
@@ -413,6 +432,7 @@
 
 
         <div id="prepEditor" hidden>
+          <span hidden><button type="button" data-picker="goodsCaptureInput" id="pickGoodsCam"></button><button type="button" data-picker="goodsInput" id="pickGoodsLib"></button></span>
           <div class="prepStage checker" id="prepStage">
             <canvas id="prepCanvas" aria-label="作っているスタンプ"></canvas>
             <span class="sampleDot" id="sampleDot" hidden></span>
@@ -474,7 +494,7 @@
             <div class="addRow">
               <button type="button" class="primary" id="addStampBtn">スタンプに追加</button>
               <button type="button" id="downloadPrepBtn">PNGで保存</button>
-              <button type="button" class="filebtn" data-picker="goodsInput">別の写真</button>
+              <button type="button" id="reselectGoods">写真を選び直す</button>
             </div>
           </div>
           <p class="hint">追加するとこの端末に保存され、次回も使えるよ</p>
@@ -671,6 +691,22 @@
     }
     resetZoom();renderCompare();
   }
+  /* 全画面で比べる：画面いっぱいに2枚を並べる。縦長の写真はスマホを横にすると大きく見られる */
+  function isFull(){return $("compareMain").classList.contains("full");}
+  function setFull(on){
+    var m=$("compareMain");
+    m.classList.toggle("full",!!on);
+    $("fullBtn").textContent=on?"閉じる":"全画面で比べる";
+    document.body.style.overflow=on?"hidden":"";
+    try{
+      if(on&&m.requestFullscreen&&!document.fullscreenElement)m.requestFullscreen().catch(function(){});
+      if(!on&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});
+    }catch(e){}
+    if(championId&&challengerId)renderCompare();
+  }
+  $("fullBtn").addEventListener("click",function(){setFull(!isFull());});
+  document.addEventListener("fullscreenchange",function(){if(!document.fullscreenElement&&isFull())setFull(false);});
+  addEventListener("resize",function(){if(isFull()&&championId&&challengerId)renderCompare();});
   function keepPhoto(which){
     if(!championId||!challengerId)return;
     var keepId=which==="A"?championId:challengerId;
@@ -717,6 +753,7 @@
       $("singleStage").style.aspectRatio=String(ratio);
       $("pairStageA").style.aspectRatio=String(ratio);
       $("pairStageB").style.aspectRatio=String(ratio);
+      $("pairStage").classList.toggle("stack",ratio>1.05&&!(isFull()&&innerWidth>innerHeight));
       setImg($("pairImgA"),a);setImg($("pairImgB"),b);
       var shown=showing==="A"?a:b;
       setImg($("singleImg"),shown);
@@ -756,6 +793,7 @@
       $("compareProgress").textContent="勝ち抜き "+(done+1)+" / "+Math.max(1,photos.length-1);
       applyZoom();
     }
+    if(!hasPair&&isFull())setFull(false);
     $("undoKeep").disabled=!history.length;
     $("undoWinner").disabled=!history.length;
     if(winnerId){
@@ -1648,6 +1686,14 @@
     }).catch(function(){showMsg(stampMsg,"その写真を読み込めませんでした。");});
   }
   wireFileInput("goodsInput",loadGoods);
+  /* 版10：選んだ写真をまちがえたとき。今の写真はそのまま残り、新しく選んだときだけ入れかわる */
+  $("reselectGoods").addEventListener("click",function(){
+    Kit.modal({title:"写真を選び直す",body:"<p>今の写真は、新しい写真を選ぶまでそのまま残ります。</p>",actions:[
+      {label:"やめる"},
+      {label:"撮り直す",onClick:function(){$("pickGoodsCam").click();}},
+      {label:"写真から選ぶ",primary:true,onClick:function(){$("pickGoodsLib").click();}}
+    ]});
+  });
   wireFileInput("goodsCaptureInput",loadGoods);
   Array.prototype.forEach.call(document.querySelectorAll("[data-shape]"),function(btn){
     btn.addEventListener("click",function(){
