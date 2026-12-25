@@ -11,7 +11,7 @@
 - `sw.js`, `manifest.webmanifest`, `icon*` … オフライン対応とホーム画面アイコン
 - `tools/` … 「あそびばこ 道具と遊び」（`tools/index.html` が入口、一覧は `tools/items.js`。`otona/` は旧URLからの転送だけ）。共通部品は `common/kit.js` を `data-ns="asobibako-otona:"` 付きで読み、保存場所を子ども版と分けています。見た目は `tools/style.css`。
   - `tools/vendor/qrcode.js` … QRコード生成（qrcode-generator, MIT）
-  - `tools/vendor/mediapipe/` … 背景削除のAI（MediaPipe Tasks Vision と magic_touch モデル, Apache-2.0）。大きいので、初めて背景削除を使った時にだけ端末に保存されます
+  - `tools/vendor/mediapipe/` … 背景削除と写真加工のAI（MediaPipe Tasks Vision、magic_touch モデル、face_landmarker モデル, Apache-2.0）。大きいので、初めて使った時にだけ端末に保存されます
 
 ## 公開のしかた（GitHub Pages）
 1. このフォルダの中身を GitHub のリポジトリに置く
