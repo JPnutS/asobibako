@@ -1,0 +1,1768 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>推しグッズ記念撮影</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<style>
+  /* 色は 道具と遊び（tools/style.css）の色をそのまま使う */
+  :root{
+    --bg:var(--paper); --panel:var(--card); --panel2:var(--soft);
+    --accent-soft:var(--soft); --violet:var(--grape);
+    --stage:#1c1e22; --checker1:#ffffff; --checker2:#e6e3dc;
+  }
+  :root[data-theme="dark"]{--checker1:#2b2e33;--checker2:#202327}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--checker1:#2b2e33;--checker2:#202327}}
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  .wrap button{font:inherit;min-height:48px;cursor:pointer;border:1px solid var(--line);border-radius:var(--r);
+    padding:12px 18px;font-weight:700;background:var(--card);color:var(--ink)}
+  .wrap button:active{transform:translateY(1px)}
+  .wrap button:disabled{opacity:.38;cursor:not-allowed}
+  .wrap button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .wrap button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .wrap button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+  .wrap{max-width:620px;margin:0 auto;padding:14px 16px 34px}
+  .smallBtn{min-height:40px;padding:8px 13px;border-radius:12px;font-size:14px}
+  .subrow{display:flex;gap:10px;margin-top:10px}
+  .subrow>*{flex:1}
+  .mainbtn{width:100%;font-size:18px;padding:16px 18px;border-radius:18px;margin-top:12px}
+  .msg{text-align:center;color:var(--muted);font-size:13.5px;line-height:1.6;margin:12px 0 0;display:none}
+  .msg.show{display:block}
+  .hint{text-align:center;color:var(--muted);font-size:13px;margin:8px 0 0}
+  .filebtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;
+    cursor:pointer;border-radius:var(--r);padding:12px 18px;font-weight:700;
+    background:var(--card);color:var(--ink);text-align:center}
+  .wrap .filebtn.primarybtn{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .filebtn.smallBtn{min-height:40px;padding:8px 13px;border-radius:12px;font-size:14px}
+  .filebtn:active{transform:scale(.98)}
+  input[type=range]{width:100%;min-height:44px;accent-color:var(--accent);margin:0}
+
+
+  /* 最初の2択 */
+  .home{min-height:calc(100dvh - 140px);display:grid;align-content:center}
+  .homeChoices{display:grid;gap:16px}
+  .choice{display:flex;align-items:center;gap:18px;text-align:left;min-height:158px;
+    padding:24px;border-radius:16px;background:var(--card);border:1px solid var(--line);
+    box-shadow:var(--shadow)}
+  .choice .icon{flex:0 0 auto;width:68px;height:68px;border-radius:22px;display:grid;place-items:center;
+    background:var(--soft);color:var(--berry)}
+  .choice.stampChoice .icon{background:var(--soft);color:var(--grape)}
+  .choice svg{width:38px;height:38px}
+  .choice strong{display:block;font-family:var(--display);font-size:25px;line-height:1.3}
+  .choice small{display:block;margin-top:5px;color:var(--muted);font-size:14px;font-weight:700}
+  @media (min-width:640px){.homeChoices{grid-template-columns:1fr 1fr}.choice{flex-direction:column;align-items:flex-start;min-height:230px}}
+
+
+  .topbar{display:flex;align-items:center;gap:10px;margin:2px 0 16px}
+  .backBtn{flex:0 0 auto;width:48px;padding:0;font-size:20px}
+  .modes{flex:1;display:flex;gap:5px;background:var(--panel2);border-radius:18px;padding:5px}
+  .wrap .modes button{flex:1;background:transparent;border:0;border-radius:14px;font-size:16px;padding:11px 6px;color:var(--muted)}
+  .wrap .modes button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  .segmented{display:flex;gap:4px;background:var(--panel2);border-radius:14px;padding:4px}
+  .wrap .segmented button{flex:1;background:transparent;border:0;border-radius:11px;min-height:42px;
+    padding:8px 10px;color:var(--muted);font-size:15px}
+  .wrap .segmented button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  .sectionHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px}
+  .sectionHead strong{font-size:18px}
+  .headActions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+
+  .panelEmpty{background:var(--panel);border:1.5px dashed var(--muted);border-radius:18px;
+    padding:28px 20px;text-align:center}
+  .panelEmpty p{margin:0 0 18px;font-size:18px;font-weight:700;line-height:1.55}
+  .panelEmpty p small{display:block;color:var(--muted);font-size:13.5px;font-weight:700;margin-top:3px}
+  .emptyActions{display:grid;gap:10px}
+  .emptyActions .filebtn{font-size:17px;padding:15px 18px}
+
+
+  /* 写真を比べる */
+  .compareHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 10px}
+  .progress{font-weight:800;color:var(--muted);white-space:nowrap}
+  .compareHead .segmented{width:168px}
+  .compareStage{position:relative;border-radius:24px;overflow:hidden;background:var(--stage);
+    box-shadow:var(--shadow);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  .compareStage.zoomed{touch-action:none}
+  .compareStage img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;
+    transition:transform .18s ease}
+  .compareStage.dragging img{transition:none}
+  .pairStage{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pairFigure{margin:0}
+  .badge{position:absolute;top:12px;left:12px;z-index:2;background:rgba(18,10,26,.66);color:#fff;
+    border-radius:999px;padding:6px 13px;font-size:14px;font-weight:800;pointer-events:none}
+  .abRow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:12px}
+  .abRow.pairMode{grid-template-columns:1fr}
+  .chooseRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .chooseRow button{font-size:17px;padding:15px 10px}
+  .winnerLabel{text-align:center;font-size:19px;font-weight:800;margin:4px 0 12px}
+  .winnerImg{width:100%;max-height:62dvh;object-fit:contain;display:block;background:var(--stage);
+    border-radius:24px;box-shadow:var(--shadow)}
+  .candidateArea{margin-top:22px}
+  .candidateGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:9px}
+  .candidate{position:relative}
+  .candidate .thumb{width:100%;aspect-ratio:3/4;padding:0;overflow:hidden;border-radius:15px;
+    background:var(--stage);border:3px solid transparent}
+  .candidate .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .candidate.active .thumb{border-color:var(--accent)}
+  .candidate.winner .thumb{border-color:#ffb020}
+  .candidate.out .thumb img{filter:grayscale(.7);opacity:.42}
+  .candidate .status{position:absolute;left:6px;bottom:6px;background:rgba(18,10,26,.7);color:#fff;
+    border-radius:999px;padding:3px 8px;font-size:12px;font-weight:800;pointer-events:none}
+  .candidate .remove{position:absolute;top:5px;right:5px;width:30px;height:30px;min-height:30px;
+    padding:0;border-radius:999px;background:rgba(18,10,26,.68);color:#fff;font-size:16px;line-height:1}
+
+
+  /* スタンプ */
+  .placeStage{border-radius:24px;overflow:hidden;background:var(--stage);box-shadow:var(--shadow)}
+  .placeStage canvas{display:block;width:100%;height:auto;touch-action:none;
+    user-select:none;-webkit-user-select:none}
+  .stampArea{margin-top:20px}
+  .stampGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px}
+  .stampBtn{aspect-ratio:1;padding:8px;border-radius:18px;border:3px solid transparent;
+    background:repeating-conic-gradient(var(--checker1) 0% 25%,var(--checker2) 0% 50%) 0 0/22px 22px}
+  .stampBtn img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+  .stampBtn[aria-pressed="true"]{border-color:var(--accent);background-color:var(--accent-soft)}
+  .controls{background:var(--panel);border:1.5px solid var(--line);border-radius:20px;
+    padding:8px 16px 14px;margin-top:14px}
+  .sliderRow{margin-top:6px}
+  .sliderRow label{display:flex;justify-content:space-between;font-weight:800;font-size:15px}
+  .sliderRow output{color:var(--muted)}
+  .toggleRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+  .checker{background:repeating-conic-gradient(var(--checker1) 0% 25%,var(--checker2) 0% 50%) 0 0/24px 24px}
+  .prepStage{position:relative;border-radius:24px;display:grid;place-items:center;
+    padding:10px;overflow:hidden;box-shadow:var(--shadow)}
+  .prepStage canvas{max-width:100%;width:auto;height:auto;display:block;touch-action:none;
+    max-height:var(--prepCanvasMax,clamp(190px,calc(100dvh - 515px),470px))}
+  .sampleDot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:3px solid #fff;
+    border-radius:999px;box-shadow:0 0 0 2px rgba(0,0,0,.35);pointer-events:none}
+  .shapeRow{margin-top:14px}
+  .prepList{margin-top:24px}
+  .prepGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:11px}
+  .prepItem{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:9px}
+  .prepItem .thumb{aspect-ratio:1;border-radius:12px;display:grid;place-items:center;padding:7px}
+  .prepItem .thumb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+  .prepItem .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+  .prepItem .actions button{min-height:38px;padding:7px 4px;border-radius:11px;font-size:13.5px}
+  .emptyNote{color:var(--muted);font-weight:700;text-align:center;margin:14px 0}
+  @media (max-width:420px){
+    .wrap{padding:13px 13px 30px}
+    .choice{min-height:146px;padding:20px}
+    .choice strong{font-size:24px}
+    .candidateGrid{grid-template-columns:repeat(4,1fr)}
+    .pairStage{gap:6px}
+  }
+  .vsBanner{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+    font-size:19px;font-weight:800;margin:0 0 12px;text-align:center}
+  .vsChip{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;color:#fff}
+  .vsWord{color:var(--muted);font-size:15px}
+  .compareStage{border:5px solid transparent}
+  .badge{font-size:16px;padding:7px 15px}
+  .colorBtn{color:#fff !important}
+  .colorBtn[aria-pressed="false"]{opacity:.55}
+  .undoRow{margin-top:10px}
+  .undoRow button{width:100%}
+  .candidate .revive{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);
+    min-height:34px;padding:5px 12px;border-radius:999px;background:#fff;color:#2b1d33;
+    font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,.35);white-space:nowrap}
+  .candidate .labelTag{position:absolute;top:5px;left:5px;z-index:2;color:#fff;border-radius:999px;
+    padding:3px 9px;font-size:13px;font-weight:800;pointer-events:none}
+  .winnerFrame{border:5px solid transparent;border-radius:28px;overflow:hidden}
+  .aiNote{text-align:center;color:var(--muted);font-size:13px;line-height:1.6;margin:8px 0 0}
+  .progressWrap{margin-top:14px;background:var(--panel);border:1.5px solid var(--line);
+    border-radius:18px;padding:14px 16px}
+  .progressWrap p{margin:0 0 9px;font-weight:800;text-align:center}
+  .progressBar{height:12px;border-radius:999px;background:var(--panel2);overflow:hidden}
+  .progressBar i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;
+    transition:width .25s ease}
+  .progressBar.busy i{width:40%!important;transition:none;animation:aiSlide 1.3s ease-in-out infinite}
+  @keyframes aiSlide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+  @media (prefers-reduced-motion:reduce){.progressBar.busy i{animation:none;width:100%!important;opacity:.55}}
+  .brushRow{margin-top:12px}
+  .brushHistoryRow{margin-top:10px}
+  .brushPreview{display:grid;place-items:center;width:42px;height:42px}
+  .brushPreview span{display:block;border-radius:999px;background:var(--accent)}
+  .brushSizeRow{display:flex;align-items:center;gap:12px}
+  .brushSizeRow input{flex:1}
+  .brushEndDot{flex:0 0 auto;border-radius:999px;background:var(--muted)}
+  .brushEndDot.small{width:8px;height:8px}
+  .brushEndDot.large{width:28px;height:28px}
+  .prepStage canvas.brushing{touch-action:none;cursor:crosshair}
+  /* 切り抜き編集：写真と操作を同じ画面に収め、操作は下部に固定 */
+  #prepEditor{--prepCanvasMax:clamp(190px,calc(100dvh - 515px),470px)}
+  #prepEditor:has(#brushControls:not([hidden])){--prepCanvasMax:clamp(175px,calc(100dvh - 520px),440px)}
+  #prepEditor:has(#cutControls:not([hidden])){--prepCanvasMax:clamp(190px,calc(100dvh - 500px),470px)}
+  #prepEditor:has(#shapeControls:not([hidden])){--prepCanvasMax:clamp(200px,calc(100dvh - 430px),500px)}
+  .prepDock{position:sticky;z-index:6;margin-top:10px;display:grid;gap:8px;
+    bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:var(--panel);border:1.5px solid var(--line);border-radius:20px;
+    padding:10px;box-shadow:var(--shadow)}
+  .prepDock .shapeRow,.prepDock .toggleRow,.prepDock .mainbtn{margin-top:0}
+  .prepDock button{white-space:nowrap}
+  .prepDock .segmented button{min-height:42px;padding:8px 4px;font-size:14.5px}
+  .prepDock .toggleRow button{min-height:44px;padding:8px 6px;font-size:15px}
+  #borderRow:has(#rerunAiBtn:not([hidden])){grid-template-columns:1fr 1fr 1.18fr}
+  #rerunAiBtn{font-size:13.5px}
+  #aiControls,#brushControls,#cutControls,#shapeControls{display:grid;gap:8px}
+  #cutControls,#shapeControls{gap:2px}
+  .brushModeRow{display:flex;gap:8px;align-items:stretch}
+  .brushModeRow .segmented{flex:1;margin-top:0}
+  .historyBtn{flex:0 0 46px;display:grid;place-items:center;align-content:center;gap:1px;
+    padding:4px 2px;font-size:11px;line-height:1.15;border-radius:14px}
+  .historyBtn span:first-child{font-size:17px;line-height:1}
+  .sliderInlineRow{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 4px}
+  .sliderInlineRow label{font-weight:800;font-size:14.5px;white-space:nowrap}
+  .sliderInlineRow input{flex:1;min-width:0;min-height:44px}
+  .sliderInlineRow output{color:var(--muted);font-weight:800;min-width:34px;text-align:right}
+  .sliderInlineRow .brushPreview{width:34px;height:34px;min-width:34px}
+  .prepDock .hint{margin:0 0 2px;font-size:12.5px}
+  .prepDock .aiNote{margin:0}
+  .addRow{display:grid;grid-template-columns:1.35fr 1fr .85fr;gap:8px}
+  .addRow button{min-height:52px;padding:10px 6px;font-size:14.5px;border-radius:16px}
+  .addRow .primary{font-size:16px}
+  @media (max-height:640px){#prepEditor{--prepCanvasMax:clamp(120px,calc(100dvh - 540px),260px) !important}}
+  .versionTag{margin:14px 4px 0;text-align:right;font-size:11.5px;font-weight:700;color:var(--muted)}
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="home" id="homeView" aria-label="使い方を選ぶ">
+    <div class="homeChoices">
+      <button type="button" class="choice" id="homeCompare">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M8 5V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3"/><circle cx="7.5" cy="10" r="1.4"/><path d="m4 17 4.5-4 3 2.6L14 13l2 2"/></svg>
+        </span>
+        <span><strong>写真を比べる</strong><small>何枚かから一番を選ぶ</small></span>
+      </button>
+      <button type="button" class="choice stampChoice" id="homeStamp">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3c0 2.2-1.2 3.2-1.2 5h-3.6C10.2 9.2 9 8.2 9 6a3 3 0 0 1 3-3Z"/><path d="M7 15h10l1.2 4.2A1.8 1.8 0 0 1 16.5 21h-9a1.8 1.8 0 0 1-1.7-1.8L7 15Z"/><path d="M5 15h14"/></svg>
+        </span>
+        <span><strong>スタンプで作る</strong><small>風景にグッズを置く</small></span>
+      </button>
+    </div>
+    
+  </section>
+
+
+  <div id="toolView" hidden>
+    <div class="topbar">
+      <button type="button" class="backBtn" id="backHome" aria-label="最初の画面に戻る" hidden>←</button>
+      <div class="modes" role="group" aria-label="使い方を切り替える">
+        <button type="button" id="modeCompare" aria-pressed="true">写真を比べる</button>
+        <button type="button" id="modeStamp" aria-pressed="false">スタンプで作る</button>
+      </div>
+    </div>
+
+
+    <section id="compareView" aria-label="写真を比べる">
+      <div class="panelEmpty" id="compareEmpty">
+        <p id="compareEmptyText">写真を2枚以上選んでね</p>
+        <div class="emptyActions">
+          <button type="button" class="filebtn primarybtn" data-picker="compareInput">写真を選ぶ</button>
+          <button type="button" class="filebtn" data-picker="compareCaptureInput">標準カメラで撮る</button>
+        </div>
+      </div>
+
+
+      <div id="compareMain" hidden>
+        <div class="compareHead">
+          <span class="progress" id="compareProgress"></span>
+          <div class="segmented" role="group" aria-label="比べ方">
+            <button type="button" id="viewSwitch" aria-pressed="false">切り替え</button>
+            <button type="button" id="viewPair" aria-pressed="true">並べる</button>
+          </div>
+        </div>
+
+
+        <p class="vsBanner" id="vsBanner" aria-live="polite"></p>
+        <div class="compareStage" id="singleStage" hidden>
+          <img id="singleImg" alt="比べている写真" />
+          <span class="badge" id="singleBadge">A</span>
+        </div>
+        <div class="pairStage" id="pairStage">
+          <figure class="compareStage pairFigure" id="pairStageA">
+            <img id="pairImgA" alt="左の写真" /><figcaption class="badge" id="pairBadgeA">A</figcaption>
+          </figure>
+          <figure class="compareStage pairFigure" id="pairStageB">
+            <img id="pairImgB" alt="右の写真" /><figcaption class="badge" id="pairBadgeB">B</figcaption>
+          </figure>
+        </div>
+
+
+        <div class="abRow pairMode" id="abRow">
+          <button type="button" id="showA" aria-pressed="true" hidden>Aを見る</button>
+          <button type="button" id="showB" aria-pressed="false" hidden>Bを見る</button>
+          <button type="button" id="zoomBtn" aria-pressed="false">拡大する</button>
+        </div>
+        <p class="hint">気になる場所をタップすると拡大するよ</p>
+        <div class="chooseRow">
+          <button type="button" class="primary" id="keepA">Aを残す</button>
+          <button type="button" class="primary" id="keepB">Bを残す</button>
+        </div>
+        <div class="undoRow"><button type="button" id="undoKeep" disabled>↩ ひとつ戻す</button></div>
+      </div>
+
+
+      <div id="winnerView" hidden>
+        <p class="winnerLabel" id="winnerLabel">一番はこれ</p>
+        <div class="winnerFrame" id="winnerFrame"><img class="winnerImg" id="winnerImg" alt="選んだ写真" /></div>
+        <button type="button" class="primary mainbtn" id="saveWinner">写真を保存する</button>
+        <div class="undoRow"><button type="button" id="undoWinner" disabled>↩ ひとつ戻す</button></div>
+        <div class="subrow">
+          <button type="button" id="restartCompare">もう一度比べる</button>
+          <button type="button" class="filebtn" data-picker="compareInput">写真を追加</button>
+        </div>
+      </div>
+
+
+      <div class="candidateArea" id="candidateArea" hidden>
+        <div class="sectionHead">
+          <strong>候補</strong>
+          <div class="headActions">
+            <button type="button" class="filebtn smallBtn" data-picker="compareInput">追加</button>
+            <button type="button" class="filebtn smallBtn" data-picker="compareCaptureInput">撮る</button>
+            <button type="button" class="smallBtn" id="clearCompare">全部消す</button>
+          </div>
+        </div>
+        <div class="candidateGrid" id="candidateGrid"></div>
+      </div>
+      <p class="msg" id="compareMsg" role="status"></p>
+    </section>
+
+
+    <section id="stampView" aria-label="スタンプで作る" hidden>
+      <div id="stampMake">
+        <div class="sectionHead">
+          <strong>風景に置く</strong>
+          <button type="button" class="smallBtn" data-open-prepare>スタンプ準備</button>
+        </div>
+
+
+        <div class="panelEmpty" id="bgEmpty">
+          <p>風景を撮ってね</p>
+          <div class="emptyActions">
+            <button type="button" class="filebtn primarybtn" data-picker="bgCaptureInput">標準カメラで撮る</button>
+            <button type="button" class="filebtn" data-picker="bgInput">写真から選ぶ</button>
+          </div>
+        </div>
+
+
+        <div id="placeMain" hidden>
+          <div class="placeStage"><canvas id="placeCanvas" aria-label="スタンプを置いた風景写真"></canvas></div>
+          <p class="hint">スタンプはドラッグで動かせるよ</p>
+          <div class="controls">
+            <div class="sliderRow">
+              <label for="sizeRange">大きさ <output id="sizeOut"></output></label>
+              <input type="range" id="sizeRange" min="10" max="100" step="1" value="42" />
+            </div>
+            <div class="sliderRow">
+              <label for="rotateRange">かたむき <output id="rotateOut"></output></label>
+              <input type="range" id="rotateRange" min="-45" max="45" step="1" value="0" />
+            </div>
+            <div class="toggleRow">
+              <button type="button" id="flipBtn" aria-pressed="false">左右反転</button>
+              <button type="button" id="shadowBtn" aria-pressed="true">影をつける</button>
+            </div>
+          </div>
+          <button type="button" class="primary mainbtn" id="savePlace">写真を保存する</button>
+          <div class="subrow">
+            <button type="button" class="filebtn" data-picker="bgCaptureInput">撮り直す</button>
+            <button type="button" class="filebtn" data-picker="bgInput">選び直す</button>
+          </div>
+        </div>
+
+
+        <div class="stampArea">
+          <div class="sectionHead">
+            <strong>スタンプ</strong>
+            <button type="button" class="smallBtn" data-open-prepare>準備する</button>
+          </div>
+          <div class="stampGrid" id="stampGrid"></div>
+          <p class="emptyNote" id="noStampNote">まだないよ。準備画面で作ってね。</p>
+        </div>
+      </div>
+
+
+      <div id="stampPrepare" hidden>
+        <div class="sectionHead">
+          <button type="button" class="smallBtn" id="closePrepare">← 戻る</button>
+          <strong>スタンプ準備</strong>
+          <span style="width:74px"></span>
+        </div>
+
+
+        <div class="panelEmpty" id="prepEmpty">
+          <p>グッズを撮ってね<small>無地の背景だと切り抜きやすいよ</small></p>
+          <div class="emptyActions">
+            <button type="button" class="filebtn primarybtn" data-picker="goodsCaptureInput">標準カメラで撮る</button>
+            <button type="button" class="filebtn" data-picker="goodsInput">写真から選ぶ</button>
+            <button type="button" class="filebtn" data-picker="loadStampInput">保存したスタンプを読み込む</button>
+          </div>
+        </div>
+
+
+        <div id="prepEditor" hidden>
+          <div class="prepStage checker" id="prepStage">
+            <canvas id="prepCanvas" aria-label="作っているスタンプ"></canvas>
+            <span class="sampleDot" id="sampleDot" hidden></span>
+          </div>
+          <div class="prepDock" id="prepDock">
+            <div class="segmented shapeRow" role="group" aria-label="スタンプの形">
+              <button type="button" data-shape="ai" aria-pressed="true">AI切り抜き</button>
+              <button type="button" data-shape="cut" aria-pressed="false">簡易</button>
+              <button type="button" data-shape="circle" aria-pressed="false">丸</button>
+              <button type="button" data-shape="square" aria-pressed="false">四角</button>
+            </div>
+            <div id="aiControls">
+              <div id="brushControls" hidden>
+                <div class="brushModeRow">
+                  <button type="button" class="historyBtn" id="brushUndoBtn" disabled aria-label="戻る"><span aria-hidden="true">↩</span><span>戻る</span></button>
+                  <div class="segmented brushRow" role="group" aria-label="手直し">
+                    <button type="button" data-brush="view" aria-pressed="true">見るだけ</button>
+                    <button type="button" data-brush="erase" aria-pressed="false">消す筆</button>
+                    <button type="button" data-brush="restore" aria-pressed="false">戻す筆</button>
+                  </div>
+                  <button type="button" class="historyBtn" id="brushRedoBtn" disabled aria-label="進む"><span aria-hidden="true">↪</span><span>進む</span></button>
+                </div>
+                <div class="sliderInlineRow">
+                  <label for="brushRange">筆の太さ</label>
+                  <span class="brushEndDot small" aria-hidden="true"></span>
+                  <input type="range" id="brushRange" min="10" max="90" step="2" value="36" aria-label="筆の太さ" />
+                  <span class="brushEndDot large" aria-hidden="true"></span>
+                  <output id="brushOut" class="brushPreview" aria-hidden="true"><span id="brushPreviewDot"></span></output>
+                </div>
+              </div>
+              <button type="button" class="primary mainbtn" id="runAiBtn">AIで切り抜く</button>
+              <p class="aiNote" id="aiNote"><span id="aiNoteFirst">初回だけ切り抜き用のAI（約20MB）を読み込みます。</span><br>写真は送信されず、この端末の中だけで処理します。</p>
+              <div class="progressWrap" id="aiProgress" hidden>
+                <p id="aiProgressText" role="status">準備中…</p>
+                <div class="progressBar"><i id="aiProgressBar"></i></div>
+              </div>
+            </div>
+            <div id="cutControls" hidden>
+              <div class="sliderInlineRow">
+                <label for="toleranceRange">背景の抜き具合</label>
+                <input type="range" id="toleranceRange" min="12" max="140" step="2" value="56" />
+                <output id="toleranceOut"></output>
+              </div>
+              <p class="hint">背景をタップすると合わせ直すよ</p>
+            </div>
+            <div class="toggleRow" id="borderRow">
+              <button type="button" id="borderBtn" aria-pressed="true">白い縁取り</button>
+              <button type="button" id="noBorderBtn" aria-pressed="false">縁取りなし</button>
+              <button type="button" id="rerunAiBtn" hidden>もう一度切り抜く</button>
+            </div>
+            <div id="shapeControls" hidden>
+              <div class="sliderInlineRow">
+                <label for="cropRange">大きさ</label>
+                <input type="range" id="cropRange" min="100" max="260" step="2" value="100" />
+                <output id="cropOut"></output>
+              </div>
+              <p class="hint">ドラッグで位置を動かせるよ</p>
+            </div>
+            <div class="addRow">
+              <button type="button" class="primary" id="addStampBtn">スタンプに追加</button>
+              <button type="button" id="downloadPrepBtn">PNGで保存</button>
+              <button type="button" class="filebtn" data-picker="goodsInput">別の写真</button>
+            </div>
+          </div>
+          <p class="hint">追加するとこの端末に保存され、次回も使えるよ</p>
+        </div>
+
+
+        <div class="prepList">
+          <div class="sectionHead">
+            <strong>用意したスタンプ</strong>
+            <div class="headActions">
+              <button type="button" class="filebtn smallBtn" data-picker="loadStampInput">読み込む</button>
+              <button type="button" class="smallBtn" id="goPlaceBtn" hidden>置く画面へ</button>
+            </div>
+          </div>
+          <div class="prepGrid" id="prepGrid"></div>
+          <p class="emptyNote" id="prepEmptyNote">まだないよ</p>
+        </div>
+      </div>
+      <p class="msg" id="stampMsg" role="status"></p>
+    </section>
+  </div>
+
+
+</div>
+
+
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script>
+(function(){
+  Kit.bar({ id: 'oshisatsuei', title: '推しグッズ記念撮影', help: `
+  <p><b>写真を比べる</b>：同じ場所で何枚か撮った写真を2枚ずつ並べて、残す方を選んでいきます。最後に残った1枚を保存できます。間違えて外した写真は「ひとつ戻す」や「戻す」で戻せます。</p>
+  <p><b>スタンプで作る</b>：グッズの写真を切り抜いてスタンプにし、会場や風景の写真に置いて記念写真を作ります。大きさ・かたむき・左右反転・影を調整して保存できます。</p>
+  <p>切り抜きは「AI切り抜き」「簡易」「丸」「四角」から選べます。AIのあとは「消す筆」「戻す筆」で手直しでき、「↩ 戻る」で取り消せます。</p>
+  <p>作ったスタンプはこの端末に保存され、次に開いたときも使えます。写真はこの端末の中だけで処理し、どこにも送信しません。初回だけ切り抜き用のAI（約20MB）を読み込むので、ネットにつないで使ってください。</p>` });
+  "use strict";
+  /* 古い画面がキャッシュから復元されたら読み直す */
+  window.addEventListener("pageshow",function(e){ if(e.persisted) location.reload(); });
+  var $=function(id){return document.getElementById(id);};
+  function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+  function mkCanvas(w,h){var c=document.createElement("canvas");c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
+  function cloneCanvas(src){var c=mkCanvas(src.width,src.height);c.getContext("2d").drawImage(src,0,0);return c;}
+  function showMsg(el,text){el.textContent=text||"";el.classList.toggle("show",!!text);}
+  function dateName(prefix,ext){
+    var d=new Date();
+    return prefix+"-"+d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)+"."+ext;
+  }
+  function downloadBlob(blob,name){
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  }
+  function loadImageFile(file){
+    return new Promise(function(resolve,reject){
+      var url=URL.createObjectURL(file),img=new Image();
+      img.onload=function(){resolve({img:img,url:url,w:img.naturalWidth,h:img.naturalHeight,file:file});};
+      img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("load"));};
+      img.src=url;
+    });
+  }
+
+
+  /* ---------- 画面切り替え ---------- */
+  var homeView=$("homeView"),toolView=$("toolView"),
+      compareView=$("compareView"),stampView=$("stampView"),
+      modeCompareBtn=$("modeCompare"),modeStampBtn=$("modeStamp");
+  var view="home";
+  function setView(next){
+    view=next;
+    homeView.hidden=next!=="home";
+    toolView.hidden=next==="home";
+    compareView.hidden=next!=="compare";
+    stampView.hidden=next!=="stamp";
+    modeCompareBtn.setAttribute("aria-pressed",String(next==="compare"));
+    modeStampBtn.setAttribute("aria-pressed",String(next==="stamp"));
+    window.scrollTo(0,0);
+  }
+  $("homeCompare").addEventListener("click",function(){setView("compare");});
+  $("homeStamp").addEventListener("click",function(){setView("stamp");warmAiIfSaved();});
+  $("backHome").addEventListener("click",function(){setView("home");});
+  modeCompareBtn.addEventListener("click",function(){setView("compare");});
+  modeStampBtn.addEventListener("click",function(){setView("stamp");warmAiIfSaved();});
+
+
+  /* ---------- 写真を比べる ---------- */
+  var compareMsg=$("compareMsg");
+  var photos=[],eliminated={},queue=[],history=[];
+  var championId=null,challengerId=null,winnerId=null,compareStarted=false;
+  var compareMode="pair",showing="A",zoom=1,focus={x:.5,y:.5},nextPhotoId=1,labelCounter=0;
+  var LABEL_COLORS=[
+    "#2470d8","#e0313f","#1d9e57","#ef7d1a","#7c4dff","#0e9bb5",
+    "#e7549b","#9a5b2e","#7aa50c","#2e3a8c","#b8860b","#5f6b7a"
+  ];
+  function labelFor(index){
+    var s="",n=index;
+    do{s=String.fromCharCode(65+(n%26))+s;n=Math.floor(n/26)-1;}while(n>=0);
+    return s;
+  }
+  function photoName(p){return p.label;}
+  function snapshot(){
+    return {eliminated:Object.assign({},eliminated),queue:queue.slice(),
+      championId:championId,challengerId:challengerId,winnerId:winnerId,
+      compareStarted:compareStarted};
+  }
+  function undoKeep(){
+    if(!history.length)return;
+    var s=history.pop();
+    eliminated=s.eliminated;queue=s.queue;championId=s.championId;
+    challengerId=s.challengerId;winnerId=s.winnerId;compareStarted=s.compareStarted;
+    resetZoom();showMsg(compareMsg,"ひとつ戻しました。");renderCompare();
+  }
+  function revivePhoto(id){
+    var p=photoById(id);
+    if(!p||!eliminated[id])return;
+    history.push(snapshot());
+    delete eliminated[id];
+    if(winnerId){
+      championId=winnerId;winnerId=null;challengerId=id;compareStarted=true;
+      showMsg(compareMsg,photoName(p)+"を復活させました。もう一度比べられます。");
+    }else if(championId&&challengerId){
+      queue.unshift(id);
+      showMsg(compareMsg,photoName(p)+"を復活させました。次に比べます。");
+    }else if(championId&&!challengerId){
+      challengerId=id;
+      showMsg(compareMsg,photoName(p)+"を復活させました。");
+    }else{
+      queue.push(id);
+    }
+    resetZoom();renderCompare();
+  }
+
+
+  function photoById(id){
+    for(var i=0;i<photos.length;i++)if(photos[i].id===id)return photos[i];
+    return null;
+  }
+  function resetZoom(){zoom=1;focus={x:.5,y:.5};showing="A";}
+  function startTournament(){
+    eliminated={};queue=[];winnerId=null;compareStarted=false;history=[];compareMode="pair";
+    championId=photos.length?photos[0].id:null;
+    challengerId=photos.length>1?photos[1].id:null;
+    for(var i=2;i<photos.length;i++)queue.push(photos[i].id);
+    resetZoom();
+  }
+  function addCompareFiles(files){
+    if(!files.length)return;
+    showMsg(compareMsg,"読み込み中…");
+    var loaded=[];
+    var chain=Promise.resolve();
+    files.forEach(function(file){
+      chain=chain.then(function(){return loadImageFile(file);}).then(function(item){
+        item.id=nextPhotoId++;
+        item.label=labelFor(labelCounter);
+        item.color=LABEL_COLORS[labelCounter%LABEL_COLORS.length];
+        labelCounter++;loaded.push(item);
+      }).catch(function(){});
+    });
+    chain.then(function(){
+      if(!loaded.length){showMsg(compareMsg,"その写真を読み込めませんでした。");return;}
+      var hadPair=!!(championId&&challengerId);
+      history=[];
+      loaded.forEach(function(item){photos.push(item);});
+      if(winnerId){
+        championId=winnerId;winnerId=null;
+        challengerId=loaded[0].id;
+        queue=loaded.slice(1).map(function(p){return p.id;});
+        compareStarted=true;resetZoom();
+      }else if(hadPair){
+        loaded.forEach(function(item){queue.push(item.id);});
+      }else if(photos.length>=2&&!championId){
+        startTournament();
+      }else if(photos.length>=2&&championId&&!challengerId){
+        challengerId=loaded[0].id;
+        queue=loaded.slice(1).map(function(p){return p.id;});
+      }
+      showMsg(compareMsg,loaded.length<files.length?"読み込めない写真がありました。":"");
+      renderCompare();
+    });
+  }
+  function removePhoto(id){
+    var p=photoById(id);
+    if(!p)return;
+    URL.revokeObjectURL(p.url);
+    history=[];
+    photos=photos.filter(function(x){return x.id!==id;});
+    delete eliminated[id];
+    queue=queue.filter(function(x){return x!==id;});
+    if(winnerId===id)winnerId=null;
+    if(championId===id){championId=challengerId;challengerId=queue.length?queue.shift():null;}
+    else if(challengerId===id){challengerId=queue.length?queue.shift():null;}
+    if(photos.length<2&&!compareStarted){championId=null;challengerId=null;queue=[];}
+    else if(championId&&!challengerId&&compareStarted){
+      winnerId=championId;championId=null;
+    }
+    resetZoom();renderCompare();
+  }
+  function keepPhoto(which){
+    if(!championId||!challengerId)return;
+    var keepId=which==="A"?championId:challengerId;
+    var loseId=which==="A"?challengerId:championId;
+    history.push(snapshot());
+    eliminated[loseId]=true;compareStarted=true;
+    if(queue.length){
+      championId=keepId;challengerId=queue.shift();
+    }else{
+      winnerId=keepId;championId=null;challengerId=null;
+    }
+    resetZoom();renderCompare();
+  }
+  function setImg(img,photo){
+    if(img.dataset.pid!==String(photo.id)){
+      img.src=photo.url;img.dataset.pid=String(photo.id);
+    }
+  }
+  function applyZoom(){
+    var origin=(focus.x*100)+"% "+(focus.y*100)+"%";
+    [$("singleImg"),$("pairImgA"),$("pairImgB")].forEach(function(img){
+      img.style.transform="scale("+zoom+")";
+      img.style.transformOrigin=origin;
+    });
+    [$("singleStage"),$("pairStageA"),$("pairStageB")].forEach(function(stage){
+      stage.classList.toggle("zoomed",zoom>1);
+    });
+    var zb=$("zoomBtn");
+    zb.textContent=zoom>1?"全体に戻す":"拡大する";
+    zb.setAttribute("aria-pressed",String(zoom>1));
+  }
+  function renderCompare(){
+    var hasPair=!!(championId&&challengerId);
+    $("compareEmpty").hidden=!(photos.length<2&&!winnerId);
+    $("compareEmptyText").textContent=photos.length===1?"もう1枚選んでね":"写真を2枚以上選んでね";
+    $("compareMain").hidden=!hasPair;
+    $("winnerView").hidden=!winnerId;
+    $("candidateArea").hidden=photos.length===0;
+
+
+    if(hasPair){
+      var a=photoById(championId),b=photoById(challengerId);
+      var ratio=clamp(a.w/a.h,.66,1.5);
+      $("singleStage").style.aspectRatio=String(ratio);
+      $("pairStageA").style.aspectRatio=String(ratio);
+      $("pairStageB").style.aspectRatio=String(ratio);
+      setImg($("pairImgA"),a);setImg($("pairImgB"),b);
+      var shown=showing==="A"?a:b;
+      setImg($("singleImg"),shown);
+      $("vsBanner").innerHTML="";
+      [a,b].forEach(function(p,i){
+        if(i===1){var vs=document.createElement("span");vs.className="vsWord";vs.textContent="vs";$("vsBanner").appendChild(vs);}
+        var chip=document.createElement("span");chip.className="vsChip";
+        chip.style.background=p.color;chip.textContent=photoName(p);
+        $("vsBanner").appendChild(chip);
+      });
+      var sb=$("singleBadge");
+      sb.textContent=photoName(shown);sb.style.background=shown.color;
+      $("singleStage").style.borderColor=shown.color;
+      $("pairStageA").style.borderColor=a.color;
+      $("pairStageB").style.borderColor=b.color;
+      var ba=$("pairBadgeA"),bb=$("pairBadgeB");
+      ba.textContent=photoName(a);ba.style.background=a.color;
+      bb.textContent=photoName(b);bb.style.background=b.color;
+      $("pairImgA").alt="写真"+photoName(a);$("pairImgB").alt="写真"+photoName(b);
+      [["showA",a,"を見る"],["showB",b,"を見る"],["keepA",a,"を残す"],["keepB",b,"を残す"]]
+      .forEach(function(cfg){
+        var btn=$(cfg[0]);
+        btn.textContent=photoName(cfg[1])+cfg[2];
+        btn.style.background=cfg[1].color;
+        btn.classList.add("colorBtn");
+      });
+      $("singleStage").hidden=compareMode!=="switch";
+      $("pairStage").hidden=compareMode!=="pair";
+      $("viewSwitch").setAttribute("aria-pressed",String(compareMode==="switch"));
+      $("viewPair").setAttribute("aria-pressed",String(compareMode==="pair"));
+      $("showA").hidden=compareMode!=="switch";
+      $("showB").hidden=compareMode!=="switch";
+      $("abRow").classList.toggle("pairMode",compareMode!=="switch");
+      $("showA").setAttribute("aria-pressed",String(showing==="A"));
+      $("showB").setAttribute("aria-pressed",String(showing==="B"));
+      var done=Object.keys(eliminated).length;
+      $("compareProgress").textContent="勝ち抜き "+(done+1)+" / "+Math.max(1,photos.length-1);
+      applyZoom();
+    }
+    $("undoKeep").disabled=!history.length;
+    $("undoWinner").disabled=!history.length;
+    if(winnerId){
+      var w=photoById(winnerId);
+      if(w){
+        setImg($("winnerImg"),w);
+        $("winnerLabel").textContent="一番は "+photoName(w);
+        $("winnerLabel").style.color=w.color;
+        $("winnerFrame").style.borderColor=w.color;
+      }
+    }
+    var grid=$("candidateGrid");
+    grid.innerHTML="";
+    photos.forEach(function(p,index){
+      var status="",cls="candidate";
+      if(p.id===winnerId){status="一番";cls+=" winner";}
+      else if(p.id===championId||p.id===challengerId){status="比べ中";cls+=" active";}
+      else if(eliminated[p.id]){status="候補外";cls+=" out";}
+      else if(queue.indexOf(p.id)>=0){status="待ち";}
+      var box=document.createElement("div");box.className=cls;
+      var thumb=document.createElement("button");
+      thumb.type="button";thumb.className="thumb";
+      thumb.style.borderColor=p.color;
+      thumb.setAttribute("aria-label","写真"+photoName(p)+(status?"（"+status+"）":""));
+      var img=document.createElement("img");img.src=p.url;img.alt="";
+      var tag=document.createElement("span");tag.className="labelTag";
+      tag.textContent=p.label;tag.style.background=p.color;
+      var badge=document.createElement("span");badge.className="status";
+      badge.textContent=status;badge.hidden=!status;
+      thumb.appendChild(img);box.appendChild(thumb);box.appendChild(tag);box.appendChild(badge);
+      thumb.addEventListener("click",function(){
+        if(p.id===championId){showing="A";compareMode="switch";renderCompare();}
+        else if(p.id===challengerId){showing="B";compareMode="switch";renderCompare();}
+      });
+      if(eliminated[p.id]){
+        var revive=document.createElement("button");
+        revive.type="button";revive.className="revive";revive.textContent="↩ 戻す";
+        revive.setAttribute("aria-label","写真"+photoName(p)+"を候補に戻す");
+        revive.addEventListener("click",function(){revivePhoto(p.id);});
+        box.appendChild(revive);
+      }
+      var remove=document.createElement("button");
+      remove.type="button";remove.className="remove";remove.textContent="×";
+      remove.setAttribute("aria-label","写真"+photoName(p)+"を消す");
+      remove.addEventListener("click",function(){removePhoto(p.id);});
+      box.appendChild(remove);
+      grid.appendChild(box);
+    });
+  }
+  var pickerOptions={
+    compareInput:{accept:"image/*",multiple:true},
+    compareCaptureInput:{accept:"image/*",capture:"environment"},
+    bgInput:{accept:"image/*"},
+    bgCaptureInput:{accept:"image/*",capture:"environment"},
+    goodsInput:{accept:"image/*"},
+    goodsCaptureInput:{accept:"image/*",capture:"environment"},
+    loadStampInput:{accept:"image/png,image/*",multiple:true}
+  };
+  function wireFileInput(id,handler){
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-picker="'+id+'"]'),function(btn){
+        btn.addEventListener("click",function(){
+          var opts=pickerOptions[id]||{accept:"image/*"};
+          var input=document.createElement("input");
+          input.type="file";input.accept=opts.accept;
+          if(opts.multiple)input.multiple=true;
+          if(opts.capture)input.setAttribute("capture",opts.capture);
+          input.style.cssText="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0";
+          input.addEventListener("change",function(){
+            var files=Array.prototype.slice.call(input.files||[]);
+            input.remove();
+            if(files.length)handler(files);
+          });
+          document.body.appendChild(input);
+          input.click();
+          setTimeout(function(){if(input.parentNode)input.remove();},120000);
+        });
+      });
+  }
+  wireFileInput("compareInput",addCompareFiles);
+  wireFileInput("compareCaptureInput",addCompareFiles);
+  $("viewSwitch").addEventListener("click",function(){compareMode="switch";renderCompare();});
+  $("viewPair").addEventListener("click",function(){compareMode="pair";renderCompare();});
+  $("showA").addEventListener("click",function(){showing="A";renderCompare();});
+  $("showB").addEventListener("click",function(){showing="B";renderCompare();});
+  $("zoomBtn").addEventListener("click",function(){
+    zoom=zoom>1?1:2.5;applyZoom();
+  });
+  $("keepA").addEventListener("click",function(){keepPhoto("A");});
+  $("keepB").addEventListener("click",function(){keepPhoto("B");});
+  $("undoKeep").addEventListener("click",undoKeep);
+  $("undoWinner").addEventListener("click",undoKeep);
+  $("restartCompare").addEventListener("click",function(){startTournament();renderCompare();});
+  $("clearCompare").addEventListener("click",function(){
+    photos.forEach(function(p){URL.revokeObjectURL(p.url);});
+    photos=[];eliminated={};queue=[];history=[];labelCounter=0;
+    championId=null;challengerId=null;winnerId=null;
+    compareStarted=false;compareMode="pair";resetZoom();showMsg(compareMsg,"");renderCompare();
+  });
+  $("saveWinner").addEventListener("click",function(){
+    var p=photoById(winnerId);
+    if(!p)return;
+    var ext=(p.file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+    downloadBlob(p.file,dateName("oshigoods-best",ext));
+    showMsg(compareMsg,"保存しました。");
+  });
+
+
+  /* 拡大：タップで場所指定、ドラッグで移動 */
+  function wireComparePointer(stage){
+    var start=null;
+    stage.addEventListener("pointerdown",function(ev){
+      start={x:ev.clientX,y:ev.clientY,t:Date.now(),fx:focus.x,fy:focus.y,moved:false};
+      stage.setPointerCapture(ev.pointerId);
+      stage.classList.add("dragging");
+    });
+    stage.addEventListener("pointermove",function(ev){
+      if(!start)return;
+      var dx=ev.clientX-start.x,dy=ev.clientY-start.y;
+      if(Math.abs(dx)+Math.abs(dy)>8)start.moved=true;
+      if(start.moved&&zoom>1){
+        var rect=stage.getBoundingClientRect();
+        focus.x=clamp(start.fx-dx/((zoom-1)*rect.width),.03,.97);
+        focus.y=clamp(start.fy-dy/((zoom-1)*rect.height),.03,.97);
+        applyZoom();
+      }
+    });
+    function end(ev){
+      if(!start)return;
+      stage.classList.remove("dragging");
+      if(!start.moved&&Date.now()-start.t<600){
+        var rect=stage.getBoundingClientRect();
+        focus.x=clamp((ev.clientX-rect.left)/rect.width,.03,.97);
+        focus.y=clamp((ev.clientY-rect.top)/rect.height,.03,.97);
+        if(zoom===1)zoom=2.5;
+        applyZoom();
+      }
+      start=null;
+    }
+    stage.addEventListener("pointerup",end);
+    stage.addEventListener("pointercancel",function(){start=null;stage.classList.remove("dragging");});
+  }
+  wireComparePointer($("singleStage"));
+  wireComparePointer($("pairStageA"));
+  wireComparePointer($("pairStageB"));
+
+
+  /* ---------- スタンプ ---------- */
+  var stampMsg=$("stampMsg");
+  var stamps=[],selectedStampId=null,nextTempStampId=-1;
+  var stampsLoading=true,storageUnavailable=false,stampDbPromise=null;
+
+
+  function openStampDb(){
+    if(!window.indexedDB)return Promise.reject(new Error("no-indexeddb"));
+    if(stampDbPromise)return stampDbPromise;
+    stampDbPromise=new Promise(function(resolve,reject){
+      var req;
+      try{req=window.indexedDB.open("oshigoods-stamps",1);}
+      catch(e){reject(e);return;}
+      req.onupgradeneeded=function(){
+        var db=req.result;
+        if(!db.objectStoreNames.contains("stamps")){
+          db.createObjectStore("stamps",{keyPath:"id",autoIncrement:true});
+        }
+      };
+      req.onsuccess=function(){
+        var db=req.result;
+        db.onversionchange=function(){db.close();stampDbPromise=null;};
+        resolve(db);
+      };
+      req.onerror=function(){stampDbPromise=null;reject(req.error||new Error("db-open"));};
+      req.onblocked=function(){stampDbPromise=null;reject(new Error("db-blocked"));};
+    });
+    return stampDbPromise;
+  }
+  function stampDbOp(mode,action){
+    return openStampDb().then(function(db){
+      return new Promise(function(resolve,reject){
+        var tx,req,result;
+        try{
+          tx=db.transaction("stamps",mode);
+          req=action(tx.objectStore("stamps"));
+        }catch(e){reject(e);return;}
+        if(req)req.onsuccess=function(){result=req.result;};
+        tx.oncomplete=function(){resolve(result);};
+        tx.onerror=function(){reject(tx.error||new Error("db-tx"));};
+        tx.onabort=function(){reject(tx.error||new Error("db-abort"));};
+      });
+    });
+  }
+  function saveErrorText(err){
+    if(err&&(err.name==="QuotaExceededError"||err.code===22)){
+      return "空き容量が足りず、保存できませんでした。";
+    }
+    return "この端末に保存できませんでした。";
+  }
+  function canvasToPngBlob(canvas){
+    return new Promise(function(resolve,reject){
+      if(canvas.toBlob){
+        canvas.toBlob(function(blob){
+          if(blob)resolve(blob);else reject(new Error("toBlob"));
+        },"image/png");
+      }else{
+        try{
+          var parts=canvas.toDataURL("image/png").split(",");
+          var bin=atob(parts[1]),bytes=new Uint8Array(bin.length);
+          for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+          resolve(new Blob([bytes],{type:"image/png"}));
+        }catch(e){reject(e);}
+      }
+    });
+  }
+  var bgPhoto=null;
+  var placement={x:.5,y:.64,size:.42,rotation:0,flip:false,shadow:true};
+  var prepSource=null,prepShape="ai",tolerance=56;
+  var sampleColor=null,prepCanvasData=null,prepScaled=null,prepTransform=null,prepValid=false;
+  var whiteBorder=true,brushMode="view",brushSize=36;
+  var brushUndoStack=[],brushRedoStack=[];
+  function updateBrushPreview(){
+    var px=Math.round(6+(brushSize-10)/80*30);
+    var dot=$("brushPreviewDot");
+    dot.style.width=px+"px";dot.style.height=px+"px";
+  }
+  function updateBrushHistoryButtons(){
+    $("brushUndoBtn").disabled=!brushUndoStack.length;
+    $("brushRedoBtn").disabled=!brushRedoStack.length;
+  }
+  function clearBrushHistory(){
+    brushUndoStack=[];brushRedoStack=[];updateBrushHistoryButtons();
+  }
+  /* 筆を下ろす直前の状態を覚える（1回のなぞり＝1回分） */
+  function pushBrushHistory(){
+    if(!aiAlpha)return;
+    brushUndoStack.push(cloneCanvas(aiAlpha));
+    if(brushUndoStack.length>20)brushUndoStack.shift();
+    brushRedoStack=[];
+    updateBrushHistoryButtons();
+  }
+  function brushUndo(){
+    if(!brushUndoStack.length||!aiAlpha)return;
+    brushRedoStack.push(cloneCanvas(aiAlpha));
+    aiAlpha=brushUndoStack.pop();
+    updateBrushHistoryButtons();renderPrep();
+  }
+  function brushRedo(){
+    if(!brushRedoStack.length||!aiAlpha)return;
+    brushUndoStack.push(cloneCanvas(aiAlpha));
+    aiAlpha=brushRedoStack.pop();
+    updateBrushHistoryButtons();renderPrep();
+  }
+  var aiRgb=null,aiAlpha=null,aiBusy=false,aiSegmenterPromise=null,aiForSource=null,
+      aiAlphaRaw=null,aiWaiting=false,aiCached=null;
+  var cropZoom=1,cropOffset={x:0,y:0};
+  var prepTimer=null,prepFrame=false;
+
+
+  function stampById(id){
+    for(var i=0;i<stamps.length;i++)if(stamps[i].id===id)return stamps[i];
+    return null;
+  }
+  function insertStampCanvas(canvas,name,id,saved,select){
+    var stamp={id:(id==null?nextTempStampId--:id),canvas:canvas,
+      url:canvas.toDataURL("image/png"),name:name||"スタンプ",saved:!!saved};
+    stamps.push(stamp);
+    if(select!==false)selectedStampId=stamp.id;
+    return stamp;
+  }
+  /* 端末内（IndexedDB）に保存してから一覧へ。保存できなくても今だけ使えるように残す */
+  function addStampCanvas(canvas,name){
+    return canvasToPngBlob(canvas).then(function(blob){
+      return stampDbOp("readwrite",function(store){
+        return store.add({name:name||"スタンプ",blob:blob,createdAt:Date.now()});
+      });
+    }).then(function(id){
+      insertStampCanvas(canvas,name,id,true);
+      return {saved:true};
+    }).catch(function(err){
+      insertStampCanvas(canvas,name,null,false);
+      return {saved:false,error:err};
+    });
+  }
+  function loadSavedStamps(){
+    stampDbOp("readonly",function(store){return store.getAll();})
+    .then(function(records){
+      records=(records||[]).slice().sort(function(a,b){
+        return (a.createdAt||0)-(b.createdAt||0)||a.id-b.id;
+      });
+      var chain=Promise.resolve();
+      records.forEach(function(record){
+        chain=chain.then(function(){
+          if(!record||!record.blob)return;
+          return loadImageFile(record.blob).then(function(item){
+            var canvas=mkCanvas(item.w,item.h);
+            canvas.getContext("2d").drawImage(item.img,0,0);
+            URL.revokeObjectURL(item.url);
+            insertStampCanvas(canvas,record.name,record.id,true,
+              selectedStampId===null);
+          }).catch(function(){});
+        });
+      });
+      return chain;
+    }).then(function(){
+      stampsLoading=false;
+      renderStampLists();drawPlace();
+    }).catch(function(){
+      stampsLoading=false;storageUnavailable=true;
+      renderStampLists();drawPlace();
+      if(view==="stamp")showMsg(stampMsg,"この端末に保存できません。今だけ使えます。");
+    });
+  }
+  function setStampSub(sub){
+    $("stampMake").hidden=sub!=="make";
+    $("stampPrepare").hidden=sub!=="prepare";
+    showMsg(stampMsg,storageUnavailable?"この端末に保存できません。今だけ使えます。":"");
+    window.scrollTo(0,0);
+    if(sub==="make")drawPlace();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-open-prepare]"),function(btn){
+    btn.addEventListener("click",function(){setStampSub("prepare");warmAiIfSaved();});
+  });
+  $("closePrepare").addEventListener("click",function(){setStampSub("make");});
+  $("goPlaceBtn").addEventListener("click",function(){setStampSub("make");});
+
+
+  function renderStampLists(){
+    var grid=$("stampGrid");grid.innerHTML="";
+    stamps.forEach(function(stamp,index){
+      var btn=document.createElement("button");
+      btn.type="button";btn.className="stampBtn";
+      btn.setAttribute("aria-pressed",String(stamp.id===selectedStampId));
+      btn.setAttribute("aria-label","スタンプ"+(index+1)+"を選ぶ");
+      var img=document.createElement("img");img.src=stamp.url;img.alt="";
+      btn.appendChild(img);
+      btn.addEventListener("click",function(){
+        selectedStampId=stamp.id;renderStampLists();drawPlace();
+      });
+      grid.appendChild(btn);
+    });
+    $("noStampNote").hidden=stamps.length>0;
+    $("noStampNote").textContent=stampsLoading?"読み込み中…":"まだないよ。準備画面で作ってね。";
+
+
+    var prepGrid=$("prepGrid");prepGrid.innerHTML="";
+    stamps.forEach(function(stamp,index){
+      var item=document.createElement("div");item.className="prepItem";
+      var thumb=document.createElement("div");thumb.className="thumb checker";
+      var img=document.createElement("img");img.src=stamp.url;img.alt="スタンプ"+(index+1);
+      thumb.appendChild(img);item.appendChild(thumb);
+      var actions=document.createElement("div");actions.className="actions";
+      var dl=document.createElement("button");dl.type="button";dl.textContent="PNG保存";
+      dl.addEventListener("click",function(){downloadStamp(stamp);});
+      var del=document.createElement("button");del.type="button";del.textContent="削除";
+      del.addEventListener("click",function(){
+        del.disabled=true;
+        var done=function(){
+          stamps=stamps.filter(function(s){return s.id!==stamp.id;});
+          if(selectedStampId===stamp.id)selectedStampId=stamps.length?stamps[0].id:null;
+          renderStampLists();drawPlace();
+          showMsg(stampMsg,"削除しました。");
+        };
+        if(!stamp.saved){done();return;}
+        stampDbOp("readwrite",function(store){return store.delete(stamp.id);})
+          .then(done)
+          .catch(function(){
+            del.disabled=false;
+            showMsg(stampMsg,"削除できませんでした。もう一度試してね。");
+          });
+      });
+      actions.appendChild(dl);actions.appendChild(del);item.appendChild(actions);
+      prepGrid.appendChild(item);
+    });
+    $("prepEmptyNote").hidden=stamps.length>0;
+    $("prepEmptyNote").textContent=stampsLoading?"読み込み中…":"まだないよ";
+    $("goPlaceBtn").hidden=stamps.length===0;
+  }
+  function downloadStamp(stamp){
+    stamp.canvas.toBlob(function(blob){
+      if(blob)downloadBlob(blob,dateName("oshigoods-stamp","png"));
+    },"image/png");
+  }
+
+
+  /* 風景への配置 */
+  function drawPlace(){
+    var canvas=$("placeCanvas");
+    $("bgEmpty").hidden=!!bgPhoto;
+    $("placeMain").hidden=!bgPhoto;
+    if(!bgPhoto)return;
+    var scale=Math.min(1,2000/Math.max(bgPhoto.w,bgPhoto.h));
+    var W=Math.round(bgPhoto.w*scale),H=Math.round(bgPhoto.h*scale);
+    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
+    var ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,W,H);
+    ctx.drawImage(bgPhoto.img,0,0,W,H);
+    var stamp=stampById(selectedStampId);
+    $("savePlace").disabled=!stamp;
+    if(stamp){
+      var sw=placement.size*W;
+      var sh=sw*stamp.canvas.height/stamp.canvas.width;
+      ctx.save();
+      ctx.translate(placement.x*W,placement.y*H);
+      ctx.rotate(placement.rotation*Math.PI/180);
+      if(placement.flip)ctx.scale(-1,1);
+      if(placement.shadow){
+        ctx.shadowColor="rgba(20,8,30,.38)";
+        ctx.shadowBlur=Math.max(8,W*.018);
+        ctx.shadowOffsetY=Math.max(4,H*.012);
+      }
+      ctx.drawImage(stamp.canvas,-sw/2,-sh/2,sw,sh);
+      ctx.restore();
+    }
+    syncPlaceControls();
+  }
+  function syncPlaceControls(){
+    $("sizeRange").value=String(Math.round(placement.size*100));
+    $("sizeOut").textContent=Math.round(placement.size*100)+"%";
+    $("rotateRange").value=String(Math.round(clamp(placement.rotation,-45,45)));
+    $("rotateOut").textContent=Math.round(placement.rotation)+"°";
+    $("flipBtn").setAttribute("aria-pressed",String(placement.flip));
+    $("shadowBtn").setAttribute("aria-pressed",String(placement.shadow));
+  }
+  function loadBackground(files){
+    loadImageFile(files[0]).then(function(item){
+      if(bgPhoto)URL.revokeObjectURL(bgPhoto.url);
+      bgPhoto=item;showMsg(stampMsg,"");drawPlace();
+    }).catch(function(){showMsg(stampMsg,"その写真を読み込めませんでした。");});
+  }
+  wireFileInput("bgInput",loadBackground);
+  wireFileInput("bgCaptureInput",loadBackground);
+  $("sizeRange").addEventListener("input",function(ev){
+    placement.size=Number(ev.target.value)/100;drawPlace();
+  });
+  $("rotateRange").addEventListener("input",function(ev){
+    placement.rotation=Number(ev.target.value);drawPlace();
+  });
+  $("flipBtn").addEventListener("click",function(){placement.flip=!placement.flip;drawPlace();});
+  $("shadowBtn").addEventListener("click",function(){placement.shadow=!placement.shadow;drawPlace();});
+  $("savePlace").addEventListener("click",function(){
+    $("placeCanvas").toBlob(function(blob){
+      if(!blob){showMsg(stampMsg,"保存に失敗しました。もう一度試してね。");return;}
+      downloadBlob(blob,dateName("oshigoods-stamp-photo","jpg"));
+      showMsg(stampMsg,"保存しました。");
+    },"image/jpeg",.92);
+  });
+
+
+  /* 配置：ドラッグと2本指の拡大・回転 */
+  (function(){
+    var canvas=$("placeCanvas"),pointers={},dragStart=null,pinchStart=null;
+    function pointerList(){return Object.keys(pointers).map(function(k){return pointers[k];});}
+    canvas.addEventListener("pointerdown",function(ev){
+      if(!stampById(selectedStampId))return;
+      pointers[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+      canvas.setPointerCapture(ev.pointerId);
+      var list=pointerList();
+      if(list.length===1){
+        dragStart={x:ev.clientX,y:ev.clientY,px:placement.x,py:placement.y};
+      }else if(list.length===2){
+        var dx=list[1].x-list[0].x,dy=list[1].y-list[0].y;
+        pinchStart={dist:Math.hypot(dx,dy),angle:Math.atan2(dy,dx),
+          size:placement.size,rotation:placement.rotation};
+        dragStart=null;
+      }
+    });
+    canvas.addEventListener("pointermove",function(ev){
+      if(!pointers[ev.pointerId])return;
+      pointers[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+      var list=pointerList(),rect=canvas.getBoundingClientRect();
+      if(list.length>=2&&pinchStart){
+        var dx=list[1].x-list[0].x,dy=list[1].y-list[0].y;
+        var dist=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+        if(pinchStart.dist>0)placement.size=clamp(pinchStart.size*dist/pinchStart.dist,.08,1);
+        var deg=(angle-pinchStart.angle)*180/Math.PI;
+        placement.rotation=clamp(pinchStart.rotation+deg,-60,60);
+        drawPlace();
+      }else if(dragStart){
+        placement.x=clamp(dragStart.px+(ev.clientX-dragStart.x)/rect.width,-.1,1.1);
+        placement.y=clamp(dragStart.py+(ev.clientY-dragStart.y)/rect.height,-.1,1.1);
+        drawPlace();
+      }
+    });
+    function end(ev){
+      delete pointers[ev.pointerId];
+      if(pointerList().length<2)pinchStart=null;
+      if(pointerList().length===0)dragStart=null;
+    }
+    canvas.addEventListener("pointerup",end);
+    canvas.addEventListener("pointercancel",end);
+  })();
+
+
+  /* ---------- スタンプ準備：切り抜き ---------- */
+  /*__PURE_START__*/
+  function colorDistance(data,idx,color){
+    var dr=data[idx]-color[0],dg=data[idx+1]-color[1],db=data[idx+2]-color[2];
+    return Math.sqrt(dr*dr+dg*dg+db*db);
+  }
+  function floodBackgroundMask(data,w,h,seeds,tolerance,sampleIndex){
+    var mask=new Uint8Array(w*h),queue=new Int32Array(w*h),head=0,tail=0;
+    function seedDistance(pixel){
+      var best=Infinity;
+      for(var i=0;i<seeds.length;i++){
+        var d=colorDistance(data,pixel*4,seeds[i]);
+        if(d<best)best=d;
+      }
+      return best;
+    }
+    function isBackground(pixel,from){
+      var sd=seedDistance(pixel);
+      if(sd<=tolerance)return true;
+      if(from>=0&&sd<=tolerance*1.75){
+        var local=colorDistance(data,pixel*4,
+          [data[from*4],data[from*4+1],data[from*4+2]]);
+        return local<=tolerance*.38;
+      }
+      return false;
+    }
+    function enqueue(pixel,from,force){
+      if(pixel<0||pixel>=w*h||mask[pixel])return;
+      if(force||isBackground(pixel,from)){mask[pixel]=1;queue[tail++]=pixel;}
+    }
+    var x,y;
+    for(x=0;x<w;x++){enqueue(x,-1,false);enqueue((h-1)*w+x,-1,false);}
+    for(y=0;y<h;y++){enqueue(y*w,-1,false);enqueue(y*w+w-1,-1,false);}
+    if(sampleIndex>=0)enqueue(sampleIndex,-1,true);
+    while(head<tail){
+      var cur=queue[head++];x=cur%w;y=(cur/w)|0;
+      if(x>0)enqueue(cur-1,cur,false);
+      if(x<w-1)enqueue(cur+1,cur,false);
+      if(y>0)enqueue(cur-w,cur,false);
+      if(y<h-1)enqueue(cur+w,cur,false);
+    }
+    return mask;
+  }
+  /*__PURE_END__*/
+
+
+  function scaledSource(maxDim){
+    var scale=Math.min(1,maxDim/Math.max(prepSource.w,prepSource.h));
+    var c=mkCanvas(prepSource.w*scale,prepSource.h*scale);
+    c.getContext("2d").drawImage(prepSource.img,0,0,c.width,c.height);
+    return c;
+  }
+  function cornerSeeds(data,w,h){
+    var points=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]],seeds=[];
+    points.forEach(function(pt){
+      var r=0,g=0,b=0,count=0;
+      for(var y=Math.max(0,pt[1]-4);y<=Math.min(h-1,pt[1]+4);y++)
+      for(var x=Math.max(0,pt[0]-4);x<=Math.min(w-1,pt[0]+4);x++){
+        var i=(y*w+x)*4;r+=data[i];g+=data[i+1];b+=data[i+2];count++;
+      }
+      seeds.push([r/count,g/count,b/count]);
+    });
+    var agreed=seeds.filter(function(seed,i){
+      return seeds.some(function(other,j){
+        if(i===j)return false;
+        var dr=seed[0]-other[0],dg=seed[1]-other[1],db=seed[2]-other[2];
+        return Math.sqrt(dr*dr+dg*dg+db*db)<=48;
+      });
+    });
+    return agreed.length?agreed:seeds;
+  }
+  /* 切り抜き済み画像を余白・白い縁取り付きで仕上げる */
+  function finishCutout(cut,minX,minY,bw,bh){
+    var pad=Math.max(14,Math.round(Math.min(bw,bh)*.055));
+    var trimmed=mkCanvas(bw,bh);
+    trimmed.getContext("2d").drawImage(cut,minX,minY,bw,bh,0,0,bw,bh);
+    var out=mkCanvas(bw+pad*2,bh+pad*2),octx=out.getContext("2d");
+    if(whiteBorder){
+      var silhouette=mkCanvas(bw,bh),silCtx=silhouette.getContext("2d");
+      silCtx.drawImage(trimmed,0,0);
+      silCtx.globalCompositeOperation="source-in";
+      silCtx.fillStyle="#ffffff";silCtx.fillRect(0,0,bw,bh);
+      var radius=Math.max(7,Math.min(22,Math.round(Math.min(bw,bh)*.035)));
+      for(var a=0;a<36;a++){
+        var angle=a/36*Math.PI*2;
+        octx.drawImage(silhouette,pad+Math.cos(angle)*radius,pad+Math.sin(angle)*radius);
+      }
+      octx.drawImage(silhouette,pad,pad);
+    }
+    octx.drawImage(trimmed,pad,pad);
+    prepTransform={bboxX:minX,bboxY:minY,pad:pad,
+      sampleX:prepTransform?prepTransform.sampleX:-1,
+      sampleY:prepTransform?prepTransform.sampleY:-1};
+    return out;
+  }
+  function makeCutoutStamp(){
+    var src=scaledSource(900),w=src.width,h=src.height;
+    var sctx=src.getContext("2d");
+    var imageData=sctx.getImageData(0,0,w,h);
+    prepScaled={canvas:src,data:imageData.data,w:w,h:h};
+    var seeds=sampleColor?[sampleColor]:cornerSeeds(imageData.data,w,h);
+    var sampleIndex=-1;
+    if(sampleColor&&prepTransform&&prepTransform.sampleX>=0){
+      sampleIndex=clamp(prepTransform.sampleY,0,h-1)*w+clamp(prepTransform.sampleX,0,w-1);
+    }
+    var mask=floodBackgroundMask(imageData.data,w,h,seeds,tolerance,sampleIndex);
+    var minX=w,minY=h,maxX=-1,maxY=-1,fg=0,x,y;
+    for(y=0;y<h;y++)for(x=0;x<w;x++){
+      if(!mask[y*w+x]){fg++;if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+    }
+    if(fg<w*h*.004||fg>w*h*.995||maxX<0)return null;
+
+
+    var alpha=mkCanvas(w,h),actx=alpha.getContext("2d");
+    var alphaData=actx.createImageData(w,h);
+    for(var i=0;i<w*h;i++){
+      alphaData.data[i*4]=255;alphaData.data[i*4+1]=255;alphaData.data[i*4+2]=255;
+      alphaData.data[i*4+3]=mask[i]?0:255;
+    }
+    actx.putImageData(alphaData,0,0);
+    var cut=mkCanvas(w,h),cctx=cut.getContext("2d");
+    cctx.drawImage(src,0,0);
+    cctx.globalCompositeOperation="destination-in";
+    try{cctx.filter="blur(1.2px)";}catch(e){}
+    cctx.drawImage(alpha,0,0);
+    cctx.filter="none";cctx.globalCompositeOperation="source-over";
+
+
+    return finishCutout(cut,minX,minY,maxX-minX+1,maxY-minY+1);
+  }
+  /* ---------- AI切り抜き（端末内・Transformers.js / ormbg） ---------- */
+  function makeAiStamp(){
+    if(!aiRgb||!aiAlpha||aiForSource!==prepSource)return null;
+    var w=aiRgb.width,h=aiRgb.height;
+    var cut=cloneCanvas(aiRgb),cctx=cut.getContext("2d");
+    cctx.globalCompositeOperation="destination-in";
+    cctx.drawImage(aiAlpha,0,0);
+    cctx.globalCompositeOperation="source-over";
+    var data=cctx.getImageData(0,0,w,h).data;
+    var minX=w,minY=h,maxX=-1,maxY=-1,x,y;
+    for(y=0;y<h;y++)for(x=0;x<w;x++){
+      if(data[(y*w+x)*4+3]>12){
+        if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+      }
+    }
+    if(maxX<0)return null;
+    return finishCutout(cut,minX,minY,maxX-minX+1,maxY-minY+1);
+  }
+  function setAiProgress(text,pct,busy){
+    $("aiProgress").hidden=false;
+    $("aiProgressText").textContent=text;
+    var bar=$("aiProgressBar");
+    bar.parentNode.classList.toggle("busy",!!busy);
+    if(!busy&&pct!=null)bar.style.width=clamp(pct,0,100)+"%";
+  }
+  /* AI：背景削除と同じ、あそびばこの中に置いた端末内AI（MediaPipe の magic_touch）。
+     ほかのサイトからは読み込まない。一度読み込むとオフライン用の保存にも入る。 */
+  var AI_BASE=new URL(window.OSHI_AI_BASE||"../../vendor/mediapipe/",location.href).href;
+  var AI_FLAG="oshisatsuei:aiReady";
+  function aiWasReady(){try{return localStorage.getItem(AI_FLAG)==="1";}catch(e){return false;}}
+  function markAiReady(){try{localStorage.setItem(AI_FLAG,"1");}catch(e){}}
+  function checkAiCached(){return Promise.resolve(aiWasReady());}
+  function updateAiNote(){
+    $("aiNoteFirst").textContent=aiCached?"グッズが写真のまん中にあると、うまく切り抜けます。":"初回だけ切り抜き用のAI（約20MB）を読み込みます。";
+  }
+  function loadSegmenter(){
+    if(aiSegmenterPromise)return aiSegmenterPromise;
+    aiSegmenterPromise=import(AI_BASE+"vision_bundle.mjs").then(function(mod){
+      return mod.FilesetResolver.forVisionTasks(AI_BASE+"wasm").then(function(fs){
+        function opts(d){return {baseOptions:{modelAssetPath:AI_BASE+"magic_touch.tflite",delegate:d},outputCategoryMask:false,outputConfidenceMasks:true};}
+        var S=mod.InteractiveSegmenterLegacy||mod.InteractiveSegmenter;
+        return S.createFromOptions(fs,opts("GPU")).catch(function(){return S.createFromOptions(fs,opts("CPU"));});
+      });
+    }).then(function(seg){markAiReady();return {segmenter:seg};})
+    .catch(function(err){aiSegmenterPromise=null;throw err;});
+    return aiSegmenterPromise;
+  }
+  /* 前に使ったことがあれば、スタンプの画面を開いた時点で準備を始めておく */
+  function warmAiIfSaved(){
+    if(aiSegmenterPromise)return;
+    aiCached=aiWasReady();updateAiNote();
+    if(aiCached)loadSegmenter().catch(function(){});
+  }
+  /* まん中（と、その少し上下）を手がかりに、グッズの形を見つける */
+  function segmentAt(seg,src,x,y){
+    return new Promise(function(resolve,reject){
+      try{
+        seg.segment(src,{keypoint:{x:x,y:y}},function(res){
+          var m=res.confidenceMasks&&res.confidenceMasks[0];
+          if(!m)return resolve(null);
+          resolve({data:new Float32Array(m.getAsFloat32Array()),width:m.width,height:m.height});
+        });
+      }catch(e){reject(e);}
+    });
+  }
+  function secs(ms){return ms<10000?(Math.round(ms/100)/10):Math.round(ms/1000);}
+  function runAiCutout(){
+    if(!prepSource||aiBusy)return;
+    /* 同じ写真の「もう一度切り抜く」は、AIを動かし直さず最初の結果にすぐもどす（↩ 戻るで取り消せる） */
+    if(aiAlphaRaw&&aiForSource===prepSource&&aiAlpha){
+      pushBrushHistory();
+      aiAlpha=cloneCanvas(aiAlphaRaw);
+      showMsg(stampMsg,"最初の切り抜きにもどしました。「↩ 戻る」で直前にもどせます。");
+      renderPrep();
+      return;
+    }
+    aiBusy=true;aiWaiting=true;
+    $("runAiBtn").disabled=true;$("rerunAiBtn").disabled=true;
+    var t0=performance.now(),tReady=0;
+    setAiProgress("AIを準備中…",null,true);
+    var src=scaledSource(1024);
+    Promise.resolve().then(function(){
+      if(!aiCached)setAiProgress("切り抜き用のAIを読み込み中…（初回だけ）",null,true);
+      return loadSegmenter();
+    }).then(function(tools){
+      tReady=performance.now();
+      setAiProgress("切り抜き中…",null,true);
+      return new Promise(function(r){setTimeout(r,60);}).then(function(){
+        return segmentAt(tools.segmenter,src,0.5,0.5);
+      });
+    }).then(function(result){
+      if(!result||!result.data)throw new Error("no-result");
+      var mw=result.width,mh=result.height,w=src.width,h=src.height,hit=0;
+      var lay=mkCanvas(mw,mh),lctx=lay.getContext("2d"),id=lctx.createImageData(mw,mh);
+      for(var i=0;i<mw*mh;i++){
+        var v=result.data[i];var a=v<.15?0:(v>.85?255:Math.round(v*255));
+        id.data[i*4]=255;id.data[i*4+1]=255;id.data[i*4+2]=255;id.data[i*4+3]=a;if(a>128)hit++;
+      }
+      lctx.putImageData(id,0,0);
+      if(hit<mw*mh*0.01)throw new Error("not-found");
+      aiRgb=cloneCanvas(src);
+      aiAlpha=mkCanvas(w,h);
+      aiAlpha.getContext("2d").drawImage(lay,0,0,w,h);
+      aiAlphaRaw=cloneCanvas(aiAlpha);
+      aiForSource=prepSource;
+      clearBrushHistory();
+      var tEnd=performance.now(),prepMs=tReady-t0,cutMs=tEnd-tReady;
+      aiBusy=false;aiWaiting=false;aiCached=true;updateAiNote();
+      $("runAiBtn").disabled=false;$("rerunAiBtn").disabled=false;
+      $("aiProgress").hidden=true;
+      showMsg(stampMsg,"AIで切り抜きました（"+(prepMs>=1000?"準備"+secs(prepMs)+"秒＋":"")+"切り抜き"+secs(cutMs)+"秒）。市松模様で確認してね。");
+      renderPrep();
+    }).catch(function(err){
+      aiBusy=false;aiWaiting=false;$("runAiBtn").disabled=false;$("rerunAiBtn").disabled=false;
+      $("aiProgress").hidden=true;
+      prepShape="cut";
+      showMsg(stampMsg,err&&err.message==="not-found"
+        ?"グッズを見つけられませんでした。まん中に大きく写すと見つけやすくなります。いまは簡易切り抜きで表示しています。"
+        :"AI切り抜きが使えませんでした（初回はネットが必要です）。簡易切り抜きで表示しています。丸・四角も選べます。");
+      renderPrep();
+    });
+  }
+  function roundedRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+  function makeShapeStamp(){
+    var size=900,border=30,out=mkCanvas(size,size),ctx=out.getContext("2d");
+    ctx.fillStyle="#ffffff";
+    if(prepShape==="circle"){
+      ctx.beginPath();ctx.arc(size/2,size/2,size/2-4,0,Math.PI*2);ctx.fill();
+      ctx.save();
+      ctx.beginPath();ctx.arc(size/2,size/2,size/2-border,0,Math.PI*2);ctx.clip();
+    }else{
+      roundedRect(ctx,4,4,size-8,size-8,76);ctx.fill();
+      ctx.save();
+      roundedRect(ctx,border,border,size-border*2,size-border*2,58);ctx.clip();
+    }
+    var inner=size-border*2;
+    var scale=Math.max(inner/prepSource.w,inner/prepSource.h)*cropZoom;
+    var dw=prepSource.w*scale,dh=prepSource.h*scale;
+    var dx=(size-dw)/2+cropOffset.x*size;
+    var dy=(size-dh)/2+cropOffset.y*size;
+    ctx.drawImage(prepSource.img,dx,dy,dw,dh);
+    ctx.restore();
+    prepTransform=null;
+    return out;
+  }
+  function renderPrep(){
+    $("prepEmpty").hidden=!!prepSource;
+    $("prepEditor").hidden=!prepSource;
+    $("aiControls").hidden=prepShape!=="ai";
+    $("cutControls").hidden=prepShape!=="cut";
+    $("shapeControls").hidden=prepShape==="cut"||prepShape==="ai";
+    $("borderRow").hidden=prepShape==="circle"||prepShape==="square";
+    var aiDone=prepShape==="ai"&&aiRgb&&aiForSource===prepSource;
+    $("brushControls").hidden=!aiDone;
+    $("runAiBtn").hidden=!!aiDone;
+    $("aiNote").hidden=!!aiDone;
+    $("rerunAiBtn").hidden=!aiDone;
+    $("borderBtn").setAttribute("aria-pressed",String(whiteBorder));
+    $("noBorderBtn").setAttribute("aria-pressed",String(!whiteBorder));
+    $("brushRange").value=String(brushSize);
+    updateBrushPreview();updateBrushHistoryButtons();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-brush]"),function(btn){
+      btn.setAttribute("aria-pressed",String(btn.dataset.brush===brushMode));
+    });
+    $("prepCanvas").classList.toggle("brushing",!!aiDone&&brushMode!=="view");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-shape]"),function(btn){
+      btn.setAttribute("aria-pressed",String(btn.dataset.shape===prepShape));
+    });
+    $("toleranceRange").value=String(tolerance);
+    $("toleranceOut").textContent=String(tolerance);
+    $("cropRange").value=String(Math.round(cropZoom*100));
+    $("cropOut").textContent=Math.round(cropZoom*100)+"%";
+    if(!prepSource)return;
+    var generated=null,previewOnly=false;
+    if(prepShape==="ai"){
+      generated=makeAiStamp();
+      if(!generated){generated=scaledSource(900);previewOnly=true;prepTransform=null;}
+    }else if(prepShape==="cut"){
+      generated=makeCutoutStamp();
+    }else{
+      generated=makeShapeStamp();
+    }
+    prepValid=!!generated&&!previewOnly;
+    var canvas=$("prepCanvas");
+    if(generated){
+      canvas.width=generated.width;canvas.height=generated.height;
+      canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
+      canvas.getContext("2d").drawImage(generated,0,0);
+      prepCanvasData=previewOnly?null:generated;
+      if(previewOnly)showMsg(stampMsg,"「AIで切り抜く」を押してね。簡易・丸・四角も選べます。");
+    }else{
+      canvas.width=600;canvas.height=600;
+      canvas.getContext("2d").clearRect(0,0,600,600);
+      prepCanvasData=null;
+      showMsg(stampMsg,"うまく切り抜けなかったよ。背景をタップするか、丸・四角も試してね。");
+    }
+    $("addStampBtn").disabled=!prepValid;
+    $("downloadPrepBtn").disabled=!prepValid;
+  }
+  function schedulePrep(){
+    if(prepTimer)clearTimeout(prepTimer);
+    prepTimer=setTimeout(renderPrep,110);
+  }
+  function loadGoods(files){
+    loadImageFile(files[0]).then(function(item){
+      if(prepSource)URL.revokeObjectURL(prepSource.url);
+      prepSource=item;sampleColor=null;prepTransform=null;
+      aiRgb=null;aiAlpha=null;aiAlphaRaw=null;aiForSource=null;brushMode="view";clearBrushHistory();
+      cropZoom=1;cropOffset={x:0,y:0};prepShape="ai";
+      $("sampleDot").hidden=true;
+      showMsg(stampMsg,"");renderPrep();
+    }).catch(function(){showMsg(stampMsg,"その写真を読み込めませんでした。");});
+  }
+  wireFileInput("goodsInput",loadGoods);
+  wireFileInput("goodsCaptureInput",loadGoods);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-shape]"),function(btn){
+    btn.addEventListener("click",function(){
+      prepShape=btn.dataset.shape;
+      if(prepShape!=="cut")$("sampleDot").hidden=true;
+      renderPrep();
+    });
+  });
+  $("runAiBtn").addEventListener("click",runAiCutout);
+  $("rerunAiBtn").addEventListener("click",runAiCutout);
+  $("borderBtn").addEventListener("click",function(){whiteBorder=true;renderPrep();});
+  $("noBorderBtn").addEventListener("click",function(){whiteBorder=false;renderPrep();});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-brush]"),function(btn){
+    btn.addEventListener("click",function(){brushMode=btn.dataset.brush;renderPrep();});
+  });
+  $("brushRange").addEventListener("input",function(ev){
+    brushSize=Number(ev.target.value);updateBrushPreview();
+  });
+  $("brushUndoBtn").addEventListener("click",brushUndo);
+  $("brushRedoBtn").addEventListener("click",brushRedo);
+  $("toleranceRange").addEventListener("input",function(ev){
+    tolerance=Number(ev.target.value);
+    $("toleranceOut").textContent=String(tolerance);
+    schedulePrep();
+  });
+  $("cropRange").addEventListener("input",function(ev){
+    cropZoom=Number(ev.target.value)/100;
+    $("cropOut").textContent=Math.round(cropZoom*100)+"%";
+    if(!prepFrame){
+      prepFrame=true;
+      requestAnimationFrame(function(){prepFrame=false;renderPrep();});
+    }
+  });
+  $("addStampBtn").addEventListener("click",function(){
+    if(!prepCanvasData)return;
+    var btn=$("addStampBtn");
+    btn.disabled=true;
+    showMsg(stampMsg,"保存中…");
+    addStampCanvas(cloneCanvas(prepCanvasData)).then(function(result){
+      btn.disabled=!prepValid;
+      renderStampLists();drawPlace();
+      showMsg(stampMsg,result.saved
+        ?"この端末に保存しました。次回も使えるよ。続けて別のパターンも作れるよ。"
+        :saveErrorText(result.error)+"今だけ使えます。");
+    });
+  });
+  $("downloadPrepBtn").addEventListener("click",function(){
+    if(!prepCanvasData)return;
+    prepCanvasData.toBlob(function(blob){
+      if(blob)downloadBlob(blob,dateName("oshigoods-stamp","png"));
+      showMsg(stampMsg,"PNGで保存しました。");
+    },"image/png");
+  });
+  wireFileInput("loadStampInput",function(files){
+    showMsg(stampMsg,"読み込み中…");
+    var added=0,unsaved=0,lastError=null,chain=Promise.resolve();
+    files.forEach(function(file){
+      chain=chain.then(function(){return loadImageFile(file);}).then(function(item){
+        var scale=Math.min(1,1200/Math.max(item.w,item.h));
+        var canvas=mkCanvas(item.w*scale,item.h*scale);
+        canvas.getContext("2d").drawImage(item.img,0,0,canvas.width,canvas.height);
+        URL.revokeObjectURL(item.url);
+        return addStampCanvas(canvas,file.name).then(function(result){
+          added++;
+          if(!result.saved){unsaved++;lastError=result.error;}
+        });
+      }).catch(function(){});
+    });
+    chain.then(function(){
+      renderStampLists();drawPlace();
+      if(!added)showMsg(stampMsg,"読み込めませんでした。");
+      else if(unsaved)showMsg(stampMsg,saveErrorText(lastError)+"今だけ使えます。");
+      else showMsg(stampMsg,added+"個読み込んで、この端末に保存しました。");
+    });
+  });
+
+
+  /* 準備画面：背景タップ／丸・四角の位置調整 */
+  (function(){
+    var canvas=$("prepCanvas"),drag=null;
+    var brushing=false,lastBrush=null,brushTransform=null,brushRect=null,brushCanvasW=0,brushCanvasH=0;
+    function brushAt(ev){
+      if(!aiAlpha||!brushTransform)return;
+      var rect=brushRect;
+      var scaleX=brushCanvasW/rect.width;
+      var x=brushTransform.bboxX+(ev.clientX-rect.left)*scaleX-brushTransform.pad;
+      var y=brushTransform.bboxY+(ev.clientY-rect.top)*(brushCanvasH/rect.height)-brushTransform.pad;
+      var r=Math.max(4,brushSize/2*scaleX);
+      var actx=aiAlpha.getContext("2d");
+      actx.save();
+      actx.lineCap="round";actx.lineJoin="round";actx.lineWidth=r*2;
+      if(brushMode==="erase"){
+        actx.globalCompositeOperation="destination-out";
+        actx.strokeStyle="rgba(0,0,0,1)";actx.fillStyle="rgba(0,0,0,1)";
+      }else{
+        actx.globalCompositeOperation="source-over";
+        actx.strokeStyle="#ffffff";actx.fillStyle="#ffffff";
+      }
+      actx.beginPath();
+      if(lastBrush){actx.moveTo(lastBrush.x,lastBrush.y);actx.lineTo(x,y);actx.stroke();}
+      actx.beginPath();actx.arc(x,y,r,0,Math.PI*2);actx.fill();
+      actx.restore();
+      lastBrush={x:x,y:y};
+      if(!prepFrame){
+        prepFrame=true;
+        requestAnimationFrame(function(){prepFrame=false;renderPrep();});
+      }
+    }
+    canvas.addEventListener("pointerdown",function(ev){
+      if(!prepSource)return;
+      canvas.setPointerCapture(ev.pointerId);
+      if(prepShape==="ai"&&brushMode!=="view"&&aiAlpha&&aiForSource===prepSource&&prepTransform){
+        pushBrushHistory();
+        brushing=true;lastBrush=null;
+        brushTransform={bboxX:prepTransform.bboxX,bboxY:prepTransform.bboxY,pad:prepTransform.pad};
+        brushRect=canvas.getBoundingClientRect();
+        brushCanvasW=canvas.width;brushCanvasH=canvas.height;
+        brushAt(ev);
+      }else if(prepShape==="cut"){
+        if(!prepTransform||!prepScaled)return;
+        var rect=canvas.getBoundingClientRect();
+        var x=(ev.clientX-rect.left)/rect.width*canvas.width;
+        var y=(ev.clientY-rect.top)/rect.height*canvas.height;
+        var sx=clamp(Math.round(prepTransform.bboxX+x-prepTransform.pad),0,prepScaled.w-1);
+        var sy=clamp(Math.round(prepTransform.bboxY+y-prepTransform.pad),0,prepScaled.h-1);
+        var i=(sy*prepScaled.w+sx)*4;
+        sampleColor=[prepScaled.data[i],prepScaled.data[i+1],prepScaled.data[i+2]];
+        prepTransform.sampleX=sx;prepTransform.sampleY=sy;
+        var stageRect=$("prepStage").getBoundingClientRect();
+        var dot=$("sampleDot");
+        dot.hidden=false;
+        dot.style.left=(ev.clientX-stageRect.left)+"px";
+        dot.style.top=(ev.clientY-stageRect.top)+"px";
+        dot.style.background="rgb("+sampleColor.join(",")+")";
+        renderPrep();
+      }else if(prepShape==="circle"||prepShape==="square"){
+        drag={x:ev.clientX,y:ev.clientY,ox:cropOffset.x,oy:cropOffset.y};
+      }
+    });
+    canvas.addEventListener("pointermove",function(ev){
+      if(brushing){brushAt(ev);return;}
+      if(!drag)return;
+      var rect=canvas.getBoundingClientRect();
+      cropOffset.x=clamp(drag.ox+(ev.clientX-drag.x)/rect.width,-.45,.45);
+      cropOffset.y=clamp(drag.oy+(ev.clientY-drag.y)/rect.height,-.45,.45);
+      if(!prepFrame){
+        prepFrame=true;
+        requestAnimationFrame(function(){prepFrame=false;renderPrep();});
+      }
+    });
+    function end(){
+      drag=null;
+      if(brushing){brushing=false;lastBrush=null;renderPrep();}
+    }
+    canvas.addEventListener("pointerup",end);
+    canvas.addEventListener("pointercancel",end);
+  })();
+
+
+  renderCompare();
+  renderStampLists();
+  drawPlace();
+  setView("home");
+  loadSavedStamps();
+})();
+</script>
+</body>
+</html>
