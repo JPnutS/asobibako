@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>L版プリント</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<style>
+  .band { display: block; background: var(--soft); color: var(--ink); font-weight: 700; padding: 5px 12px; border-left: 4px solid var(--ink); border-radius: 4px 8px 8px 4px; letter-spacing: .06em; font-size: .92rem; }
+  .f { display: grid; gap: 8px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg .k-chip { min-height: 38px; padding: 4px 12px; font-size: .92rem; }
+  .hint { font-size: .82rem; color: var(--muted); line-height: 1.6; }
+  .pick { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 26px 16px; }
+  .pick svg { width: 64px; height: 64px; stroke: var(--ink); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .cell { position: relative; border: 0; padding: 0; background: none; cursor: pointer; display: grid; gap: 4px; text-align: left; font: inherit; color: inherit; }
+  .cell canvas { width: 100%; height: auto; aspect-ratio: 127 / 89; border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.18); background: #fff; display: block; }
+  .cell small { font-size: .76rem; color: var(--muted); }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts .wide { grid-column: 1 / -1; }
+  .sticky { position: sticky; bottom: 0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--paper) 30%); }
+  #big { width: 100%; height: auto; aspect-ratio: 127 / 89; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.22); touch-action: none; background: #fff; display: block; }
+  .edit-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .edit-row .k-btn { flex: 1 1 auto; }
+</style>
+</head>
+<body>
+<main class="k-wrap k-stack">
+  <label class="k-card pick" id="pickCard">
+    <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="1.5"/><rect x="9" y="7" width="6" height="10" rx=".8"/><path d="M5 7.5v9M19 7.5v9" stroke-dasharray="1.5 1.5"/></svg>
+    <b>写真を選ぶ</b>
+    <span class="hint">何枚でもまとめて選べます。選ぶとすぐ横向きのL版になります。</span>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </label>
+
+  <div class="k-card k-stack" id="opts">
+    <div class="f"><span class="band">縦の写真の入れ方</span><div class="seg" id="optLay"></div><div class="hint" id="layHint"></div></div>
+    <div class="f" id="bgBox"><span class="band">余白の仕上げ</span><div class="seg" id="optBg"></div></div>
+    <div class="f"><span class="band">白フチ</span><div class="seg" id="optFrame"></div></div>
+  </div>
+
+  <div class="k-stack" id="resWrap" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span class="band" style="flex:1">できあがり <span id="count"></span></span>
+      <label class="k-btn is-small">追加<input type="file" id="file2" accept="image/*" multiple hidden></label>
+    </div>
+    <div class="hint">タップすると大きく見られます。位置の調整や、外すこともできます。</div>
+    <div class="grid" id="grid"></div>
+    <div class="sticky">
+      <div class="acts">
+        <button class="k-btn is-sun wide" id="share">共有（プリントアプリなどへ）</button>
+        <button class="k-btn is-small" id="save">端末に保存</button>
+        <button class="k-btn is-small" id="clear">全部外す</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script>
+'use strict';
+Kit.bar({ id: 'lban', title: 'L版プリント', help: `
+  <p>スマホの写真を、横向きのL版（127×89mm）にそのまま印刷できる画像にします。</p>
+  <p><b>縦の写真</b>は、入れ方を選べます。</p>
+  <p>・<b>余白をつける</b>：写真は切らずに全部入れて、左右に余白をつけます。<br>
+  ・<b>2枚ならべる</b>：縦の写真を2枚ずつ並べて1枚にします。ほとんど切れず、紙も半分で済みます。<br>
+  ・<b>切り取って全面</b>：横長に切り取ります。上下が大きく切れるので、大きく表示して位置を調整してください。</p>
+  <p><b>余白の仕上げ</b>：「ぼかし」は同じ写真をぼかして背景にします。「写真の色」は写真の端の色でなじませます。</p>
+  <p><b>白フチ</b>：まわりに約3mmの白い枠をつけます。お店の「フチなし」プリントは端が少し切れるので、端まで大事なものが写っているときにも向いています。</p>
+  <p>できた画像は1500×1051ピクセル（300dpi）のJPEGです。「共有」からコンビニやお店のプリントアプリ、LINEなどに渡せます。写真は端末の外には送りません。</p>` });
+
+const $ = id => document.getElementById(id);
+const W = 1500, H = 1051;          // 127×89mm @300dpi
+const FRAME = 35;                  // 約3mm
+const S = Object.assign({ lay: 'pad', bg: 'blur', frame: false }, Kit.store.get('lban:s', {}));
+const save = () => Kit.store.set('lban:s', S);
+let photos = [];   // {img, w, h, ox, oy, name, blur, edge}
+
+const LAYS = [['pad', '余白をつける'], ['pair', '2枚ならべる'], ['fill', '切り取って全面']];
+const LAY_HINT = { pad: '写真は切らずに全部入ります。', pair: '縦の写真を2枚ずつ並べます。1枚余ったときは余白をつけます。', fill: '上下が切れます。写真をタップして位置を調整できます。' };
+const BGS = [['blur', 'ぼかし'], ['tone', '写真の色'], ['white', '白'], ['black', '黒']];
+const FRAMES = [[false, 'なし'], [true, 'あり']];
+
+function chips(box, list, key) {
+  box.innerHTML = '';
+  list.forEach(([v, l]) => {
+    const b = Kit.el(`<button class="k-chip" aria-pressed="${S[key] === v}">${l}</button>`);
+    b.onclick = () => { S[key] = v; save(); renderOpts(); renderAll(); };
+    box.appendChild(b);
+  });
+}
+function renderOpts() {
+  chips($('optLay'), LAYS, 'lay'); chips($('optBg'), BGS, 'bg'); chips($('optFrame'), FRAMES, 'frame');
+  $('layHint').textContent = LAY_HINT[S.lay];
+  $('bgBox').hidden = S.lay === 'fill';
+}
+
+/* ---------- 読み込み ---------- */
+function loadFile(f) {
+  return new Promise(res => {
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => res({ img, w: img.naturalWidth, h: img.naturalHeight, ox: .5, oy: .5, name: f.name });
+    img.onerror = () => { URL.revokeObjectURL(url); res(null); };
+    img.src = url;
+  });
+}
+async function addFiles(list) {
+  const files = [...list].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name));
+  if (!files.length) return;
+  Kit.toast('読み込み中…');
+  let bad = 0;
+  for (const f of files) { const p = await loadFile(f); if (p) photos.push(p); else bad++; }
+  if (bad) Kit.toast(`${bad}枚は読み込めませんでした`);
+  renderAll();
+}
+$('file').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+$('file2').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+
+/* ---------- 下ごしらえ（ぼかし・端の色） ---------- */
+function blurOf(p) {
+  if (p.blur) return p.blur;
+  // 縮小 → 拡大を重ねると、どの端末でも同じようにぼける
+  const a = document.createElement('canvas'); a.width = 40; a.height = 28;
+  drawCover(a.getContext('2d'), p, 0, 0, 40, 28, .5, .5);
+  const b = document.createElement('canvas'); b.width = 160; b.height = 112;
+  const bx = b.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(a, 0, 0, 160, 112);
+  const c = document.createElement('canvas'); c.width = 40; c.height = 28;
+  c.getContext('2d').drawImage(b, 0, 0, 40, 28);
+  bx.clearRect(0, 0, 160, 112); bx.drawImage(c, 0, 0, 160, 112);
+  return (p.blur = b);
+}
+function edgeOf(p) {
+  if (p.edge) return p.edge;
+  const c = document.createElement('canvas'); c.width = 24; c.height = 24;
+  const x = c.getContext('2d'); x.drawImage(p.img, 0, 0, 24, 24);
+  const d = x.getImageData(0, 0, 24, 24).data;
+  const avg = (x0, x1) => { let r = 0, g = 0, b = 0, n = 0;
+    for (let y = 0; y < 24; y++) for (let xx = x0; xx < x1; xx++) { const i = (y * 24 + xx) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    return [r / n, g / n, b / n]; };
+  // 少し落ち着かせる（彩度と明るさを控えめに）
+  const calm = ([r, g, b]) => { const m = (r + g + b) / 3; return `rgb(${[r, g, b].map(v => Math.round((m + (v - m) * .7) * .9)).join(',')})`; };
+  return (p.edge = [calm(avg(0, 3)), calm(avg(21, 24))]);
+}
+
+/* ---------- 描画 ---------- */
+function drawCover(ctx, p, x, y, w, h, ox, oy) {
+  const s = Math.max(w / p.w, h / p.h);
+  const sw = w / s, sh = h / s;
+  const sx = (p.w - sw) * ox, sy = (p.h - sh) * oy;
+  ctx.drawImage(p.img, sx, sy, sw, sh, x, y, w, h);
+}
+function drawPad(ctx, p, x, y, w, h, k) {
+  const bg = S.bg;
+  if (bg === 'blur') {
+    ctx.save(); ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(blurOf(p), x, y, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(x, y, w, h); ctx.restore();
+  } else if (bg === 'tone') {
+    const [l, r] = edgeOf(p); const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, l); g.addColorStop(1, r); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  } else { ctx.fillStyle = bg === 'white' ? '#fff' : '#111'; ctx.fillRect(x, y, w, h); }
+  const s = Math.min(w / p.w, h / p.h);
+  const dw = p.w * s, dh = p.h * s, dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+  ctx.save();
+  if (bg === 'blur' || bg === 'tone') { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 24 * k; }
+  ctx.drawImage(p.img, dx, dy, dw, dh); ctx.restore();
+}
+// 横長の写真は、少し切るだけで全面にできるなら全面にする
+const nearL = p => { const r = p.w / p.h, L = W / H; return r >= 1 && Math.min(r, L) / Math.max(r, L) > .88; };
+
+function jobs() {
+  const out = [];
+  if (S.lay !== 'pair') { photos.forEach(p => out.push([p])); return out; }
+  let wait = null;
+  photos.forEach(p => {
+    if (p.w < p.h) { if (wait) { out[wait.i] = [wait.p, p]; wait = null; } else { wait = { p, i: out.length }; out.push([p]); } }
+    else out.push([p]);
+  });
+  return out;
+}
+function render(job, cw) {
+  const k = cw / W, ch = Math.round(H * k);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+  const f = S.frame ? FRAME * k : 0;
+  const x = f, y = f, w = cw - f * 2, h = ch - f * 2;
+  if (job.length === 2) {
+    const gap = Math.max(1, Math.round((S.frame ? FRAME * .6 : 14) * k));
+    const hw = (w - gap) / 2;
+    ctx.fillStyle = S.bg === 'black' ? '#111' : '#fff'; ctx.fillRect(x, y, w, h);
+    drawCover(ctx, job[0], x, y, hw, h, job[0].ox, job[0].oy);
+    drawCover(ctx, job[1], x + hw + gap, y, hw, h, job[1].ox, job[1].oy);
+  } else {
+    const p = job[0];
+    if (S.lay === 'fill' || nearL(p)) drawCover(ctx, p, x, y, w, h, p.ox, p.oy);
+    else drawPad(ctx, p, x, y, w, h, k);
+  }
+  return c;
+}
+
+/* ---------- 一覧 ---------- */
+function renderAll() {
+  $('resWrap').hidden = !photos.length;
+  $('pickCard').hidden = !!photos.length;
+  const js = jobs();
+  $('count').textContent = photos.length ? `（${js.length}枚）` : '';
+  const g = $('grid'); g.innerHTML = '';
+  js.forEach((job, i) => {
+    const b = Kit.el(`<button class="cell"></button>`);
+    b.appendChild(render(job, 420));
+    b.appendChild(Kit.el(`<small>${i + 1}${job.length === 2 ? '（2枚ならべ）' : ''}</small>`));
+    b.onclick = () => openEdit(job);
+    g.appendChild(b);
+  });
+}
+
+/* ---------- 大きく見る・位置調整 ---------- */
+function movable(job) { return job.length === 2 || S.lay === 'fill' || nearL(job[0]); }
+function openEdit(job) {
+  const can = movable(job);
+  const body = Kit.el(`<div>
+    <canvas id="big"></canvas>
+    <div class="hint" style="margin-top:8px">${can ? '写真をドラッグすると、写る位置を動かせます。' : 'この写真は切らずに全部入っています。'}</div>
+    <div class="edit-row">
+      ${can ? '<button class="k-btn is-small" data-a="center">位置を戻す</button>' : ''}
+      <button class="k-btn is-small" data-a="save">この1枚を保存</button>
+      <button class="k-btn is-small" data-a="del">${job.length === 2 ? '2枚とも外す' : '外す'}</button>
+    </div></div>`);
+  const m = Kit.modal({ title: '大きく見る', body, actions: [{ label: '閉じる', primary: true, onClick: () => renderAll() }] });
+  const big = body.querySelector('#big');
+  const paint = () => { const c = render(job, 1000); big.width = c.width; big.height = c.height; big.getContext('2d').drawImage(c, 0, 0); };
+  paint();
+  body.querySelector('[data-a="save"]').onclick = async () => { download(await toBlob(render(job, W)), fileName(1)); Kit.toast('保存しました'); };
+  body.querySelector('[data-a="del"]').onclick = () => { photos = photos.filter(p => !job.includes(p)); m.close(); renderAll(); };
+  if (!can) return;
+  body.querySelector('[data-a="center"]').onclick = () => { job.forEach(p => { p.ox = .5; p.oy = .5; }); paint(); };
+  let drag = null;
+  big.onpointerdown = e => {
+    const r = big.getBoundingClientRect();
+    const p = job.length === 2 ? job[(e.clientX - r.left) < r.width / 2 ? 0 : 1] : job[0];
+    drag = { p, x: e.clientX, y: e.clientY, ox: p.ox, oy: p.oy, r, half: job.length === 2 };
+    big.setPointerCapture(e.pointerId);
+  };
+  big.onpointermove = e => {
+    if (!drag) return;
+    const { p, r } = drag;
+    // 画面上の1pxが、はみ出している部分のどれだけに当たるか
+    const aw = r.width * (drag.half ? .5 : 1), ah = r.height;
+    const s = Math.max(aw / p.w, ah / p.h);
+    const extraW = p.w * s - aw, extraH = p.h * s - ah;
+    if (extraW > 1) p.ox = Math.min(1, Math.max(0, drag.ox - (e.clientX - drag.x) / extraW));
+    if (extraH > 1) p.oy = Math.min(1, Math.max(0, drag.oy - (e.clientY - drag.y) / extraH));
+    paint();
+  };
+  big.onpointerup = big.onpointercancel = () => { drag = null; };
+}
+
+/* ---------- 書き出し ---------- */
+const toBlob = c => new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+function stamp() { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; }
+const fileName = (i, base = stamp()) => `L_${base}_${i}.jpg`;
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function allFiles() {
+  const base = stamp(), js = jobs(), out = [];
+  for (let i = 0; i < js.length; i++) out.push(new File([await toBlob(render(js[i], W))], fileName(i + 1, base), { type: 'image/jpeg' }));
+  return out;
+}
+$('share').onclick = async () => {
+  const files = await allFiles();
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); } catch (e) { /* 取り消し */ }
+  } else { files.forEach(f => download(f, f.name)); Kit.toast('共有に対応していないので、保存しました'); }
+};
+$('save').onclick = async () => {
+  const files = await allFiles();
+  for (const f of files) { download(f, f.name); await new Promise(r => setTimeout(r, 350)); }
+  Kit.toast(`${files.length}枚を保存しました`);
+};
+$('clear').onclick = async () => { if (await Kit.ask('写真を全部外しますか？', '外す', 'やめる')) { photos = []; renderAll(); } };
+
+renderOpts(); renderAll();
+</script>
+</body>
+</html>
