@@ -50,6 +50,11 @@
   .item p { margin: 0; font-size: .86rem; color: var(--muted); line-height: 1.55; }
   .item .who { font-size: .75rem; color: var(--sun); font-weight: 700; }
   .item .arr { color: var(--muted); font-size: 1.1rem; }
+  .secs { display: grid; gap: 34px; }
+  .filt { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 6px; margin: 0 -2px -18px; position: sticky; top: 0; z-index: 5; background: var(--paper); padding-top: 10px; }
+  .filt::-webkit-scrollbar { display: none; }
+  .filt .k-chip { min-height: 38px; padding: 4px 12px; font-size: .92rem; }
+  .filt .k-chip small { font-size: .74rem; opacity: .7; margin-left: 4px; font-weight: 500; }
   .foot { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
   .foot h3 { font-size: 1rem; }
   .switch { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -69,14 +74,8 @@
 </header>
 
 <main class="box">
-  <section class="sec">
-    <h2>道具<span>TOOLS</span></h2>
-    <div class="list" id="tools"></div>
-  </section>
-  <section class="sec">
-    <h2>遊び<span>GAMES</span></h2>
-    <div class="list" id="games"></div>
-  </section>
+  <div class="filt" id="filt" role="tablist" aria-label="カテゴリーで絞り込む"></div>
+  <div class="secs" id="secs"></div>
 
   <section class="foot">
     <div class="k-card k-stack">
@@ -111,9 +110,21 @@ function tile(g) {
     <span class="txt"><b>${g.name}</b><p>${g.desc}</p>${g.who || g.online || stat ? `<span class="who">${[g.who, g.online && 'オンライン ' + g.online, stat].filter(Boolean).map(Kit.esc).join('　')}</span>` : ''}</span>
     <span class="arr" aria-hidden="true">›</span></a>`;
 }
+const CATS = [['photo', '写真・動画', 'PHOTO & VIDEO'], ['life', '暮らし・お出かけ', 'DAILY'], ['coffee', 'コーヒー', 'COFFEE'], ['game', '遊び', 'GAMES']];
+const catOf = g => g.cat || (g.kind === 'game' ? 'game' : 'life');
+let filt = Kit.store.get('filt', 'all');
+if (filt !== 'all' && !items.some(g => catOf(g) === filt)) filt = 'all';
 function render() {
-  $('tools').innerHTML = items.filter(g => g.kind === 'tool').map(tile).join('');
-  $('games').innerHTML = items.filter(g => g.kind === 'game').map(tile).join('');
+  const used = CATS.filter(([c]) => items.some(g => catOf(g) === c));
+  $('filt').innerHTML = [['all', 'すべて'], ...used].map(([c, l]) =>
+    `<button class="k-chip" role="tab" data-c="${c}" aria-pressed="${filt === c}" aria-selected="${filt === c}">${l}<small>${c === 'all' ? items.length : items.filter(g => catOf(g) === c).length}</small></button>`).join('');
+  $('filt').querySelectorAll('button').forEach(b => b.onclick = () => {
+    filt = b.dataset.c; Kit.store.set('filt', filt); Kit.sfx('select'); render();
+    const top = $('filt').getBoundingClientRect().top + scrollY - 4;
+    if (scrollY > top) scrollTo({ top });
+  });
+  $('secs').innerHTML = used.filter(([c]) => filt === 'all' || filt === c).map(([c, l, en]) =>
+    `<section class="sec"><h2>${l}<span>${en}</span></h2><div class="list">${items.filter(g => catOf(g) === c).map(tile).join('')}</div></section>`).join('');
   $('optSound').textContent = Kit.settings.sound ? 'オン' : 'オフ';
   $('optSound').setAttribute('aria-pressed', Kit.settings.sound);
   $('optTheme').textContent = { auto: '端末に合わせる', light: '明るい', dark: '暗い' }[Kit.store.get('theme', 'auto')];
