@@ -23,9 +23,16 @@
   .cell { position: relative; border: 0; padding: 0; background: none; cursor: pointer; display: grid; gap: 4px; text-align: left; font: inherit; color: inherit; }
   .cell canvas { width: 100%; height: auto; border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.18); background: #fff; display: block; }
   .cell small { font-size: .76rem; color: var(--muted); }
-  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .acts .wide { grid-column: 1 / -1; }
-  .sticky { position: sticky; bottom: 0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--paper) 30%); }
+  .dock { position: sticky; bottom: 0; z-index: 3; display: grid; gap: 8px; margin: 0 -16px -40px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgba(0,0,0,.06); }
+  .opts { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+  .ol { font-size: .8rem; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+  .sg { display: flex; gap: 2px; padding: 2px; background: var(--soft); border-radius: 9px; }
+  .sg button { flex: 1 1 0; min-width: 0; min-height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); font: inherit; font-size: .84rem; font-weight: 500; cursor: pointer; white-space: nowrap; padding: 0 4px; }
+  .sg button[aria-pressed="true"] { background: var(--card); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .sg button:disabled { opacity: .35; cursor: default; }
+  .acts { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 8px; }
+  .acts .k-btn { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
   #big { width: 100%; height: auto; max-height: 58vh; object-fit: contain; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.22); touch-action: none; background: #fff; display: block; }
   .edit-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .edit-row .k-btn { flex: 1 1 auto; }
@@ -45,13 +52,6 @@
     <input type="file" id="file" accept="image/*" multiple hidden>
   </label>
 
-  <div class="k-card k-stack" id="opts">
-    <div class="f"><span class="band">仕上がりの向き</span><div class="seg" id="optOut"></div><div class="hint" id="outHint"></div></div>
-    <div class="f"><span class="band">向きが合わない写真の入れ方</span><div class="seg" id="optLay"></div><div class="hint" id="layHint"></div></div>
-    <div class="f" id="bgBox"><span class="band">余白の仕上げ</span><div class="seg" id="optBg"></div></div>
-    <div class="f"><span class="band">白フチ</span><div class="seg" id="optFrame"></div></div>
-  </div>
-
   <div class="k-stack" id="resWrap" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <span class="band" style="flex:1">できあがり <span id="count"></span></span>
@@ -59,12 +59,19 @@
     </div>
     <div class="hint">タップすると、拡大・縮小、位置の調整、1枚ずつの向きの変更ができます。</div>
     <div class="grid" id="grid"></div>
-    <div class="sticky">
-      <div class="acts">
-        <button class="k-btn is-sun wide" id="share">共有（プリントアプリなどへ）</button>
-        <button class="k-btn is-small" id="save">端末に保存</button>
-        <button class="k-btn is-small" id="clear">全部外す</button>
-      </div>
+  </div>
+
+  <div class="dock" id="dock">
+    <div class="opts">
+      <span class="ol">向き</span><div class="sg" id="optOut"></div>
+      <span class="ol">入れ方</span><div class="sg" id="optLay"></div>
+      <span class="ol">余白</span><div class="sg" id="optBg"></div>
+      <span class="ol">白フチ</span><div class="sg" id="optFrame"></div>
+    </div>
+    <div class="acts" id="acts" hidden>
+      <button class="k-btn is-sun is-small" id="share">共有</button>
+      <button class="k-btn is-small" id="save">保存</button>
+      <button class="k-btn is-small" id="clear">全部外す</button>
     </div>
   </div>
 </main>
@@ -75,14 +82,14 @@
 Kit.bar({ id: 'lban', title: 'L版プリント', help: `
   <p>スマホの写真を、L版（127×89mm）にそのまま印刷できる画像にします。</p>
   <p><b>仕上がりの向き</b>：「横」は全部を横向きのL版に、「縦」は全部を縦向きに、「写真のまま」は写真の向きに合わせます。1枚ずつ変えたいときは、写真をタップして「この写真の向き」を選んでください。</p>
-  <p><b>向きが合わない写真の入れ方</b>（縦の写真を横のL版にするときなど）</p>
+  <p><b>入れ方</b>：向きが合わない写真（縦の写真を横のL版にするときなど）の入れ方です。</p>
   <p>・<b>余白をつける</b>：写真は切らずに全部入れて、余白をつけます。<br>
-  ・<b>2枚ならべる</b>：同じ向きの写真を2枚ずつ並べて1枚にします。ほとんど切れず、紙も半分で済みます。<br>
-  ・<b>切り取って全面</b>：紙いっぱいに切り取ります。大きく切れるので、位置を調整してください。</p>
-  <p><b>拡大・縮小と位置</b>：写真をタップすると大きく表示されます。2本指でつまむか、下のつまみで大きさを変えられ、ドラッグで位置を動かせます。小さくしたときの余白は「余白の仕上げ」で塗ります。</p>
-  <p><b>余白の仕上げ</b>：「ぼかし」は同じ写真をぼかして背景にします。「写真の色」は写真の端の色でなじませます。</p>
+  ・<b>2枚ならべ</b>：同じ向きの写真を2枚ずつ並べて1枚にします。ほとんど切れず、紙も半分で済みます。<br>
+  ・<b>切り取り</b>：紙いっぱいに切り取ります。大きく切れるので、位置を調整してください。</p>
+  <p><b>拡大・縮小と位置</b>：写真をタップすると大きく表示されます。2本指でつまむか、下のつまみで大きさを変えられ、ドラッグで位置を動かせます。小さくしたときの余白は「余白」で選んだもので塗ります。「左右中央」「上下中央」で、ワンタッチで真ん中に合わせられます。</p>
+  <p><b>余白</b>：「ぼかし」は同じ写真をぼかして背景にします。「写真の色」は写真の端の色でなじませます。</p>
   <p><b>白フチ</b>：まわりに約3mmの白い枠をつけます。お店の「フチなし」プリントは端が少し切れるので、端まで大事なものが写っているときにも向いています。</p>
-  <p>できた画像は300dpiのJPEG（横1500×1051、縦1051×1500ピクセル）です。「共有」からコンビニやお店のプリントアプリ、LINEなどに渡せます。写真は端末の外には送りません。</p>` });
+  <p>できた画像は300dpiのJPEG（横1500×1051、縦1051×1500ピクセル）です。いちばん下の「共有」からコンビニやお店のプリントアプリ、LINEなどに渡せます。写真は端末の外には送りません。</p>` });
 
 const $ = id => document.getElementById(id);
 const LW = 1500, LH = 1051;        // 127×89mm @300dpi
@@ -92,24 +99,20 @@ const save = () => Kit.store.set('lban:s', S);
 let photos = [];   // {img, w, h, z, cx, cy, out, name, blur, edge}
 
 const OUTS = [['land', '横'], ['port', '縦'], ['auto', '写真のまま']];
-const OUT_HINT = { land: '全部を横向きのL版にします。', port: '全部を縦向きのL版にします。', auto: '縦の写真は縦、横の写真は横のL版にします。' };
-const LAYS = [['pad', '余白をつける'], ['pair', '2枚ならべる'], ['fill', '切り取って全面']];
-const LAY_HINT = { pad: '写真は切らずに全部入ります。', pair: '同じ向きの写真を2枚ずつ並べます。1枚余ったときは余白をつけます。', fill: '紙いっぱいに切り取ります。写真をタップして位置を調整できます。' };
+const LAYS = [['pad', '余白をつける'], ['pair', '2枚ならべ'], ['fill', '切り取り']];
 const BGS = [['blur', 'ぼかし'], ['tone', '写真の色'], ['white', '白'], ['black', '黒']];
 const FRAMES = [[false, 'なし'], [true, 'あり']];
 
 function chips(box, list, key) {
   box.innerHTML = '';
   list.forEach(([v, l]) => {
-    const b = Kit.el(`<button class="k-chip" aria-pressed="${S[key] === v}">${l}</button>`);
+    const b = Kit.el(`<button aria-pressed="${S[key] === v}">${l}</button>`);
     b.onclick = () => { S[key] = v; save(); renderOpts(); renderAll(); };
     box.appendChild(b);
   });
 }
 function renderOpts() {
   chips($('optOut'), OUTS, 'out'); chips($('optLay'), LAYS, 'lay'); chips($('optBg'), BGS, 'bg'); chips($('optFrame'), FRAMES, 'frame');
-  $('outHint').textContent = OUT_HINT[S.out];
-  $('layHint').textContent = LAY_HINT[S.lay];
 }
 
 /* ---------- 読み込み ---------- */
@@ -236,6 +239,7 @@ function areas(job, x, y, w, h, k) {
 function renderAll() {
   $('resWrap').hidden = !photos.length;
   $('pickCard').hidden = !!photos.length;
+  $('acts').hidden = !photos.length;
   const js = jobs();
   $('count').textContent = photos.length ? `（${js.length}枚）` : '';
   const g = $('grid'); g.innerHTML = '';
@@ -253,11 +257,15 @@ function openEdit(job) {
   let cur = job[0];
   const body = Kit.el(`<div>
     <canvas id="big"></canvas>
-    <div class="hint" style="margin-top:8px">ドラッグで位置、2本指でつまむと大きさを変えられます。${job.length === 2 ? '左右（上下）の写真は別々に動かせます。' : ''}</div>
+    <div class="hint" style="margin-top:8px">ドラッグで位置、2本指でつまむと大きさを変えられます。${job.length === 2 ? '2枚の写真は別々に動かせます。中央合わせは、最後に触った写真に効きます。' : ''}</div>
     <div class="zoom"><span style="min-width:auto">大きさ</span><input type="range" id="zr" min="30" max="400" step="1"><span id="zv"></span></div>
     <div class="orient"><span>この写真の向き</span><span class="seg" id="or"></span></div>
     <div class="edit-row">
+      <button class="k-btn is-small" data-a="cx">左右中央</button>
+      <button class="k-btn is-small" data-a="cy">上下中央</button>
       <button class="k-btn is-small" data-a="center">大きさと位置を戻す</button>
+    </div>
+    <div class="edit-row">
       <button class="k-btn is-small" data-a="save">この1枚を保存</button>
       <button class="k-btn is-small" data-a="del">${job.length === 2 ? '2枚とも外す' : '外す'}</button>
     </div></div>`);
@@ -286,6 +294,8 @@ function openEdit(job) {
   zr.oninput = () => { cur.z = zr.value / 100; paint(); };
   body.querySelector('[data-a="save"]').onclick = async () => { download(await toBlob(render(job, LW)), fileName(1)); Kit.toast('保存しました'); };
   body.querySelector('[data-a="del"]').onclick = () => { photos = photos.filter(p => !job.includes(p)); m.close(); renderAll(); };
+  body.querySelector('[data-a="cx"]').onclick = () => { cur.cx = 0; paint(); };
+  body.querySelector('[data-a="cy"]').onclick = () => { cur.cy = 0; paint(); };
   body.querySelector('[data-a="center"]').onclick = () => { job.forEach(fresh); paint(); };
 
   // 画面の座標 → どの写真の枠か
