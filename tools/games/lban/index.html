@@ -83,8 +83,9 @@ Kit.bar({ id: 'lban', title: 'L判プリント', help: `
   <p>スマホの写真を、L判（127×89mm）にそのまま印刷できる画像にします。</p>
   <p><b>仕上がりの向き</b>：「横」は全部を横向きのL判に、「縦」は全部を縦向きに、「写真のまま」は写真の向きに合わせます。1枚ずつ変えたいときは、写真をタップして「この写真の向き」を選んでください。</p>
   <p><b>入れ方</b>：向きが合わない写真（縦の写真を横のL判にするときなど）の入れ方です。</p>
-  <p>・<b>余白をつける</b>：写真は切らずに全部入れて、余白をつけます。<br>
+  <p>・<b>余白つき</b>：写真は切らずに全部入れて、余白をつけます。<br>
   ・<b>2枚ならべ</b>：同じ向きの写真を2枚ずつ並べて1枚にします。ほとんど切れず、紙も半分で済みます。<br>
+  ・<b>3枚ならべ</b>：3枚ずつ並べて1枚にします。1枚ずつが細長くなるので、左右（縦のL判では上下）が切れます。写真をタップして位置や大きさを調整してください。<br>
   ・<b>切り取り</b>：紙いっぱいに切り取ります。大きく切れるので、位置を調整してください。</p>
   <p><b>拡大・縮小と位置</b>：写真をタップすると大きく表示されます。2本指でつまむか、下のつまみで大きさを変えられ、ドラッグで位置を動かせます。小さくしたときの余白は「余白」で選んだもので塗ります。「左右中央」「上下中央」で、ワンタッチで真ん中に合わせられます。</p>
   <p><b>余白</b>：「ぼかし」は同じ写真をぼかして背景にします。「写真の色」は写真の端の色でなじませます。</p>
@@ -99,7 +100,7 @@ const save = () => Kit.store.set('lban:s', S);
 let photos = [];   // {img, w, h, z, cx, cy, out, name, blur, edge}
 
 const OUTS = [['land', '横'], ['port', '縦'], ['auto', '写真のまま']];
-const LAYS = [['pad', '余白をつける'], ['pair', '2枚ならべ'], ['fill', '切り取り']];
+const LAYS = [['pad', '余白つき'], ['pair', '2枚ならべ'], ['trio', '3枚ならべ'], ['fill', '切り取り']];
 const BGS = [['blur', 'ぼかし'], ['tone', '写真の色'], ['white', '白'], ['black', '黒']];
 const FRAMES = [[false, 'なし'], [true, 'あり']];
 
@@ -202,13 +203,16 @@ function drawPhoto(ctx, p, x, y, w, h, k, cover) {
 const outOf = p => { const o = p.out || S.out; return o === 'auto' ? (p.w >= p.h ? 'land' : 'port') : o; };
 function jobs() {
   const out = [];
-  if (S.lay !== 'pair') { photos.forEach(p => out.push([p])); return out; }
+  const n = { pair: 2, trio: 3 }[S.lay];
+  if (!n) { photos.forEach(p => out.push([p])); return out; }
+  // 向きが合わない写真を、同じ仕上がりの向きどうしで n 枚ずつまとめる（余りは少ない枚数のまま）
   const wait = { land: null, port: null };
   photos.forEach(p => {
     const o = outOf(p), mis = (p.w >= p.h) !== (o === 'land');
     if (!mis) { out.push([p]); return; }
-    const w = wait[o];
-    if (w) { out[w.i] = [w.p, p]; wait[o] = null; } else { wait[o] = { p, i: out.length }; out.push([p]); }
+    if (!wait[o]) { wait[o] = []; out.push(wait[o]); }
+    wait[o].push(p);
+    if (wait[o].length === n) wait[o] = null;
   });
   return out;
 }
@@ -221,15 +225,16 @@ function render(job, long) {
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
   const f = S.frame ? FRAME * k : 0;
   c.areas = areas(job, f, f, cw - f * 2, ch - f * 2, k);
-  if (job.length === 2) { ctx.fillStyle = S.bg === 'black' ? '#111' : '#fff'; ctx.fillRect(f, f, cw - f * 2, ch - f * 2); }
+  if (job.length > 1) { ctx.fillStyle = S.bg === 'black' ? '#111' : '#fff'; ctx.fillRect(f, f, cw - f * 2, ch - f * 2); }
   c.areas.forEach(a => drawPhoto(ctx, a.p, a.x, a.y, a.w, a.h, k, a.cover));
   return c;
 }
 function areas(job, x, y, w, h, k) {
-  if (job.length === 2) {
+  const n = job.length;
+  if (n > 1) {
     const gap = Math.max(1, Math.round((S.frame ? FRAME * .6 : 14) * k));
-    if (w >= h) { const hw = (w - gap) / 2; return [{ p: job[0], x, y, w: hw, h, cover: true }, { p: job[1], x: x + hw + gap, y, w: hw, h, cover: true }]; }
-    const hh = (h - gap) / 2; return [{ p: job[0], x, y, w, h: hh, cover: true }, { p: job[1], x, y: y + hh + gap, w, h: hh, cover: true }];
+    if (w >= h) { const sw = (w - gap * (n - 1)) / n; return job.map((p, i) => ({ p, x: x + i * (sw + gap), y, w: sw, h, cover: true })); }
+    const sh = (h - gap * (n - 1)) / n; return job.map((p, i) => ({ p, x, y: y + i * (sh + gap), w, h: sh, cover: true }));
   }
   const p = job[0];
   return [{ p, x, y, w, h, cover: S.lay === 'fill' || near(p, w, h) }];
@@ -246,7 +251,7 @@ function renderAll() {
   js.forEach((job, i) => {
     const b = Kit.el(`<button class="cell"></button>`);
     b.appendChild(render(job, 420));
-    b.appendChild(Kit.el(`<small>${i + 1}　${outOf(job[0]) === 'land' ? '横' : '縦'}${job.length === 2 ? '・2枚ならべ' : ''}${job.some(p => p.out) ? '（個別）' : ''}</small>`));
+    b.appendChild(Kit.el(`<small>${i + 1}　${outOf(job[0]) === 'land' ? '横' : '縦'}${job.length > 1 ? `・${job.length}枚ならべ` : ''}${job.some(p => p.out) ? '（個別）' : ''}</small>`));
     b.onclick = () => openEdit(job);
     g.appendChild(b);
   });
@@ -257,7 +262,7 @@ function openEdit(job) {
   let cur = job[0];
   const body = Kit.el(`<div>
     <canvas id="big"></canvas>
-    <div class="hint" style="margin-top:8px">ドラッグで位置、2本指でつまむと大きさを変えられます。${job.length === 2 ? '2枚の写真は別々に動かせます。中央合わせは、最後に触った写真に効きます。' : ''}</div>
+    <div class="hint" style="margin-top:8px">ドラッグで位置、2本指でつまむと大きさを変えられます。${job.length > 1 ? 'それぞれの写真を別々に動かせます。中央合わせは、最後に触った写真に効きます。' : ''}</div>
     <div class="zoom"><span style="min-width:auto">大きさ</span><input type="range" id="zr" min="30" max="400" step="1"><span id="zv"></span></div>
     <div class="orient"><span>この写真の向き</span><span class="seg" id="or"></span></div>
     <div class="edit-row">
@@ -267,7 +272,7 @@ function openEdit(job) {
     </div>
     <div class="edit-row">
       <button class="k-btn is-small" data-a="save">この1枚を保存</button>
-      <button class="k-btn is-small" data-a="del">${job.length === 2 ? '2枚とも外す' : '外す'}</button>
+      <button class="k-btn is-small" data-a="del">${job.length > 1 ? `${job.length}枚とも外す` : '外す'}</button>
     </div></div>`);
   const m = Kit.modal({ title: '大きく見る', body, actions: [{ label: '閉じる', primary: true, onClick: () => renderAll() }] });
   const big = body.querySelector('#big'), zr = body.querySelector('#zr'), zv = body.querySelector('#zv');
