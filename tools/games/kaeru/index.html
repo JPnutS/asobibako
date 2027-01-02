@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>帰るよ連絡</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<!--TITLE:帰るよ連絡-->
+<style>
+  .k-wrap { max-width: 540px; }
+  .band { display: block; background: var(--soft); color: var(--ink); font-weight: 700; padding: 5px 12px; border-left: 4px solid var(--ink); border-radius: 4px 8px 8px 4px; letter-spacing: .06em; font-size: .9rem; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg .k-chip { min-height: 36px; padding: 4px 12px; font-size: .88rem; }
+  .route { position: relative; height: 70px; border-radius: 14px; background: var(--soft); overflow: hidden; }
+  .route svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .route .at { position: absolute; top: 8px; right: 12px; font-family: var(--display); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+  .route .at small { font-family: var(--font); font-size: .7rem; color: var(--muted); margin-right: 4px; }
+  .chat { border-radius: 16px; padding: 14px; background: color-mix(in srgb, var(--sky) 16%, var(--soft)); display: grid; gap: 4px; }
+  .bub { justify-self: end; max-width: 88%; background: var(--card); border: 1px solid var(--line); border-radius: 16px 16px 4px 16px; padding: 10px 14px; line-height: 1.7; white-space: pre-wrap; }
+  .chat small { justify-self: end; font-size: .72rem; color: var(--muted); }
+  .fv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .fv button { min-height: 52px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: .8rem; cursor: pointer; padding: 4px; line-height: 1.4; }
+  .fv button.emp { color: var(--muted); border-style: dashed; }
+  .ctl { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  .note { font-size: .82rem; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <div class="route" aria-hidden="true"><svg viewBox="0 0 400 70" preserveAspectRatio="none" id="rt"></svg><span class="at" id="at"></span></div>
+  <section class="k-card k-stack">
+    <span class="band">いまの状況</span><div class="seg" id="st"></div>
+    <span class="band">あと何分で着く？</span><div class="seg" id="mn"></div>
+    <span class="band">ひとこと（選ばなくても可）</span><div class="seg" id="op"></div>
+    <input class="k-input" id="my" maxlength="40" placeholder="自由に書く（なくても可）">
+    <span class="band">言い方</span><div class="seg" id="tn"></div>
+  </section>
+  <div class="chat" aria-live="polite"><div class="bub" id="msg"></div><small id="tm"></small></div>
+  <div class="ctl"><button class="k-btn is-sun is-big" id="cp">コピーする</button><button class="k-btn is-big" id="sh" hidden>共有…</button></div>
+  <section class="k-card k-stack"><span class="band">よく使う形（長押しで今の内容を保存）</span><div class="fv" id="fv"></div></section>
+  <p class="note">コピーした文を、いつものメッセージアプリに貼り付けて送ってください。「共有…」は端末の共有メニューを開きます。このページから直接どこかへ送ることはありません。</p>
+</main>
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script>
+'use strict';
+Kit.bar({ id: 'kaeru', title: '帰るよ連絡', help: `
+  <p>「今から帰ります」の連絡文を、タップだけで作ります。あと何分で着くかを選ぶと、到着時刻も入ります。</p>
+  <p>言い方は「ていねい」「ふつう」「くだけた」から選べます。よく使う組み合わせは、下の枠を長押しして保存すると、次からは1回のタップで呼び出せます。</p>
+  <p>できた文はコピーするか、共有メニューから送ってください。内容はこの端末の中だけに保存されます。</p>` });
+const $ = id => document.getElementById(id);
+const ST = [['🚃', '今から帰ります', '今から帰るよ', '今から帰る〜'], ['🚉', '今、駅を出ました', '今、駅を出たよ', '駅出た！'], ['🚗', '今、車で出ました', '今、車で出たよ', '車で出た！'], ['🏢', '今、会社を出ました', '今、会社を出たよ', '会社出た！'], ['🛒', '買い物をしてから帰ります', '買い物してから帰るね', '買い物して帰る〜'], ['⏳', '少し遅くなります', '少し遅くなるね', 'ちょっと遅くなる！']];
+const OP = [['夕飯は食べます', '夕飯は食べる', 'ごはん食べる'], ['夕飯はいりません', '夕飯はいらない', 'ごはんいらない'], ['何か買っていくものはありますか？', '何か買っていく？', '何か買ってく？'], ['お風呂を沸かしておいてもらえますか？', 'お風呂沸かしておいて', 'お風呂おねがい'], ['駅まで迎えに来てもらえますか？', '駅まで迎えに来てほしい', '迎えにきて〜'], ['先に休んでいてください', '先に寝ててね', '先寝てて！']];
+const S = Object.assign({ s: 0, m: 30, o: [], tn: 1, my: '', fv: [null, null, null] }, Kit.store.get('kaeru', {}));
+let txt = '';
+const at = () => { const t = new Date(Date.now() + S.m * 6e4); return `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`; };
+function route() {
+  const f = Math.max(.08, Math.min(.9, 1 - S.m / 120));
+  $('rt').innerHTML = `<path d="M24 52 C120 20 200 66 300 38 S370 30 380 30" stroke="var(--line)" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M24 52 C120 20 200 66 300 38 S370 30 380 30" stroke="var(--muted)" stroke-width="1.5" fill="none" stroke-dasharray="4 6"/><circle cx="24" cy="52" r="5" fill="var(--muted)"/><g transform="translate(366 14)"><path d="M2 14 L14 4 L26 14 V28 H2 Z" fill="var(--card)" stroke="var(--ink)" stroke-width="1.6"/><rect x="11" y="18" width="6" height="10" fill="var(--sun)"/></g><circle id="me" r="8" fill="var(--berry)" stroke="var(--card)" stroke-width="3"/>`;
+  const p = $('rt').querySelector('path'); let pt = { x: 24 + f * 350, y: 40 }; try { const L = p.getTotalLength(); pt = p.getPointAtLength(L * f); } catch (e) { /* 計測できない環境 */ }
+  $('me').setAttribute('cx', pt.x); $('me').setAttribute('cy', pt.y);
+  $('at').innerHTML = `<small>到着</small>${at()}`;
+}
+function build() {
+  const t = S.tn, o = S.o.slice().sort((a, b) => a - b).map(i => OP[i][t]); if (S.my.trim()) o.push(S.my.trim());
+  const head = ST[S.s][t + 1];
+  if (t === 0) return `${head}。\n${at()}ごろ到着予定です（あと${S.m}分ほど）。` + (o.length ? '\n' + o.map(x => /[。？]$/.test(x) ? x : x + '。').join('\n') : '');
+  if (t === 1) return `${head}\n${at()}ごろ着くよ（あと${S.m}分くらい）` + (o.length ? '\n' + o.join('\n') : '');
+  return `${head}${ST[S.s][0]}\n${at()}ごろ着く予定〜` + (o.length ? '\n' + o.join('\n') : '');
+}
+function draw() {
+  $('st').innerHTML = ST.map((x, i) => `<button class="k-chip" data-s="${i}" aria-pressed="${S.s === i}">${x[0]} ${x[1].replace(/。$/, '')}</button>`).join('');
+  $('mn').innerHTML = [5, 10, 15, 20, 30, 45, 60, 90].map(v => `<button class="k-chip" data-m="${v}" aria-pressed="${S.m === v}">${v}分</button>`).join('') + `<button class="k-chip" data-dm="-5">−5分</button><button class="k-chip" data-dm="5">＋5分</button>`;
+  $('op').innerHTML = OP.map((o, i) => `<button class="k-chip" data-o="${i}" aria-pressed="${S.o.includes(i)}">${o[1]}</button>`).join('');
+  $('tn').innerHTML = [['ていねい', 0], ['ふつう', 1], ['くだけた', 2]].map(([l, v]) => `<button class="k-chip" data-t="${v}" aria-pressed="${S.tn === v}">${l}</button>`).join('');
+  $('fv').innerHTML = S.fv.map((f, i) => f ? `<button data-f="${i}">${ST[f.s][0]} ${f.m}分${f.o.length ? `<br>ひとこと${f.o.length}つ` : ''}</button>` : `<button class="emp" data-f="${i}">空き<br>長押しで保存</button>`).join('');
+  txt = build(); $('msg').textContent = txt; const n = new Date(); $('tm').textContent = `${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}`; route(); Kit.store.set('kaeru', S);
+}
+let lp = false;
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.s) { S.s = +d.s; Kit.sfx('tap'); draw(); }
+  else if (d.m) { S.m = +d.m; Kit.sfx('tap'); draw(); }
+  else if (d.dm) { S.m = Math.max(1, Math.min(180, S.m + +d.dm)); draw(); }
+  else if (d.o) { const i = +d.o, k = S.o.indexOf(i); k >= 0 ? S.o.splice(k, 1) : S.o.push(i); Kit.sfx('select'); draw(); }
+  else if (d.t) { S.tn = +d.t; draw(); }
+  else if (d.f != null) { if (lp) { lp = false; return; } const f = S.fv[+d.f]; if (f) { Object.assign(S, { s: f.s, m: f.m, o: f.o.slice(), tn: f.tn, my: f.my || '' }); $('my').value = S.my; Kit.sfx('good'); draw(); } else Kit.toast('長押しで今の内容を保存できます'); }
+});
+let lpT = 0;
+$('fv').addEventListener('pointerdown', e => { const b = e.target.closest('[data-f]'); if (!b) return; lpT = setTimeout(() => { lp = true; S.fv[+b.dataset.f] = { s: S.s, m: S.m, o: S.o.slice(), tn: S.tn, my: S.my }; Kit.sfx('win'); Kit.toast('保存しました'); draw(); }, 650); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(t => $('fv').addEventListener(t, () => clearTimeout(lpT)));
+$('fv').addEventListener('contextmenu', e => e.preventDefault());
+$('my').value = S.my; $('my').addEventListener('input', e => { S.my = e.target.value; draw(); });
+$('cp').onclick = () => { draw(); navigator.clipboard?.writeText(txt).then(() => { Kit.sfx('good'); Kit.toast('コピーしました'); }, () => Kit.toast('コピーできませんでした')); };
+if (navigator.share) { $('sh').hidden = false; $('sh').onclick = () => { draw(); navigator.share({ text: txt }).catch(() => {}); }; }
+setInterval(draw, 30000);
+draw();
+</script>
+</body>
+</html>

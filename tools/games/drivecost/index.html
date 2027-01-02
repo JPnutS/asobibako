@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドライブ代の割り勘</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<!--TITLE:ドライブ代の割り勘-->
+<style>
+  .k-wrap { max-width: 580px; }
+  .band { display: block; background: var(--soft); color: var(--ink); font-weight: 700; padding: 5px 12px; border-left: 4px solid var(--ink); border-radius: 4px 8px 8px 4px; letter-spacing: .06em; font-size: .9rem; }
+  .road { position: relative; height: 56px; border-radius: 12px; background: var(--soft); overflow: hidden; }
+  .road::before { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; border-top: 2px dashed var(--line); }
+  .road svg { position: absolute; top: 12px; left: 8px; width: 48px; height: 32px; transition: transform .5s; }
+  .road .pin { position: absolute; right: 10px; top: 12px; font-size: .8rem; color: var(--muted); }
+  .road .km { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid label { display: grid; gap: 4px; font-size: .82rem; color: var(--muted); }
+  .grid input { text-align: right; font-variant-numeric: tabular-nums; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg .k-chip { min-height: 34px; padding: 3px 12px; font-size: .85rem; }
+  .big { display: grid; justify-items: center; text-align: center; gap: 2px; }
+  .big .lbl { font-size: .9rem; color: var(--muted); }
+  .big b { font-family: var(--display); font-size: clamp(2.6rem, 13vw, 3.8rem); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .big b small { font-size: .4em; margin-left: 2px; }
+  .big .sub { font-size: .85rem; color: var(--muted); }
+  .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--soft); }
+  .bar i { display: block; height: 100%; }
+  .lg { display: flex; flex-wrap: wrap; gap: 10px; font-size: .8rem; color: var(--muted); }
+  .lg span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; background: var(--c); }
+  .rows div { display: flex; justify-content: space-between; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: .92rem; font-variant-numeric: tabular-nums; }
+  .rows div span:first-child { color: var(--muted); }
+  .tip { border-radius: 12px; padding: 10px 14px; background: var(--soft); font-size: .9rem; line-height: 1.8; }
+  .hs button { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 12px; font: inherit; font-size: .88rem; color: var(--ink); margin-top: 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .hs button span:last-child { color: var(--muted); }
+  .note { font-size: .82rem; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <section class="k-card k-stack" aria-live="polite">
+    <div class="big"><span class="lbl">1人あたり</span><b id="each"></b><span class="sub" id="esub"></span></div>
+    <div class="bar" id="pie"></div><div class="lg" id="lg"></div>
+  </section>
+  <section class="k-card k-stack">
+    <input class="k-input" id="dest" placeholder="行き先（なくても可）" maxlength="30">
+    <div class="road" aria-hidden="true"><svg viewBox="0 0 48 32" id="car"><rect x="4" y="10" width="40" height="14" rx="5" fill="var(--sky)"/><path d="M12 10l5-6h14l5 6z" fill="var(--sky)"/><rect x="18" y="5" width="12" height="5" fill="var(--paper)" opacity=".7"/><circle cx="14" cy="25" r="4" fill="var(--ink)"/><circle cx="34" cy="25" r="4" fill="var(--ink)"/></svg><span class="pin">目的地</span><span class="km" id="kmT"></span></div>
+    <span class="band">距離と車</span>
+    <div class="seg" id="way"></div>
+    <div class="grid"><label>片道の距離（km）<input class="k-input" id="km" inputmode="decimal"></label><label>燃費（km/L）<input class="k-input" id="kmpl" inputmode="decimal"></label></div>
+    <div class="seg" id="pre"></div>
+    <span class="band">費用</span>
+    <div class="grid"><label>ガソリン単価（円/L）<input class="k-input" id="yen" inputmode="decimal"></label><label>高速代（片道・円）<input class="k-input" id="toll" inputmode="numeric"></label><label>駐車場・その他（円）<input class="k-input" id="park" inputmode="numeric"></label><label>人数<input class="k-input" id="ppl" inputmode="numeric"></label></div>
+    <div class="seg" id="opt"></div>
+  </section>
+  <section class="k-card k-stack"><span class="band">内訳</span><div class="rows" id="rows"></div><div class="tip" id="tmx"></div><div class="seg" id="spd"></div>
+    <div class="k-row"><button class="k-btn is-sun" id="cp">送る文をコピー</button><button class="k-btn" id="sv">記録する</button></div></section>
+  <section class="k-card hs"><span class="band">これまでの記録</span><div id="hs"></div></section>
+  <p class="note">ガソリン代は「走る距離 ÷ 燃費 × 単価」で計算しています。渋滞やエアコンの使用で燃費は変わります。</p>
+</main>
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script>
+'use strict';
+Kit.bar({ id: 'drivecost', title: 'ドライブ代の割り勘', help: `
+  <p>距離・燃費・ガソリン単価・高速代・駐車場代から、ドライブにかかった費用と1人あたりの金額を計算します。</p>
+  <p>燃費が分からないときは、車の種類のボタンでおおよその値が入ります。「運転した人は払わない」や、10円・100円単位の切り上げも選べます。</p>
+  <p>「送る文をコピー」で、内訳つきの文章をメッセージに貼り付けられます。「記録する」で残した内容は、タップで呼び出せます（この端末の中だけに保存）。</p>` });
+const $ = id => document.getElementById(id);
+const F = ['km', 'kmpl', 'yen', 'toll', 'park', 'ppl'];
+const PRE = [['軽自動車', 20], ['コンパクト', 18], ['ハイブリッド', 25], ['ミニバン', 12], ['SUV', 13]];
+const S = Object.assign({ round: true, km: 120, kmpl: 15, yen: 170, toll: 2500, park: 1000, ppl: 4, dest: '', drv: false, r: 10, sp: 50, hs: [] }, Kit.store.get('drivecost', {}));
+const yen = v => Math.round(v).toLocaleString('ja-JP');
+const num = id => parseFloat(String($(id).value).replace(/,/g, '')) || 0;
+let txt = '';
+function calc() {
+  F.forEach(f => S[f] = num(f)); S.dest = $('dest').value.trim();
+  const k = S.round ? 2 : 1, dist = S.km * k, L = S.kmpl > 0 ? dist / S.kmpl : 0, gas = L * S.yen, toll = S.toll * k, tot = gas + toll + S.park;
+  const p = Math.max(1, Math.round(S.ppl)), payers = S.drv && p > 1 ? p - 1 : p, each = Math.ceil(tot / payers / S.r) * S.r;
+  $('each').innerHTML = `${yen(each)}<small>円</small>`; $('esub').textContent = `合計 ${yen(tot)}円 を ${payers}人で割り、${S.r}円単位で切り上げ${S.drv && p > 1 ? '（運転した人を除く）' : ''}`;
+  const parts = [['ガソリン', gas, 'var(--sun)'], ['高速代', toll, 'var(--sky)'], ['駐車場・その他', S.park, 'var(--berry)']].filter(x => x[1] > 0);
+  $('pie').innerHTML = parts.map(([l, v, c]) => `<i style="flex-grow:${v};background:${c}" title="${l}"></i>`).join('');
+  $('lg').innerHTML = parts.map(([l, v, c]) => `<span style="--c:${c}">${l} ${tot ? Math.round(v / tot * 100) : 0}%</span>`).join('');
+  $('rows').innerHTML = [['走る距離', `${Math.round(dist * 10) / 10}km（${S.round ? '往復' : '片道'}）`], ['ガソリン', `約${Math.round(L * 10) / 10}L → ${yen(gas)}円`], ['高速代', `${yen(toll)}円`], ['駐車場・その他', `${yen(S.park)}円`], ['合計', `${yen(tot)}円`], ['集めたあとの余り', `${yen(each * payers - tot)}円`]].map(r => `<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+  const hr = dist / Math.max(1, S.sp), h = Math.floor(hr), m = Math.round((hr - h) * 60);
+  $('tmx').innerHTML = `走行時間の目安：<b>${h ? h + '時間' : ''}${m}分</b>（平均 ${S.sp}km/h）<br>ガソリンが1Lあたり10円上がると、合計で ＋${yen(L * 10)}円です。`;
+  $('spd').innerHTML = [[30, '市街地 30km/h'], [50, '一般道 50km/h'], [70, '高速中心 70km/h']].map(([v, l]) => `<button class="k-chip" data-sp="${v}" aria-pressed="${S.sp === v}">${l}</button>`).join('');
+  txt = `${S.dest ? `【${S.dest}】` : ''}ドライブ代（${S.round ? '往復' : '片道'} ${Math.round(dist)}km）\nガソリン ${yen(gas)}円／高速 ${yen(toll)}円／駐車場など ${yen(S.park)}円\n合計 ${yen(tot)}円\n${payers}人で割って 1人 ${yen(each)}円${S.drv && p > 1 ? '（運転した人は除く）' : ''}`;
+  $('way').innerHTML = [[true, '往復'], [false, '片道']].map(([v, l]) => `<button class="k-chip" data-w="${v}" aria-pressed="${S.round === v}">${l}</button>`).join('');
+  $('pre').innerHTML = PRE.map(([l, v]) => `<button class="k-chip" data-p="${v}" aria-pressed="${S.kmpl === v}">${l} ${v}km/L</button>`).join('');
+  $('opt').innerHTML = `<button class="k-chip" id="drv" aria-pressed="${S.drv}">運転した人は払わない</button>` + [10, 100].map(v => `<button class="k-chip" data-r="${v}" aria-pressed="${S.r === v}">${v}円単位</button>`).join('');
+  $('car').style.transform = `translateX(${Math.min(1, dist / 400) * (($('car').parentElement.clientWidth || 300) - 110)}px)`; $('kmT').textContent = `${Math.round(dist)} km`;
+  $('hs').innerHTML = (S.hs || []).slice().reverse().map((x, i) => `<button data-h="${S.hs.length - 1 - i}"><span>${x.d}　${Kit.esc(x.dest || 'ドライブ')}</span><span>${Math.round(x.km)}km・1人 ${yen(x.each)}円</span></button>`).join('') || '<p class="note" style="margin-top:6px">「記録する」で残した内容がここに並びます。</p>';
+  Kit.store.set('drivecost', S);
+  return { tot, each, dist };
+}
+F.forEach(f => { $(f).value = S[f]; $(f).oninput = calc; }); $('dest').value = S.dest; $('dest').oninput = calc;
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.w) { S.round = d.w === 'true'; Kit.sfx('tap'); calc(); }
+  else if (d.p) { S.kmpl = +d.p; $('kmpl').value = S.kmpl; Kit.sfx('tap'); calc(); }
+  else if (b.id === 'drv') { S.drv = !S.drv; Kit.sfx('tap'); calc(); }
+  else if (d.r) { S.r = +d.r; calc(); }
+  else if (d.sp) { S.sp = +d.sp; calc(); }
+  else if (b.id === 'sv') { const r = calc(), dt = new Date(); S.hs = S.hs || []; S.hs.push({ d: `${dt.getMonth() + 1}/${dt.getDate()}`, dest: S.dest, km: r.dist, each: r.each, S: { km: S.km, kmpl: S.kmpl, yen: S.yen, toll: S.toll, park: S.park, ppl: S.ppl, dest: S.dest, round: S.round, drv: S.drv } }); if (S.hs.length > 20) S.hs.shift(); Kit.sfx('good'); Kit.toast('記録しました'); calc(); }
+  else if (d.h) { const h = S.hs[+d.h]; if (h && h.S) { Object.assign(S, h.S); F.forEach(f => $(f).value = S[f]); $('dest').value = S.dest || ''; Kit.sfx('select'); calc(); } }
+});
+$('hs').addEventListener('contextmenu', e => { const b = e.target.closest('[data-h]'); if (!b) return; e.preventDefault(); Kit.ask('この記録を削除しますか？', '削除', 'やめる').then(y => { if (y) { S.hs.splice(+b.dataset.h, 1); calc(); } }); });
+$('cp').onclick = () => { calc(); navigator.clipboard?.writeText(txt).then(() => { Kit.sfx('good'); Kit.toast('コピーしました'); }, () => Kit.toast('コピーできませんでした')); };
+calc();
+</script>
+</body>
+</html>
