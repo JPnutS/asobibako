@@ -90,6 +90,14 @@ button,input,select,textarea{font:inherit;color:inherit}
   .mfx small{font-weight:900;font-size:1.4rem;color:#fff;text-shadow:2px 2px 0 #2a2238,-2px 2px 0 #2a2238,2px -2px 0 #2a2238,-2px -2px 0 #2a2238}
   @keyframes mdrop{from{transform:translateY(-60vh) rotate(-20deg)}}
   @keyframes mshine{40%{filter:brightness(1.5)}}
+  .pls{display:inline-flex;flex-wrap:wrap;gap:2px 10px;font-size:.95rem}
+  .pl{display:inline-flex;align-items:center;gap:4px;opacity:.85}.pl.me{opacity:1;text-decoration:underline 3px;text-underline-offset:4px}
+  .pl i,.rk i{display:inline-block;width:.8em;height:.8em;border-radius:50%;border:2px solid var(--line)}
+  .rk{display:grid;gap:6px;width:100%;max-width:320px}
+  .rk span{display:grid;grid-template-columns:2.6em auto 1fr auto;align-items:center;gap:8px;padding:6px 12px;border:3px solid var(--line);border-radius:14px;font-weight:900;text-align:left}
+  .rk span.me{background:#fff4cc;color:#2a2238}.rk em{font-style:normal;text-align:center}.rk b{font-variant-numeric:tabular-nums}
+  .res .rk span:not(:has(em)){grid-template-columns:auto 1fr auto}
+  .mfx .crown{font-size:6rem;line-height:1;animation:mdrop .6s cubic-bezier(.3,1.6,.5,1)}
   .res{display:grid;gap:8px;text-align:center;justify-items:center}
   .res .md{font-size:4rem;line-height:1;animation:k-pop .35s}
   .res .sc{font-family:var(--display);font-size:2.2rem;line-height:1.1}
@@ -104,6 +112,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     <div class="hero"><canvas id="hero" width="640" height="280" aria-hidden="true"></canvas></div>
     <p class="lead">あなから でてくる 🐹を ピコッと タッチ！<br>⭐は ＋3。🦔を さわると －2 だよ。</p>
     <div class="lvs" id="lvs"></div>
+    <div class="k-card k-stack onl"><span class="k-label">📡 オンラインで あそぶ（2〜4人）</span><div class="k-chips" id="omode"></div><div class="k-chips" id="olv"></div><p class="k-muted" id="odesc" style="margin:0;font-size:.9rem;font-weight:700"></p><button class="k-btn is-grape is-wide" id="ogo">📡 へやを つくる ／ はいる</button></div>
   </section>
   <section id="play" class="k-stack" hidden>
     <div class="hud"><span class="pill" id="sc"></span><span class="pill" id="tm"></span></div>
@@ -160,6 +169,15 @@ const pick=a=>a[Math.random()*a.length|0];
 window.Kit={store,settings,esc,el,sfx,play,tone,modal,toast,confetti,bar,shuffle,rnd,pick,stageGrid};
 })();
 </script>
+<script>
+/* オンライン（common/net.js）を この ゲームの キットで うごかす ための つなぎ */
+(function(){const K=window.Kit;K.ADULT=false;const m0=K.modal;
+  K.modal=function(o){o=o||{};if('body' in o||(o.actions||[]).some(a=>a.onClick||a.primary)){const acts=o.actions||[{label:'とじる',primary:true}];return m0({title:o.title,html:o.body||'',actions:acts.map((a,k)=>({label:a.label,value:k,cls:a.primary?'is-sun':(a.cls||'')}))}).then(v=>{const a=acts[v];if(a&&a.onClick)a.onClick()})}return m0(o)};
+  const g0=K.store.get,s0=K.store.set,NS='asobibako:';
+  K.store.get=(k,d)=>{if(/^net:/.test(k)){try{const v=localStorage.getItem(NS+k);return v==null?d:JSON.parse(v)}catch(e){return d}}return g0.call(K.store,k,d)};
+  K.store.set=(k,v)=>{if(/^net:/.test(k)){try{localStorage.setItem(NS+k,JSON.stringify(v))}catch(e){}return}return s0.call(K.store,k,v)}})();
+</script>
+<script src="../../common/net.js"></script>
 <style>
 .fx-ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90}
 .fx-bg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
@@ -350,16 +368,16 @@ function drawHole(g,w,h,H,t){const rise=riseOf(H,t);
   if(rise>.85&&(H.kind==='ham'||H.kind==='bear'||H.kind==='bad')){const u=h.u,c=H.kind==='ham'?'#f2a65a':H.kind==='bear'?'#a0693f':'#8a5d3b';for(const s of[-1,1]){ell(g,h.x+s*.22*u,h.y+h.ry*.2,.1*u,.07*u,c,u*.035);g.strokeStyle=OUT;g.lineWidth=u*.02;for(const d of[-1,1]){g.beginPath();g.moveTo(h.x+s*.22*u+d*.035*u,h.y+h.ry*.2+.02*u);g.lineTo(h.x+s*.22*u+d*.035*u,h.y+h.ry*.2+.065*u);g.stroke()}}}}
 
 /* ===== ピコピコ ハンマー ===== */
-function drawHammer(g,x,y,k,u,gold){const L=u*.9,hit=-Math.PI/4;g.save();g.translate(x+L*.707,y+L*.707);
+function drawHammer(g,x,y,k,u,gold,col){const L=u*.9,hit=-Math.PI/4;g.save();g.translate(x+L*.707,y+L*.707);
   const a=k<.3?hit+1.25*(1-k/.3)*(1-k/.3):hit+Math.sin(Math.min(1,(k-.3)/.25)*Math.PI)*.18;g.rotate(a);g.globalAlpha=k>.65?1-(k-.65)/.35:1;
   const hw=u*.78,hh=u*.4,lw=u*.045;g.strokeStyle=OUT;g.lineWidth=lw;g.lineJoin='round';
   /* え（にぎり から あたまの まんなかまで） */
   g.fillStyle='#ffc93c';g.beginPath();g.roundRect(-u*.055,-L,u*.11,L+u*.06,u*.05);g.fill();g.stroke();
   g.fillStyle='#ff8a3d';g.beginPath();g.roundRect(-u*.075,-u*.2,u*.15,u*.26,u*.06);g.fill();g.stroke();
   /* あたま（よこむきの たる。え に ささっている） */
-  g.translate(0,-L);const main=gold?'#ffd23c':'#ff5d5d',dark=gold?'#e0a800':'#d63a4a';
+  g.translate(0,-L);const main=gold?'#ffd23c':col||'#ff5d5d',dark='rgba(0,0,0,.22)';
   g.beginPath();g.roundRect(-hw/2,-hh/2,hw,hh,hh*.35);g.fillStyle=main;g.fill();
-  g.save();g.clip();g.fillStyle=dark;g.fillRect(-hw/2,-hh/2,hw*.16,hh);g.fillRect(hw/2-hw*.16,-hh/2,hw*.16,hh);
+  g.save();g.clip();g.fillStyle=gold?'#e0a800':dark;g.fillRect(-hw/2,-hh/2,hw*.16,hh);g.fillRect(hw/2-hw*.16,-hh/2,hw*.16,hh);
   g.fillStyle='#fff';g.fillRect(-hw/2+hw*.22,-hh/2,hw*.09,hh);g.fillRect(hw/2-hw*.31,-hh/2,hw*.09,hh);
   g.fillStyle='rgba(255,255,255,.45)';g.fillRect(-hw/2,-hh/2+hh*.12,hw,hh*.16);g.restore();
   g.beginPath();g.roundRect(-hw/2,-hh/2,hw,hh,hh*.35);g.stroke();
@@ -379,35 +397,65 @@ function drawParts(g,dt){for(let i=G.parts.length-1;i>=0;i--){const p=G.parts[i]
   else ell(g,p.x,p.y,p.sz/2,p.sz/2,p.col)}g.globalAlpha=1}
 
 /* ===== ゲーム ===== */
+const PC=['#ff5d5d','#4cb8ff','#4fcf7a','#b48cff'],PE=['🔴','🔵','🟢','🟣'];
+let OM=Object.assign({mode:'vs',lv:0},Kit.store.get('hyokkori:online',{}));
+const slot=p=>G.mode==='coop'?0:p;
+const myScore=()=>G.sc[slot(G.me)],myCombo=()=>G.cb[slot(G.me)];
+const isHost=()=>!G.net||G.net.isHost;
+const short=s=>{s=String(s||'');return s.length>5?s.slice(0,5)+'…':s};
+const pname=p=>G.net?short(G.net.name(p)):'';
+const teamMul=()=>G&&G.mode==='coop'?1+.7*(G.np-1):1;
+const goalOf=(L,k)=>Math.round(L.medal[k]*teamMul());
 function show(id){['menu','play'].forEach(s=>$(s).hidden=s!==id);if(id==='menu')heroLoop();else cancelAnimationFrame(heroRaf)}
-function menu(){stop();G=null;show('menu');
+function menu(){if(G&&G.net&&!G.net.closed)G.net.close();stop();G=null;show('menu');
   $('lvs').innerHTML=LV.map((L,i)=>{const b=BEST[L.id]||0,m=medalOf(L,b);return `<button class="lv l${i}" data-i="${i}"><span class="ic">${L.icon}</span><span><b>${L.name}</b><small>${L.place}・${L.desc}</small></span><span class="best">${b?`<em>${m?MEDAL[m]:'🐹'}</em>さいこう ${b}てん`:'<em>・</em>まだ'}</span></button>`}).join('');
-  $('lvs').querySelectorAll('.lv').forEach(b=>b.onclick=()=>{Kit.sfx('select');start(+b.dataset.i)})}
-function medalOf(L,s){return s>=L.medal[2]?3:s>=L.medal[1]?2:s>=L.medal[0]?1:0}
-function stop(){cancelAnimationFrame(raf);if(G)G.on=false}
+  $('lvs').querySelectorAll('.lv').forEach(b=>b.onclick=()=>{Kit.sfx('select');start(+b.dataset.i)});
+  paintOnline()}
+function paintOnline(){
+  $('omode').innerHTML=[['vs','⚔️ たいせん'],['coop','🤝 きょうりょく']].map(([k,l])=>`<button class="k-chip" data-m="${k}" aria-pressed="${OM.mode===k}">${l}</button>`).join('');
+  $('olv').innerHTML=LV.map((L,i)=>`<button class="k-chip" data-l="${i}" aria-pressed="${OM.lv===i}">${L.icon} ${L.name}</button>`).join('');
+  $('odesc').textContent=OM.mode==='vs'?'おなじ あなを みんなで とりあい！ いちばん てんが おおい 人の かち':'みんなの てんを あわせて メダルを めざそう。🦔を さわると みんなの てんが へるよ';
+  $('omode').querySelectorAll('.k-chip').forEach(b=>b.onclick=()=>{Kit.sfx('select');OM.mode=b.dataset.m;Kit.store.set('hyokkori:online',OM);paintOnline()});
+  $('olv').querySelectorAll('.k-chip').forEach(b=>b.onclick=()=>{Kit.sfx('select');OM.lv=+b.dataset.l;Kit.store.set('hyokkori:online',OM);paintOnline()})}
+function openNet(code){if(!window.Net){Kit.toast('オンラインが つかえないよ');return}
+  Net.open({game:'hyokkori',min:2,max:4,joinCode:code||undefined,opts:()=>({mode:OM.mode,lv:OM.lv}),onStart:r=>start((r.opts&&r.opts.lv)|0,r),onLeave:()=>menu(),onCancel:()=>{}})}
+$('ogo').onclick=()=>{Kit.sfx('select');openNet(null)};
+function medalOf(L,s){return s>=goalOf(L,2)?3:s>=goalOf(L,1)?2:s>=goalOf(L,0)?1:0}
+function stop(){cancelAnimationFrame(raf);clearInterval(stT);if(G)G.on=false}
 function fit(){if(!G)return;const cv=$('cv'),W=Math.max(240,$('stage').clientWidth||360),dpr=Math.min(2,devicePixelRatio||1);const Lo=layout(G.L,W);
-  const room=Math.max(260,innerHeight-($('stage').getBoundingClientRect().top+scrollY-scrollY)-16);let Wf=W;if(Lo.H>room){Wf=Math.max(240,W*room/Lo.H)}
+  const room=Math.max(260,innerHeight-$('stage').getBoundingClientRect().top-16);let Wf=W;if(Lo.H>room){Wf=Math.max(240,W*room/Lo.H)}
   const L2=layout(G.L,Wf);G.lo=L2;cv.style.width=Wf+'px';cv.style.height=L2.H+'px';cv.style.margin='0 auto';cv.width=Math.round(Wf*dpr);cv.height=Math.round(L2.H*dpr);G.dpr=dpr;
   const bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const b=bg.getContext('2d');b.scale(dpr,dpr);paintScene(b,G.w,Wf,L2.H,L2.Hs,L2.holes,mulberry(7+G.w*31));G.bg=bg}
-function start(i){stop();const L=LV[i];G={i,L,w:i,on:true,paused:false,gt:-2.6,score:0,combo:0,maxc:0,cnt:{ham:0,star:0,bear:0,clock:0,bad:0},bonus:0,next:0,holes:[],parts:[],hammers:[],flash:0,shakeT:0,ended:false,cd:4,fever:false};
+let stT=0;
+function start(i,room){stop();const L=LV[i]||LV[0],net=room||null,np=net?net.players.length:1,mode=net?(net.opts&&net.opts.mode==='coop'?'coop':'vs'):'solo',ns=mode==='vs'?np:1;
+  G={i,L,w:i,on:true,paused:false,gt:-2.6,net,np,me:net?net.me:0,mode,sc:Array(ns).fill(0),cb:Array(ns).fill(0),pp:Array(np).fill(0),maxc:0,cnt:{ham:0,star:0,bear:0,clock:0,bad:0},bonus:0,next:0,uid:0,holes:[],parts:[],hammers:[],flash:0,shakeT:0,ended:false,cd:4,fever:false,
+    gapMul:1/(1+.3*(np-1)),multi:L.multi+.3*(np-1)};
   show('play');$('stage').style.background=WORLD[i].g2;fit();G.holes=G.lo.holes.map(()=>({kind:null,seed:Math.random()*9}));
+  if(net){net.onMessage=onNet;if(!net._hk){net._hk=1;const ol=net.onLeave;net.onLeave=w=>{if(G&&G.net===net){G.paused=true;clearInterval(stT)}if(ol)ol(w)}}if(net.isHost)stT=setInterval(()=>{if(G&&G.net&&G.gt>0&&!G.ended)G.net.send({k:'st',sc:G.sc,cb:G.cb,bonus:G.bonus})},1000)}
   last=performance.now();raf=requestAnimationFrame(loop);paint()}
 function left(){return G?Math.max(0,G.L.time+G.bonus-Math.max(0,G.gt)):0}
-function paint(){if(!G)return;const sc=$('sc');sc.innerHTML=`🐹 ${G.score}${G.combo>=3?` <span class="cmb">🔥${G.combo}</span>`:''}`;const l=left();$('tm').textContent=`⏱ ${Math.ceil(l)}`;
-  $('tb').style.width=Math.min(100,l/G.L.time*100)+'%';$('tbw').classList.toggle('low',l<=5&&G.gt>0)}
+function paint(){if(!G)return;const sc=$('sc'),c=myCombo(),cmb=c>=3?` <span class="cmb">🔥${c}</span>`:'';
+  if(G.mode==='vs')sc.innerHTML=`<span class="pls">${G.sc.map((s,p)=>`<span class="pl${p===G.me?' me':''}"><i style="background:${PC[p]}"></i>${Kit.esc(pname(p))} <b>${s}</b></span>`).join('')}</span>${cmb}`;
+  else sc.innerHTML=`${G.mode==='coop'?'🤝':'🐹'} ${G.sc[0]}${cmb}`;
+  const l=left();$('tm').textContent=`⏱ ${Math.ceil(l)}`;$('tb').style.width=Math.min(100,l/G.L.time*100)+'%';$('tbw').classList.toggle('low',l<=5&&G.gt>0)}
 function bumpPill(){const s=$('sc');s.classList.remove('pop');void s.offsetWidth;s.classList.add('pop')}
-function popOne(){const t=G.gt;const free=G.holes.map((H,i)=>[H,i]).filter(([H])=>!H.kind);if(!free.length)return;const [H]=Kit.pick(free);const L=G.L,r=Math.random();
+function feverCheck(){const f=myCombo()>=10&&!G.ended;if(f&&!G.fever){Kit.sfx('win');for(let k=0;k<3;k++)setTimeout(()=>G&&G.lo&&burst(Math.random()*G.lo.W,G.lo.Hs*.6,Fx.RAIN,14,1.2),k*120)}G.fever=f;$('stage').classList.toggle('fever',f)}
+function popOne(){const t=G.gt;const free=G.holes.map((H,i)=>[H,i]).filter(([H])=>!H.kind);if(!free.length)return;const [H,i]=Kit.pick(free);const L=G.L,r=Math.random();
   const prog=Math.min(1,Math.max(0,G.gt)/L.time),sp=1-L.ramp*prog;
-  H.kind=r<L.bad?'bad':r<L.bad+L.star?'star':r<L.bad+L.star+L.bear?'bear':r<L.bad+L.star+L.bear+L.clock&&left()>6?'clock':'ham';
-  H.hp=H.kind==='bear'?2:1;H.hit=false;H.hitAt=null;H.popAt=t;H.leaveAt=t+RISE+L.up*sp*(H.kind==='star'?.7:H.kind==='bear'?1.3:1);H.seed=Math.random()*9;
-  T(520+Math.random()*120,.05,'sine',.035)}
+  const kind=r<L.bad?'bad':r<L.bad+L.star?'star':r<L.bad+L.star+L.bear?'bear':r<L.bad+L.star+L.bear+L.clock&&left()>6&&G.mode!=='vs'?'clock':'ham';
+  const dur=RISE+L.up*sp*(kind==='star'?.7:kind==='bear'?1.3:1);
+  putUp(i,kind,++G.uid,dur);if(G.net)G.net.send({k:'pop',i,kind,uid:G.uid,dur})}
+function putUp(i,kind,uid,dur){const H=G.holes[i],t=G.gt;H.kind=kind;H.uid=uid;H.hp=kind==='bear'?2:1;H.hit=false;H.hitAt=null;H.tapT=null;H.by=-1;H.popAt=t;H.leaveAt=t+dur;H.seed=Math.random()*9;T(520+Math.random()*120,.05,'sine',.035)}
 function loop(now){const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;if(!G)return;
   if(!G.paused){const prevT=G.gt;G.gt+=dt;
     if(G.gt<0){const n=Math.ceil(-G.gt/0.8);if(n!==G.cd&&n<=3){G.cd=n;T(660,.12,'triangle',.12)}}
     else if(prevT<0){G.cd=0;T(1046,.25,'triangle',.15);G.next=0}
-    if(G.gt>=0&&!G.ended){if(G.gt>=G.next){popOne();if(Math.random()<G.L.multi)popOne();const prog=Math.min(1,G.gt/G.L.time);G.next=G.gt+G.L.gap*(1-G.L.ramp*prog)*(.7+Math.random()*.6)}
-      for(const H of G.holes)if(H.kind&&G.gt>H.leaveAt+RISE){if(!H.hit&&H.kind!=='bad'&&H.kind!=='clock'&&!G.L.keep&&G.combo>0){G.combo=0;G.fever=false;$('stage').classList.remove('fever')}H.kind=null}
-      if(left()<=0)finish()}
+    if(G.gt>=0&&!G.ended){
+      if(isHost()){if(G.gt>=G.next){popOne();let m=G.multi;while(m>0){if(Math.random()<m)popOne();m-=1}const prog=Math.min(1,G.gt/G.L.time);G.next=G.gt+G.L.gap*G.gapMul*(1-G.L.ramp*prog)*(.7+Math.random()*.6)}}
+      for(const H of G.holes)if(H.kind&&G.gt>H.leaveAt+RISE){
+        if(isHost()&&G.mode!=='vs'&&!H.hit&&H.kind!=='bad'&&H.kind!=='clock'&&!G.L.keep&&G.cb[0]>0){G.cb[0]=0;if(G.net)G.net.send({k:'st',sc:G.sc,cb:G.cb,bonus:G.bonus});feverCheck()}
+        H.kind=null}
+      if(isHost()&&left()<=0)finish()}
     else if(G.ended){for(const H of G.holes)if(H.kind&&G.gt>H.leaveAt+RISE)H.kind=null}
     if(Math.floor(prevT*10)!==Math.floor(G.gt*10))paint()}
   draw(dt);raf=requestAnimationFrame(loop)}
@@ -421,45 +469,84 @@ function draw(dt){const cv=$('cv'),g=cv.getContext('2d'),lo=G.lo;if(!lo)return;c
     for(let k=0;k<7;k++){const x=W*(.1+.8*((Math.sin(rt*.3+k*1.7)+1)/2)),y=lo.Hs+(H-lo.Hs)*((Math.sin(rt*.23+k*2.3)+1)/2);g.globalAlpha=.35+.65*Math.abs(Math.sin(rt*2+k));const fg=g.createRadialGradient(x,y,0,x,y,9);fg.addColorStop(0,'rgba(230,255,140,1)');fg.addColorStop(1,'rgba(230,255,140,0)');g.fillStyle=fg;g.beginPath();g.arc(x,y,9,0,7);g.fill()}g.globalAlpha=1}
   lo.holes.forEach((h,i)=>drawHole(g,G.w,h,G.holes[i],t));
   drawParts(g,dt);
-  for(let i=G.hammers.length-1;i>=0;i--){const m=G.hammers[i];m.t+=dt;if(m.t>.32){G.hammers.splice(i,1);continue}drawHammer(g,m.x,m.y,m.t/.32,m.u,G.fever)}
+  for(let i=G.hammers.length-1;i>=0;i--){const m=G.hammers[i];m.t+=dt;if(m.t>.32){G.hammers.splice(i,1);continue}drawHammer(g,m.x,m.y,m.t/.32,m.u,G.fever&&m.col===PC[G.me],m.col)}
   if(G.flash>0){G.flash-=dt;g.fillStyle=`rgba(255,60,60,${G.flash*1.2})`;g.fillRect(-10,-10,W+20,H+20)}
   if(G.fever&&!G.ended){g.save();g.font=`900 ${Math.round(W*.065)}px ${getComputedStyle(document.body).fontFamily}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';const y=lo.Hs*.5,k=1+Math.sin(rt*8)*.05;g.translate(W/2,y);g.scale(k,k);g.lineWidth=7;g.strokeStyle=OUT;g.strokeText('フィーバー ×2',0,0);const rg=g.createLinearGradient(-W*.25,0,W*.25,0);['#ff5d8f','#ffc93c','#4fcf7a','#4cb8ff','#b48cff'].forEach((c,j)=>rg.addColorStop(j/4,c));g.fillStyle=rg;g.fillText('フィーバー ×2',0,0);g.restore()}
   else if(t>0&&left()<=5&&!G.ended){g.save();g.font=`900 ${Math.round(W*.055)}px ${getComputedStyle(document.body).fontFamily}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=6;g.strokeStyle=OUT;g.strokeText('⚡ ラストスパート ×2',W/2,lo.Hs*.5);g.fillStyle='#ffd23c';g.fillText('⚡ ラストスパート ×2',W/2,lo.Hs*.5);g.restore()}
   if(t<.6){const label=t<0?String(Math.ceil(-t/.8)):'スタート！';if(!(t<0&&Math.ceil(-t/.8)>3)){const ph=t<0?((-t)%.8)/.8:1-t/.6;g.save();g.translate(W/2,H/2);const s=t<0?1+ph*.6:1+(1-ph)*.3;g.scale(s,s);g.globalAlpha=t<0?Math.min(1,ph*2.5):ph;g.font=`900 ${Math.round(W*(t<0?.22:.14))}px ${getComputedStyle(document.body).fontFamily}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=W*.025;g.strokeStyle=OUT;g.strokeText(label,0,0);g.fillStyle=t<0?'#fff':'#ffd23c';g.fillText(label,0,0);g.restore();g.globalAlpha=1}}
   if(G.ended){const k=Math.min(1,(performance.now()-G.endAt)/350);g.fillStyle=`rgba(20,16,30,${.35*k})`;g.fillRect(-10,-10,W+20,H+20);g.save();g.translate(W/2,H/2);const s=k<1?easeBack(k):1;g.scale(s,s);g.font=`900 ${Math.round(W*.13)}px ${getComputedStyle(document.body).fontFamily}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=W*.025;g.strokeStyle=OUT;g.strokeText('タイム アップ！',0,0);g.fillStyle='#fff';g.fillText('タイム アップ！',0,0);g.restore()}}
+function onNet(m,from){if(!G||!m||!G.net)return;
+  if(m.k==='tap'){if(!G.net.isHost||G.ended)return;const H=G.holes[m.i];if(H&&H.kind&&H.uid===m.uid&&!H.hit&&G.gt<H.leaveAt+RISE+.35)resolve(m.i,from);return}
+  if(G.net.isHost)return;
+  if(m.k==='pop'){if(!G.ended&&G.holes[m.i])putUp(m.i,m.kind,m.uid,m.dur);return}
+  if(m.k==='hit'){showHit(m);return}
+  if(m.k==='st'){G.sc=m.sc;G.cb=m.cb;G.bonus=m.bonus;feverCheck();paint();return}
+  if(m.k==='end'){G.sc=m.sc;G.pp=m.pp||G.pp;G.bonus=m.bonus;endGame();return}}
 function toLocal(e){const r=$('cv').getBoundingClientRect();return[(e.clientX-r.left)*G.lo.W/r.width,(e.clientY-r.top)*G.lo.H/r.height]}
 function pointer(e){if(!G||!G.on||G.paused||G.ended)return;e.preventDefault();const [px,py]=toLocal(e);const t=G.gt;
   let best=-1,bd=1e9,near=-1,nd=1e9;G.lo.holes.forEach((h,i)=>{const H=G.holes[i],dx=Math.abs(px-h.x);if(dx>h.rx*1.3||py<h.y-h.u*1.25||py>h.y+h.ry*2.4)return;const d=Math.hypot(px-h.x,py-(h.y-h.u*.45));
-    if(d<nd){nd=d;near=i}if(H.kind&&!H.hit&&t>=0&&riseOf(H,t)>.3&&t<H.leaveAt+RISE*.6&&d<bd){bd=d;best=i}});
-  const ref=G.lo.holes[best>=0?best:near>=0?near:0];G.hammers.push({x:px,y:py,t:0,u:ref?ref.u:50});
-  if(best>=0)hit(best);else{T(300,.04,'triangle',.05);if(near>=0){const h=G.lo.holes[near];dust(h.x,h.y+h.ry*.3,h.u)}}}
-function hit(i){const H=G.holes[i],h=G.lo.holes[i],t=G.gt,w=H.kind,hy=h.y-h.u*.55;H.hitAt=t;
-  if(w==='bear'&&H.hp>1){H.hp--;bonk();squeak(.8);addP({k:'helm',x:h.x,y:h.y-h.u*.85,vx:(Math.random()<.5?-1:1)*120,vy:-260,gr:700,max:.9,sz:h.u*.42});burst(h.x,h.y-h.u*.9,['#fff','#d7e3ef'],8,.7);floatTxt(h.x,hy-h.u*.3,'カーン！','#d7e3ef',h.u*.32);H.leaveAt=Math.max(H.leaveAt,t+.55);return}
-  H.hit=true;
-  if(w==='clock'){G.bonus+=3;G.cnt.clock++;Kit.sfx('ok');burst(h.x,hy,['#ffc93c','#fff','#ff5d5d'],12);floatTxt(h.x,hy,'+3びょう','#7fe0ff',h.u*.36);H.leaveAt=t+.35;paint();return}
-  if(w==='bad'){G.score=Math.max(0,G.score-2);G.combo=0;G.cnt.bad++;if(G.fever){G.fever=false;$('stage').classList.remove('fever')}Kit.sfx('ng');G.flash=.35;G.shakeT=.28;floatTxt(h.x,hy,'いたっ！ －2','#ff7a7a',h.u*.34);burst(h.x,hy,['#ff5d5d','#6a4630'],8,.6);H.leaveAt=t+.55;paint();bumpPill();return}
-  G.combo++;G.maxc=Math.max(G.maxc,G.combo);G.cnt[w]++;if(G.combo>=10&&!G.fever){G.fever=true;$('stage').classList.add('fever');Kit.sfx('win');for(let k=0;k<3;k++)setTimeout(()=>G&&burst(Math.random()*G.lo.W,G.lo.Hs*.6,Fx.RAIN,14,1.2),k*120)}
-  const mul=(left()<=5?2:1)*(G.fever?2:1),p=(w==='star'?3:w==='bear'?2:1)*mul;G.score+=p;
-  squeak(1+Math.min(12,G.combo)*.04);bonk();if(w==='star')T(1568,.18,'triangle',.12,.05);
-  burst(h.x,hy,w==='star'?['#ffe14d','#fff','#ff9ad6']:G.fever?Fx.RAIN:['#fff','#ffe98a','#ffc0d0'],w==='star'?18:10,w==='star'?1.2:.9);
-  floatTxt(h.x,hy-h.u*.2,'+'+p,w==='star'?'#ffe14d':mul>1?'#ff9ad6':'#fff',h.u*(p>=3?.45:.36));
-  if(G.combo>=3&&G.combo%5===0)floatTxt(G.lo.W/2,G.lo.H*.5,G.combo+' れんぞく！','#ffb347',G.lo.W*.07);
-  H.leaveAt=t+.38;paint();bumpPill()}
+    if(d<nd){nd=d;near=i}if(H.kind&&!H.hit&&!(H.tapT!=null&&t-H.tapT<.4)&&t>=0&&riseOf(H,t)>.3&&t<H.leaveAt+RISE*.6&&d<bd){bd=d;best=i}});
+  const ref=G.lo.holes[best>=0?best:near>=0?near:0];G.hammers.push({x:px,y:py,t:0,u:ref?ref.u:50,col:PC[G.me]});
+  if(best>=0){if(isHost())resolve(best,G.me);else{const H=G.holes[best];H.tapT=t;G.net.send({k:'tap',i:best,uid:H.uid});squeak(1)}}
+  else{T(300,.04,'triangle',.05);if(near>=0){const h=G.lo.holes[near];dust(h.x,h.y+h.ry*.3,h.u)}}}
+/* あたりの きまり（ひとりの ときと へやを つくった 人が きめる） */
+function resolve(i,p){const H=G.holes[i],w=H.kind,s=slot(p);if(!w)return;const ev={k:'hit',i,p,w,pts:0};
+  if(w==='bear'&&H.hp>1)ev.helm=1;
+  else if(w==='clock')G.bonus=Math.min(12,G.bonus+3);
+  else if(w==='bad'){G.sc[s]=Math.max(0,G.sc[s]-2);G.cb[s]=0;ev.pts=-2}
+  else{G.cb[s]++;ev.mul=(left()<=5?2:1)*(G.cb[s]>=10?2:1);ev.pts=(w==='star'?3:w==='bear'?2:1)*ev.mul;G.sc[s]+=ev.pts}
+  G.pp[p]=(G.pp[p]||0)+ev.pts;ev.sc=G.sc.slice();ev.cb=G.cb.slice();ev.pp=G.pp.slice();ev.bonus=G.bonus;
+  if(G.net)G.net.send(ev);showHit(ev)}
+/* あたりの えんしゅつ（みんなの がめんで おなじ ように うごく） */
+function showHit(ev){const i=ev.i,H=G.holes[i],h=G.lo.holes[i],t=G.gt,w=ev.w,hy=h.y-h.u*.55,mine=ev.p===G.me,pc=PC[ev.p]||PC[0];
+  G.sc=ev.sc;G.cb=ev.cb;if(ev.pp)G.pp=ev.pp;G.bonus=ev.bonus;
+  if(!H.kind){H.kind=w;H.popAt=t-RISE;H.leaveAt=t+.4}
+  if(!mine)G.hammers.push({x:h.x,y:hy,t:0,u:h.u,col:pc});
+  H.hitAt=t;
+  if(ev.helm){H.hp=1;bonk();if(mine)squeak(.8);addP({k:'helm',x:h.x,y:h.y-h.u*.85,vx:(Math.random()<.5?-1:1)*120,vy:-260,gr:700,max:.9,sz:h.u*.42});burst(h.x,h.y-h.u*.9,['#fff','#d7e3ef'],8,.7);floatTxt(h.x,hy-h.u*.3,'カーン！','#d7e3ef',h.u*.32);H.leaveAt=Math.max(H.leaveAt,t+.55);return}
+  H.hit=true;H.by=ev.p;
+  const tag=G.mode==='vs'&&!mine?pname(ev.p)+' ':'';
+  if(w==='clock'){if(mine)G.cnt.clock++;Kit.sfx('ok');burst(h.x,hy,['#ffc93c','#fff','#ff5d5d'],12);floatTxt(h.x,hy,'+3びょう','#7fe0ff',h.u*.36);H.leaveAt=t+.35;paint();return}
+  if(w==='bad'){if(mine){G.cnt.bad++;Kit.sfx('ng');G.flash=.35;G.shakeT=.28}else T(220,.12,'sawtooth',.05);feverCheck();floatTxt(h.x,hy,(mine?'いたっ！ ':tag)+'－2',mine?'#ff7a7a':pc,h.u*.34);burst(h.x,hy,['#ff5d5d','#6a4630'],8,.6);H.leaveAt=t+.55;paint();bumpPill();return}
+  if(mine){G.cnt[w]++;G.maxc=Math.max(G.maxc,myCombo());squeak(1+Math.min(12,myCombo())*.04);bonk();if(w==='star')T(1568,.18,'triangle',.12,.05)}else T(700,.05,'triangle',.06);
+  const mc=G.mode!=='vs'||mine;feverCheck();
+  burst(h.x,hy,w==='star'?['#ffe14d','#fff','#ff9ad6']:G.fever&&mc?Fx.RAIN:G.mode==='vs'?['#fff',pc]:['#fff','#ffe98a','#ffc0d0'],w==='star'?18:10,w==='star'?1.2:.9);
+  floatTxt(h.x,hy-h.u*.2,tag+'+'+ev.pts,G.mode==='vs'&&!mine?pc:w==='star'?'#ffe14d':ev.mul>1?'#ff9ad6':'#fff',h.u*(ev.pts>=3?.45:.36));
+  const c=myCombo();if(mc&&c>=3&&c%5===0)floatTxt(G.lo.W/2,G.lo.H*.5,c+' れんぞく！','#ffb347',G.lo.W*.07);
+  H.leaveAt=t+.38;paint();if(mc)bumpPill()}
 function medalFx(m,s){return new Promise(res=>{const col=[null,['#f3b27a','#c8743c','#9a5426'],['#f4f7fb','#c3ccd8','#8d99aa'],['#fff3a0','#ffc93c','#d99a00']][m];
   const d=Kit.el(`<div class="mfx"><div class="rays"></div><div class="box"><div class="mdl"><i></i><i></i><b style="background:radial-gradient(circle at 35% 30%,${col[0]},${col[1]} 55%,${col[2]})"><span>${m===3?'1':m===2?'2':'3'}</span></b></div><strong>${MNAME[m]}メダル！</strong><small>${s}てん</small></div></div>`);
   document.body.appendChild(d);if(snd())Kit.play([[523,.1,0],[659,.1,.1],[784,.1,.2],[1047,.35,.3]]);try{Fx.fireworks(m*3)}catch(_){}
   const done=()=>{if(d.isConnected){d.remove();res()}};setTimeout(done,2100);d.addEventListener('pointerdown',done)})}
-async function finish(){if(G.ended)return;G.ended=true;G.endAt=performance.now();G.fever=false;$('stage').classList.remove('fever');const t=G.gt;for(const H of G.holes)if(H.kind&&H.leaveAt>t)H.leaveAt=t;
-  T(1400,.12,'square',.06);T(1400,.3,'square',.06,.16);paint();
+function winFx(title,sub,col){return new Promise(res=>{const d=Kit.el(`<div class="mfx"><div class="rays"></div><div class="box"><div class="crown">👑</div><strong style="color:${col}">${Kit.esc(title)}</strong><small>${Kit.esc(sub)}</small></div></div>`);
+  document.body.appendChild(d);if(snd())Kit.play([[523,.1,0],[659,.1,.1],[784,.1,.2],[1047,.35,.3]]);try{Fx.fireworks(8)}catch(_){}
+  const done=()=>{if(d.isConnected){d.remove();res()}};setTimeout(done,2100);d.addEventListener('pointerdown',done)})}
+function finish(){if(G.ended)return;if(G.net)G.net.send({k:'end',sc:G.sc,pp:G.pp,bonus:G.bonus});endGame()}
+async function endGame(){if(G.ended)return;G.ended=true;G.endAt=performance.now();G.fever=false;$('stage').classList.remove('fever');const t=G.gt;for(const H of G.holes)if(H.kind&&H.leaveAt>t)H.leaveAt=t;
+  clearInterval(stT);T(1400,.12,'square',.06);T(1400,.3,'square',.06,.16);paint();
   const g0=G;await new Promise(r=>setTimeout(r,1300));if(G!==g0)return;
-  const L=G.L,s=G.score,m=medalOf(L,s),old=BEST[L.id]||0,rec=s>old;if(rec){BEST[L.id]=s;Kit.store.set('hyokkori:best',BEST)}
-  stop();
+  const L=G.L;stop();
+  if(G.mode==='vs')return vsResult(g0);
+  const s=G.sc[0],m=medalOf(L,s);let old=0,rec=false;if(G.mode==='solo'){old=BEST[L.id]||0;rec=s>old;if(rec){BEST[L.id]=s;Kit.store.set('hyokkori:best',BEST)}}
   if(m){await medalFx(m,s)}else if(rec&&s>0){try{Fx.fireworks(4)}catch(_){}}
   if(G!==g0)return;
-  const nx=m<3?`<div class="nx">${MEDAL[m+1]} ${MNAME[m+1]}メダルまで あと ${L.medal[m]-s}てん</div>`:'<div class="nx">すごい！ いちばん うえの メダルだよ</div>';
-  const v=await Kit.modal({title:m?'やったね！':'タイム アップ',html:`<div class="res"><div class="md">${m?MEDAL[m]:'🐹'}</div><div class="sc">${s}てん</div>${rec&&old?'<span class="nr">しんきろく！</span>':''}<div class="st"><span>🐹×${G.cnt.ham}</span><span>⭐×${G.cnt.star}</span>${L.bear?`<span>🐻×${G.cnt.bear}</span>`:''}<span>⏰×${G.cnt.clock}</span><span>🦔×${G.cnt.bad}</span></div><div class="st"><span>さいこう ${G.maxc}れんぞく</span><span>${L.name}の さいこう ${BEST[L.id]||0}てん</span></div>${nx}</div>`,actions:[{label:'むずかしさ',value:0},{label:'もういちど',value:1,cls:'is-sun'}]});
-  if(G!==g0)return;v?start(G.i):menu()}
-async function pause(){if(!G||!G.on||G.paused||G.ended)return;G.paused=true;const v=await Kit.modal({title:'ひとやすみ',html:'',actions:[{label:'やめる',value:0},{label:'つづける',value:1,cls:'is-sun'}]});if(!G)return;G.paused=false;last=performance.now();if(!v)menu()}
+  const nx=m<3?`<div class="nx">${MEDAL[m+1]} ${MNAME[m+1]}メダルまで あと ${goalOf(L,m)-s}てん</div>`:'<div class="nx">すごい！ いちばん うえの メダルだよ</div>';
+  const who=G.mode==='coop'?`<div class="rk">${G.pp.map((v,p)=>`<span><i style="background:${PC[p]}"></i>${Kit.esc(pname(p))}<b>${v}てん</b></span>`).join('')}</div>`:'';
+  const stat=G.mode==='coop'?`<div class="st"><span>みんなで ${L.name}</span></div>`:`<div class="st"><span>🐹×${G.cnt.ham}</span><span>⭐×${G.cnt.star}</span>${L.bear?`<span>🐻×${G.cnt.bear}</span>`:''}<span>⏰×${G.cnt.clock}</span><span>🦔×${G.cnt.bad}</span></div><div class="st"><span>さいこう ${G.maxc}れんぞく</span><span>${L.name}の さいこう ${BEST[L.id]||0}てん</span></div>`;
+  const v=await Kit.modal({title:m?(G.mode==='coop'?'みんなで やったね！':'やったね！'):'タイム アップ',html:`<div class="res"><div class="md">${m?MEDAL[m]:G.mode==='coop'?'🤝':'🐹'}</div><div class="sc">${s}てん</div>${rec&&old?'<span class="nr">しんきろく！</span>':''}${who}${stat}${nx}</div>`,actions:G.net?[{label:'おわる',value:0},{label:'もういちど',value:1,cls:'is-sun'}]:[{label:'むずかしさ',value:0},{label:'もういちど',value:1,cls:'is-sun'}]});
+  if(G!==g0)return;again(v)}
+async function vsResult(g0){const ord=G.sc.map((s,p)=>({s,p})).sort((a,b)=>b.s-a.s),top=ord[0].s,wins=ord.filter(o=>o.s===top);
+  const iWin=wins.some(o=>o.p===G.me);
+  if(wins.length>1)await winFx('ひきわけ！',wins.map(o=>pname(o.p)).join('・')+` ${top}てん`,'#fff');
+  else await winFx(iWin?'きみの かち！':`${pname(wins[0].p)}の かち！`,`${top}てん`,PC[wins[0].p]);
+  if(G!==g0)return;let rank=0,prev=null;
+  const rows=ord.map((o,k)=>{if(o.s!==prev){rank=k+1;prev=o.s}return `<span class="${o.p===G.me?'me':''}"><em>${rank===1?'👑':rank+'い'}</em><i style="background:${PC[o.p]}"></i>${Kit.esc(pname(o.p))}<b>${o.s}てん</b></span>`}).join('');
+  const v=await Kit.modal({title:iWin&&wins.length===1?'やったね！':'けっか',html:`<div class="res"><div class="rk">${rows}</div><div class="st"><span>${G.L.icon} ${G.L.name}</span><span>さいこう ${G.maxc}れんぞく</span></div></div>`,actions:[{label:'おわる',value:0},{label:'もういちど',value:1,cls:'is-sun'}]});
+  if(G!==g0)return;again(v)}
+function again(v){if(G.net){if(!v){menu();return}if(G.net.isHost)G.net.again(G.net.opts);else{G.net.again();Kit.toast('へやを つくった 人を まってね',2200)}return}v?start(G.i):menu()}
+async function pause(){if(!G||!G.on||G.paused||G.ended)return;
+  if(G.net){const v=await Kit.modal({title:'オンラインを やめる？',html:'<p style="margin:0">やめると みんなの ゲームも おわるよ</p>',actions:[{label:'やめる',value:0},{label:'つづける',value:1,cls:'is-sun'}]});if(!v&&G&&G.net)menu();return}
+  G.paused=true;const v=await Kit.modal({title:'ひとやすみ',html:'',actions:[{label:'やめる',value:0},{label:'つづける',value:1,cls:'is-sun'}]});if(!G)return;G.paused=false;last=performance.now();if(!v)menu()}
 $('cv').addEventListener('pointerdown',pointer);
 addEventListener('resize',()=>{if(G&&G.on)fit()});
 
@@ -474,10 +561,11 @@ function heroLoop(){cancelAnimationFrame(heroRaf);const cv=$('hero'),g=cv.getCon
     holes.forEach((h,i)=>{const cyc=3.2,ph=(t+i*1.05)%cyc,n=Math.floor((t+i*1.05)/cyc)%3,kind=kinds[n][i];const H={kind,popAt:0,leaveAt:1.9,hp:2,seed:i*3,hit:false};drawHole(g,0,h,H,ph)});
     heroRaf=requestAnimationFrame(f)})(t0)}
 
-Kit.bar({title:'ひょっこり タッチ',pause,onPause:on=>{if(!G||!G.on||G.ended)return;G.paused=on;if(!on)last=performance.now()},
-  help:`<ul><li>あなから でてきた 🐹を タッチすると ＋1</li><li>⭐は ＋3。すぐ かくれるので すばやく！</li><li>🦔を さわると －2。れんぞくも きれちゃう</li><li>🐻は ヘルメットを かぶっているよ。2かい タッチで ＋2</li><li>⏰を タッチすると じかんが 3びょう ふえる</li><li>10かい つづけて タッチすると フィーバー！ てんが 2ばい。さいごの 5びょうも 2ばいだよ</li><li>30びょうで どれだけ とれるかな？ てんすうで 🥉🥈🥇 メダルが もらえるよ</li><li>むずかしさは 3つ：やさしい（はらっぱ）・ふつう（すなはま）・むずかしい（よるの もり）</li></ul>`,onHome:()=>menu()});
+Kit.bar({title:'ひょっこり タッチ',pause,onPause:on=>{if(!G||!G.on||G.ended||G.net)return;G.paused=on;if(!on)last=performance.now()},
+  help:`<ul><li>あなから でてきた 🐹を タッチすると ＋1</li><li>⭐は ＋3。すぐ かくれるので すばやく！</li><li>🦔を さわると －2。れんぞくも きれちゃう</li><li>🐻は ヘルメットを かぶっているよ。2かい タッチで ＋2</li><li>⏰を タッチすると じかんが 3びょう ふえる</li><li>10かい つづけて タッチすると フィーバー！ てんが 2ばい。さいごの 5びょうも 2ばいだよ</li><li>30びょうで どれだけ とれるかな？ てんすうで 🥉🥈🥇 メダルが もらえるよ</li><li>むずかしさは 3つ：やさしい（はらっぱ）・ふつう（すなはま）・むずかしい（よるの もり）</li><li>📡 オンラインでは 2〜4人で あそべるよ。⚔️たいせんは おなじ あなの とりあい、🤝きょうりょくは みんなの てんを あわせて メダルを めざすよ</li></ul>`,onHome:()=>menu()});
 menu();
-window.__hk={start,hit,get G(){return G},LV,popOne,finish};
+{const jc=window.Net&&Net.joinCode();if(jc)setTimeout(()=>openNet(jc),300)}
+window.__hk={start,resolve,get G(){return G},LV,popOne,finish};
 }
 </script>
 </body>
