@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>会話カード</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<!--TITLE:会話カード-->
+<style>
+  .k-wrap { max-width: 540px; }
+  .th { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .th .k-chip { min-height: 36px; padding: 4px 12px; font-size: .88rem; }
+  .deck { perspective: 1000px; height: 300px; }
+  .card { position: relative; width: 100%; height: 100%; transition: transform .6s cubic-bezier(.3, 1.2, .5, 1); transform-style: preserve-3d; cursor: pointer; }
+  .card.flip { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; border: 1px solid var(--line); border-radius: 20px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: grid; place-items: center; padding: 26px; text-align: center; box-shadow: var(--shadow); }
+  .back { background: var(--bk); color: var(--ink); }
+  .back .t { font-family: var(--display); font-size: 1.5rem; letter-spacing: .1em; }
+  .back small { display: block; color: var(--muted); font-size: .85rem; margin-top: 6px; }
+  .front { transform: rotateY(180deg); background: var(--card); }
+  .front .q { font-family: var(--display); font-size: clamp(1.25rem, 5.6vw, 1.6rem); line-height: 1.7; }
+  .front .tag { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 10px; letter-spacing: .1em; }
+  .front .wh { display: block; margin-top: 14px; font-size: .95rem; color: var(--berry); font-weight: 700; min-height: 1.4em; }
+  .star { position: absolute; top: 10px; right: 12px; border: 0; background: transparent; font-size: 1.4rem; cursor: pointer; color: var(--sun); z-index: 2; }
+  .ctl { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+  .cnt { text-align: center; font-size: .85rem; color: var(--muted); margin: 0; }
+  .who { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .who span { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--card); transition: transform .1s; }
+  .who span.on { background: var(--accent); color: var(--on-accent); transform: scale(1.15); }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .tm { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3em; text-align: center; }
+  .my ul { list-style: none; padding: 0; margin: 0; }
+  .my li { display: flex; justify-content: space-between; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+  .my button.x { border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  details summary { cursor: pointer; font-weight: 700; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <div class="th" id="th"></div>
+  <div class="deck"><div class="card" id="cd"><div class="face back" id="bk"></div><div class="face front"><button class="star" id="st" aria-label="お気に入り">☆</button><div id="fr"></div></div></div></div>
+  <div class="ctl"><button class="k-btn" id="ps">パス</button><button class="k-btn is-sun" id="nx">次のカード</button></div>
+  <p class="cnt" id="ct"></p>
+  <section class="k-card k-stack">
+    <span class="k-label">答える人</span>
+    <div class="who" id="who"></div>
+    <div class="row"><button class="k-btn is-small" id="wm">−</button><span id="wn"></span><button class="k-btn is-small" id="wp">＋</button><span style="width:12px"></span><label><input type="checkbox" id="tmr"> 1人1分で話す</label><span class="tm" id="tm"></span></div>
+  </section>
+  <details class="k-card my"><summary>自分でカードを作る</summary><div class="k-stack" style="margin-top:10px"><textarea class="k-input" id="mq" maxlength="80" rows="2" placeholder="質問を書いてください"></textarea><button class="k-btn is-small" id="ma">カードにする</button><ul id="ml"></ul></div></details>
+</main>
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script>
+'use strict';
+Kit.bar({ id: 'kaiwa', title: '会話カード', help: `
+  <p>食卓や車の中、帰省のときなどに、みんなで話すきっかけになる質問カードです。カードをタップしてめくり、書いてある質問に答えてください。答えにくいときは「パス」で次へ進めます。</p>
+  <p>めくると、最初に答える人を番号で決めます。人数は2〜8人で変えられます。「1人1分で話す」にすると、答える時間を計ります。</p>
+  <p>☆を押したカードは「お気に入り」に集まります。自分で作ったカードも混ぜられます。内容はこの端末の中だけに保存されます。</p>` });
+const $ = id => document.getElementById(id);
+const Q = {
+  '楽しい話': ['いちばん好きな食べものと、その理由は？', '1日だけ動物になれるなら、何になりたい？', 'ひとつだけ魔法が使えるなら、どんな魔法？', '突然1週間の休みができたら、何をする？', '自分の名前のお店を出すなら、何のお店？', '実はちょっと得意なことは？', '最近ハマっていることは？', '最高の休日って、どんな1日？', 'お祭りの屋台で必ず行くのは？', '新しい祝日を作るなら、何の日にする？', '自分を動物にたとえると？', '宝くじが当たったら、まず何に使う？'],
+  'ふりかえり': ['最近いちばん笑ったのはどんなとき？', '今週うれしかったことをひとつ', '最近がんばったことは？', '最近はじめてやってみたことは？', '誰かに「ありがとう」と伝えたいことは？', '今月の自分に点数をつけるなら何点？', '最近「やった！」と思ったことは？', '今年やってみたいことをひとつ', '最近びっくりしたことは？', 'この1年でいちばんの思い出は？'],
+  '家族の話': ['家族でまた行きたい場所は？', '家族の誰かのすごいところをひとつ', '小さいころのいちばんの思い出は？', '家族でやってみたいことは？', '家のルールをひとつ増やすなら？', '家の中でいちばん好きな場所は？', '子どものころ好きだった遊びは？', '家族で似ているところはどこ？', '家族でいちばん笑った出来事は？', '我が家の名物メニューを決めるなら？', '次の休みに家族でしたいことは？', '家族の誰かに教えてほしいことは？'],
+  'どっち派': ['海と山、どっちが好き？ その理由は？', '夏と冬、どっちが好き？', '犬と猫、飼うならどっち？', '朝型と夜型、自分はどっち？', 'お寿司とラーメン、今日食べるなら？', '空を飛ぶのと、水の中で息ができるの、どっちがいい？', '家で過ごすのと出かけるの、休日はどっち？', '遊園地と動物園、行くならどっち？', '甘いものと辛いもの、どっちが好き？', '紙の本と電子書籍、どっち派？'],
+  'もしも': ['もしも動物と話せたら、最初に誰と話す？', 'もしも1日だけ透明になれたら？', 'もしも家がお菓子でできていたら、どこから食べる？', 'もしもロボットを1台もらえたら、何を頼む？', 'もしも1日だけ大人と子どもが入れ替わったら？', 'もしも月に住むなら、持っていくものは？', 'もしも部屋に秘密の通路があったら、どこにつながってる？', 'もしも雲の上に住めたら、どんな家にする？', 'もしも10年後の自分に会えたら、何を聞く？', 'もしも好きな時代に行けるなら、いつに行く？'],
+};
+const BK = { '楽しい話': 'color-mix(in srgb, var(--sun) 22%, var(--card))', 'ふりかえり': 'color-mix(in srgb, var(--sky) 20%, var(--card))', '家族の話': 'color-mix(in srgb, var(--grass) 20%, var(--card))', 'どっち派': 'color-mix(in srgb, var(--orange) 20%, var(--card))', 'もしも': 'color-mix(in srgb, var(--grape) 20%, var(--card))', 'ミックス': 'var(--soft)', 'お気に入り': 'color-mix(in srgb, var(--sun) 30%, var(--card))', '自分のカード': 'var(--card)' };
+const S = Object.assign({ t: '楽しい話', fav: [], my: [], np: 4, tmr: false }, Kit.store.get('kaiwa', {}));
+const save = () => Kit.store.set('kaiwa', S);
+let deck = [], cur = null, who = -1, tT = 0;
+const pool = () => S.t === 'ミックス' ? Object.values(Q).flat().concat(S.my) : S.t === 'お気に入り' ? S.fav.slice() : S.t === '自分のカード' ? S.my.slice() : (Q[S.t] || []).slice();
+const reshuffle = () => { deck = Kit.shuffle(pool()); };
+function whoDraw() { $('who').innerHTML = Array.from({ length: S.np }, (_, i) => `<span class="${i === who ? 'on' : ''}">${i + 1}</span>`).join(''); $('wn').textContent = `${S.np}人`; }
+function spin() {
+  let k = 0; const n = S.np, goal = Kit.randInt(n * 2, n * 3);
+  const step = () => { who = (who + 1) % n; whoDraw(); Kit.sfx('tick'); if (++k < goal) setTimeout(step, 50 + k * 7); else { Kit.sfx('good'); const w = document.querySelector('.front .wh'); if (w) w.textContent = `${who + 1}番の人から`; if (S.tmr) timer(); } };
+  step();
+}
+function timer() { clearInterval(tT); let s = 60; $('tm').textContent = '1:00'; tT = setInterval(() => { s--; $('tm').textContent = `0:${String(s).padStart(2, '0')}`; if (s <= 5 && s > 0) Kit.sfx('tick'); if (s <= 0) { clearInterval(tT); Kit.sfx('alarm'); $('tm').textContent = '交代'; } }, 1000); }
+function next() {
+  clearInterval(tT); $('tm').textContent = '';
+  $('bk').style.setProperty('--bk', BK[S.t] || 'var(--soft)'); $('bk').innerHTML = `<div><span class="t">${S.t}</span><small>タップしてめくる</small></div>`;
+  if (!deck.length) reshuffle();
+  if (!deck.length) { cur = null; $('cd').classList.remove('flip'); $('fr').innerHTML = ''; $('ct').textContent = S.t === 'お気に入り' ? 'カードの☆を押すと、ここに集まります。' : '下の「自分でカードを作る」から追加してください。'; return; }
+  cur = deck.pop(); $('cd').classList.remove('flip');
+  setTimeout(() => { $('fr').innerHTML = `<div><span class="tag">${S.t}</span><div class="q">${Kit.esc(cur)}</div><span class="wh"></span></div>`; $('st').textContent = S.fav.includes(cur) ? '★' : '☆'; }, 300);
+  $('ct').textContent = `残り ${deck.length}枚`;
+}
+function chips() { $('th').innerHTML = Object.keys(Q).concat(['ミックス', 'お気に入り', '自分のカード']).map(k => `<button class="k-chip" data-t="${k}" aria-pressed="${S.t === k}">${k}</button>`).join(''); }
+function mine() { $('ml').innerHTML = S.my.map((q, i) => `<li><span>${Kit.esc(q)}</span><button class="x" data-mx="${i}" aria-label="削除">✕</button></li>`).join(''); }
+$('th').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; S.t = b.dataset.t; save(); chips(); reshuffle(); next(); };
+$('cd').onclick = e => { if (e.target.closest('#st')) return; if (cur && !$('cd').classList.contains('flip')) { $('cd').classList.add('flip'); Kit.sfx('pop'); setTimeout(spin, 550); } };
+$('st').onclick = e => { e.stopPropagation(); if (!cur) return; const i = S.fav.indexOf(cur); if (i >= 0) S.fav.splice(i, 1); else if (S.fav.length < 80) S.fav.push(cur); $('st').textContent = S.fav.includes(cur) ? '★' : '☆'; Kit.sfx('select'); save(); };
+$('nx').onclick = () => { Kit.sfx('select'); next(); };
+$('ps').onclick = () => { Kit.sfx('tap'); next(); };
+$('wm').onclick = () => { S.np = Math.max(2, S.np - 1); who = -1; save(); whoDraw(); };
+$('wp').onclick = () => { S.np = Math.min(8, S.np + 1); who = -1; save(); whoDraw(); };
+$('tmr').checked = S.tmr; $('tmr').onchange = () => { S.tmr = $('tmr').checked; save(); };
+$('ma').onclick = () => { const q = $('mq').value.trim(); if (!q) { Kit.toast('質問を入れてください'); return; } if (S.my.length >= 60) return; S.my.push(q); $('mq').value = ''; save(); mine(); Kit.sfx('good'); if (S.t === '自分のカード') { reshuffle(); next(); } };
+$('ml').onclick = e => { const b = e.target.closest('[data-mx]'); if (b) { S.my.splice(+b.dataset.mx, 1); save(); mine(); } };
+if (!BK[S.t]) S.t = '楽しい話';
+chips(); reshuffle(); next(); whoDraw(); mine();
+</script>
+</body>
+</html>

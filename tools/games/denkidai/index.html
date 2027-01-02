@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>電気代の目安</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<!--TITLE:電気代の目安-->
+<style>
+  .k-wrap { max-width: 600px; }
+  .band { display: block; background: var(--soft); color: var(--ink); font-weight: 700; padding: 5px 12px; border-left: 4px solid var(--ink); border-radius: 4px 8px 8px 4px; letter-spacing: .06em; font-size: .9rem; }
+  .pre { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pre .k-chip { min-height: 36px; padding: 4px 12px; font-size: .86rem; }
+  .it { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) 28px; gap: 6px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .it label { display: grid; gap: 2px; font-size: .72rem; color: var(--muted); }
+  .it input { min-height: 40px; padding: 6px 8px; font-size: .95rem; }
+  .it input[inputmode] { text-align: right; font-variant-numeric: tabular-nums; }
+  .it .x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 8px 0; }
+  .it .cost { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .it .cost .hb { display: flex; gap: 4px; }
+  .it .cost .hb button { min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: .8rem; cursor: pointer; }
+  .big { display: grid; justify-items: center; text-align: center; gap: 2px; }
+  .big .lbl { font-size: .9rem; color: var(--muted); }
+  .big b { font-family: var(--display); font-size: clamp(2.6rem, 13vw, 3.8rem); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .big b small { font-size: .4em; margin-left: 2px; }
+  .big .yr { font-size: .9rem; color: var(--muted); }
+  .chart { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 14px; align-items: center; }
+  .chart svg { width: 140px; height: 140px; }
+  .bars { display: grid; gap: 6px; }
+  .bars div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; font-size: .85rem; }
+  .bars div i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; }
+  .bars div span:last-of-type { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .tip { border-radius: 12px; padding: 12px 14px; background: var(--soft); display: grid; gap: 4px; font-size: .92rem; }
+  .tip b { font-variant-numeric: tabular-nums; }
+  .rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .rule input { width: 5em; text-align: right; }
+  .note { font-size: .82rem; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <section class="k-card k-stack" aria-live="polite">
+    <div class="big"><span class="lbl">1か月の電気代（目安）</span><b id="tot">0<small>円</small></b><span class="yr" id="yr"></span></div>
+    <div class="chart"><svg id="dn" viewBox="0 0 140 140" aria-label="内訳"></svg><div class="bars" id="bars"></div></div>
+  </section>
+  <section class="k-card k-stack">
+    <span class="band">家電</span>
+    <div class="pre" id="season"></div>
+    <div class="pre" id="pre"></div>
+    <div id="list"></div>
+    <button class="k-btn is-small" id="add">＋ 自分で入力する</button>
+    <div class="rule"><span>電気料金の単価</span><input class="k-input" id="yen" inputmode="decimal"><span>円／kWh</span></div>
+  </section>
+  <section class="k-card k-stack"><span class="band">減らすとどれくらい？</span><div class="tip" id="sv"></div></section>
+  <p class="note">消費電力（W）は家電のラベルや説明書で確認できます。エアコンや冷蔵庫は動き方で大きく変わるため、目安としてご覧ください。単価は契約や燃料費調整額で変わります。検針票や会員ページの単価に合わせると実際に近づきます。</p>
+</main>
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script>
+'use strict';
+Kit.bar({ id: 'denkidai', title: '電気代の目安', help: `
+  <p>家電の消費電力（W）と、1日に使う時間、1か月に使う日数から、電気代の目安を計算します。</p>
+  <p>よく使う家電はボタンで追加できます。ワット数は一般的な目安なので、ご自宅の家電に合わせて直してください。「冬の家」などのボタンで、季節ごとの組み合わせをまとめて入れられます。</p>
+  <p>いちばん多くかかっている家電を1日1時間減らした場合の節約額も表示します。入力した内容はこの端末の中だけに保存されます。</p>` });
+const $ = id => document.getElementById(id);
+const PRE = [['エアコン（暖房）', 600, 8], ['エアコン（冷房）', 500, 8], ['こたつ', 200, 5], ['電気毛布', 50, 8], ['ヒーター', 1000, 3], ['ドライヤー', 1200, .2], ['電子レンジ', 1000, .2], ['テレビ', 120, 4], ['パソコン', 60, 4], ['電気ケトル', 1200, .1], ['炊飯器（保温）', 20, 10], ['洗濯乾燥機（乾燥）', 1000, 2], ['食洗機', 800, 1], ['ゲーム機', 100, 2], ['照明（LED）', 10, 6], ['冷蔵庫', 40, 24]];
+const SEA = { '冬の家': [['エアコン（暖房）', 600, 8], ['こたつ', 200, 5], ['電気毛布', 50, 8], ['冷蔵庫', 40, 24], ['テレビ', 120, 4], ['照明（LED）', 10, 6]], '夏の家': [['エアコン（冷房）', 500, 10], ['冷蔵庫', 40, 24], ['テレビ', 120, 4], ['扇風機', 30, 6], ['照明（LED）', 10, 5]], '在宅勤務': [['パソコン', 60, 8], ['モニター', 30, 8], ['照明（LED）', 10, 8], ['エアコン（暖房）', 600, 8]] };
+const COLS = ['var(--berry)', 'var(--sky)', 'var(--sun)', 'var(--grass)', 'var(--grape)', 'var(--orange)', 'var(--muted)', 'var(--ink)'];
+const S = Object.assign({ yen: 31, list: [{ n: 'エアコン（暖房）', w: 600, h: 8, d: 30 }, { n: 'テレビ', w: 120, h: 4, d: 30 }] }, Kit.store.get('denkidai', {}));
+const cost = i => i.w / 1000 * i.h * i.d * S.yen;
+const yen = n => Math.round(n).toLocaleString('ja-JP');
+function render() {
+  $('season').innerHTML = Object.keys(SEA).map(k => `<button class="k-chip" data-sea="${k}">${k}</button>`).join('');
+  $('pre').innerHTML = PRE.map((p, i) => `<button class="k-chip" data-p="${i}">＋ ${p[0]}</button>`).join('');
+  $('yen').value = S.yen;
+  $('list').innerHTML = S.list.map((it, i) => `<div class="it"><label>家電<input class="k-input" data-i="${i}" data-k="n" value="${Kit.esc(it.n)}"></label><label>W<input class="k-input" data-i="${i}" data-k="w" inputmode="decimal" value="${it.w}"></label><label>時間／日<input class="k-input" data-i="${i}" data-k="h" inputmode="decimal" value="${it.h}"></label><label>日／月<input class="k-input" data-i="${i}" data-k="d" inputmode="numeric" value="${it.d}"></label><button class="x" data-del="${i}" aria-label="削除">✕</button><div class="cost"><span id="c${i}"></span><span class="hb"><button data-hm="${i}">−1時間</button><button data-hp="${i}">＋1時間</button></span></div></div>`).join('') || '<p class="note">上のボタンから家電を追加してください。</p>';
+  calc();
+}
+function calc() {
+  let t = 0;
+  S.list.forEach((it, i) => { const c = cost(it); t += c; const e = $('c' + i); if (e) e.textContent = `1日 ${yen(it.w / 1000 * it.h * S.yen)}円 ・ 1か月 ${yen(c)}円`; });
+  $('tot').innerHTML = `${yen(t)}<small>円</small>`; $('yr').textContent = `1年続けると 約${yen(t * 12)}円`;
+  const sorted = S.list.slice().sort((a, b) => cost(b) - cost(a));
+  $('bars').innerHTML = sorted.slice(0, 6).map((it, k) => `<div><span>${Kit.esc(it.n)}</span><span>${yen(cost(it))}円・${t ? Math.round(cost(it) / t * 100) : 0}%</span><i style="background:${COLS[k % 8]};width:${t ? Math.max(3, cost(it) / cost(sorted[0]) * 100) : 0}%"></i></div>`).join('');
+  let a0 = -Math.PI / 2, g = `<circle cx="70" cy="70" r="54" fill="none" stroke="var(--soft)" stroke-width="20"/>`;
+  sorted.forEach((it, k) => { const f = t ? cost(it) / t : 0; if (f <= 0) return; const a1 = a0 + f * Math.PI * 2 - 1e-4, lg = a1 - a0 > Math.PI ? 1 : 0; g += `<path d="M${70 + 54 * Math.cos(a0)} ${70 + 54 * Math.sin(a0)}A54 54 0 ${lg} 1 ${70 + 54 * Math.cos(a1)} ${70 + 54 * Math.sin(a1)}" fill="none" stroke="${COLS[k % 8]}" stroke-width="20"/>`; a0 = a1 + 1e-4; });
+  $('dn').innerHTML = g + `<text x="70" y="66" text-anchor="middle" font-size="11" fill="var(--muted)">1か月</text><text x="70" y="84" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${yen(t)}円</text>`;
+  const top = sorted[0];
+  $('sv').innerHTML = top ? `<span>いちばんかかっているのは「${Kit.esc(top.n)}」です。</span><span>1日1時間減らすと、1か月 <b>${yen(top.w / 1000 * top.d * S.yen)}円</b>、1年で <b>${yen(top.w / 1000 * top.d * S.yen * 12)}円</b> の節約になります。</span><span>すべての家電を1日1時間ずつ減らすと、1か月 <b>${yen(S.list.reduce((a, it) => a + it.w / 1000 * Math.min(1, it.h) * it.d * S.yen, 0))}円</b> です。</span>` : '家電を入れると表示されます。';
+  Kit.store.set('denkidai', S);
+}
+$('list').addEventListener('input', e => { const t = e.target; if (!t.dataset.k) return; const it = S.list[+t.dataset.i]; it[t.dataset.k] = t.dataset.k === 'n' ? t.value : Math.max(0, parseFloat(t.value) || 0); calc(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.del != null) { S.list.splice(+d.del, 1); render(); }
+  else if (d.hm != null || d.hp != null) { const it = S.list[+(d.hm ?? d.hp)]; it.h = Math.max(0, Math.min(24, (it.h || 0) + (d.hm != null ? -1 : 1))); Kit.sfx('tap'); render(); }
+  else if (d.p != null) { const p = PRE[+d.p]; S.list.push({ n: p[0], w: p[1], h: p[2], d: 30 }); Kit.sfx('tap'); render(); }
+  else if (d.sea) { Kit.ask(`「${d.sea}」の組み合わせに入れ替えますか？`, '入れ替える', 'やめる').then(y => { if (y) { S.list = SEA[d.sea].map(([n, w, h]) => ({ n, w, h, d: 30 })); Kit.sfx('good'); render(); } }); }
+  else if (b.id === 'add') { S.list.push({ n: '家電', w: 100, h: 1, d: 30 }); render(); }
+});
+$('yen').addEventListener('input', e => { S.yen = Math.max(0, parseFloat(e.target.value) || 0); calc(); });
+render();
+</script>
+</body>
+</html>

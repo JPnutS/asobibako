@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>時給・月給・年収の換算</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<!--TITLE:時給・月給・年収の換算-->
+<style>
+  .k-wrap { max-width: 580px; }
+  .band { display: block; background: var(--soft); color: var(--ink); font-weight: 700; padding: 5px 12px; border-left: 4px solid var(--ink); border-radius: 4px 8px 8px 4px; letter-spacing: .06em; font-size: .9rem; }
+  .tabs { display: flex; gap: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid label { display: grid; gap: 4px; font-size: .82rem; color: var(--muted); }
+  .grid input { text-align: right; font-variant-numeric: tabular-nums; }
+  .pre { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pre .k-chip { min-height: 34px; padding: 3px 12px; font-size: .85rem; }
+  .out { display: grid; gap: 0; }
+  .o { display: grid; grid-template-columns: 5em minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+  .o span { color: var(--muted); font-size: .9rem; }
+  .o input { text-align: right; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; border: 0; background: transparent; color: var(--ink); padding: 4px 6px; border-radius: 8px; width: 100%; }
+  .o input:focus { outline: 2px solid var(--sky); background: var(--card); }
+  .o.me span { color: var(--ink); font-weight: 700; }
+  .big { display: grid; justify-items: center; text-align: center; gap: 2px; }
+  .big .lbl { font-size: .9rem; color: var(--muted); }
+  .big b { font-family: var(--display); font-size: clamp(2.4rem, 12vw, 3.4rem); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .big b small { font-size: .4em; margin-left: 2px; }
+  .big .sub { font-size: .88rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .wf { display: grid; gap: 6px; }
+  .wf div { display: grid; grid-template-columns: 7em minmax(0, 1fr) 7em; gap: 8px; align-items: center; font-size: .86rem; }
+  .wf i { display: block; height: 8px; border-radius: 4px; transition: width .3s; }
+  .wf span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .tip { border-radius: 12px; padding: 12px 14px; background: var(--soft); font-size: .92rem; line-height: 1.8; }
+  .tip b { font-variant-numeric: tabular-nums; }
+  .cmp { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 12px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .cmp span:nth-child(3n+1) { color: var(--muted); }
+  .cmp .h { font-weight: 700; }
+  .cmp .win { color: var(--grass); font-weight: 700; }
+  input[type=range] { width: 100%; }
+  .note { font-size: .82rem; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <div class="tabs" id="tabs"></div>
+  <section class="k-card k-stack" aria-live="polite"><div class="big"><span class="lbl" id="bl">1年の収入（額面）</span><b id="hy"></b><span class="sub" id="hm"></span></div></section>
+  <section class="k-card k-stack">
+    <span class="band">働き方</span>
+    <div class="grid"><label>1日の労働時間<input class="k-input" id="h" inputmode="decimal"></label><label>1週間の出勤日数<input class="k-input" id="d" inputmode="decimal"></label></div>
+    <div class="pre" id="pre"></div>
+    <div class="grid"><label>残業（1か月・時間）<input class="k-input" id="ot" inputmode="decimal" placeholder="0"></label><label>賞与（1年・円）<input class="k-input" id="bo" inputmode="numeric" placeholder="0"></label></div>
+    <span class="band">金額（どれか1つを入れる）</span>
+    <div class="out" id="out"></div>
+  </section>
+  <section class="k-card k-stack"><span class="band">年間の内訳</span><div class="wf" id="wf"></div></section>
+  <section class="k-card k-stack"><span class="band">時給が上がったら</span><input type="range" id="rg" min="0" max="500" step="10" value="50"><div class="tip" id="up"></div></section>
+  <section class="k-card k-stack"><span class="band">目標の金額から</span><div class="k-row"><input class="k-input" id="goal" inputmode="numeric" placeholder="例：50000" style="width:10em;text-align:right">円</div><div class="tip" id="gl"></div></section>
+  <section class="k-card k-stack"><span class="band">A と B を比べる</span><div class="cmp" id="cmp"></div><p class="note">上のタブで A と B を切り替えて、それぞれ入力してください。</p></section>
+  <p class="note">税金や社会保険料を引く前の金額（額面）です。1か月は 52週 ÷ 12 で計算しています。残業は 1.25倍で計算しています（深夜・休日の割増や会社の決まりによって変わります）。</p>
+</main>
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script>
+'use strict';
+Kit.bar({ id: 'kyuyo', title: '時給・月給・年収の換算', help: `
+  <p>時給・日給・週給・月給・年収のどれか1つを入れると、ほかの金額を計算します。1日の労働時間と週の出勤日数を先に入れてください。</p>
+  <p>残業時間と賞与を入れると、年間の合計に加えます。「時給が上がったら」では昇給の効果を、「目標の金額から」では必要な労働時間を出します。</p>
+  <p>A と B の2つの働き方を入れておくと、時給や年収を並べて比べられます。入力はこの端末の中だけに保存されます。</p>` });
+const $ = id => document.getElementById(id);
+const blank = () => ({ h: 8, d: 5, k: 'hour', v: 1200, ot: 0, bo: 0 });
+const ST = Object.assign({ cur: 0, P: [blank(), Object.assign(blank(), { v: 1350, h: 6, d: 4 })], goal: '' }, Kit.store.get('kyuyo', {}));
+let S = ST.P[ST.cur];
+const R = [['hour', '時給'], ['day', '日給'], ['week', '週給'], ['month', '月給'], ['year', '年収']];
+const PRE = [['フルタイム', 8, 5], ['時短 6時間', 6, 5], ['パート 4時間×5日', 4, 5], ['パート 5時間×3日', 5, 3], ['週末のみ', 6, 2]];
+const yen = n => Math.round(n).toLocaleString('ja-JP');
+const per = P => ({ hour: 1, day: P.h, week: P.h * P.d, month: P.h * P.d * 52 / 12, year: P.h * P.d * 52 });
+const hourly = P => P.v / per(P)[P.k];
+const annual = P => { const hr = hourly(P); return isFinite(hr) ? hr * per(P).year + hr * 1.25 * (P.ot || 0) * 12 + (+P.bo || 0) : 0; };
+function extra() {
+  const hr = hourly(S);
+  if (!isFinite(hr)) { ['wf', 'up', 'gl'].forEach(i => $(i).innerHTML = ''); $('hy').textContent = '—'; $('hm').textContent = ''; return; }
+  const base = hr * per(S).year, ot = hr * 1.25 * (S.ot || 0) * 12, bo = +S.bo || 0, all = base + ot + bo;
+  $('bl').textContent = `${'AB'[ST.cur]} の1年の収入（額面）`;
+  $('hy').innerHTML = `${yen(all)}<small>円</small>`; $('hm').textContent = `月平均 約${yen(all / 12)}円 ・ 時給換算 ${yen(all / (per(S).year + (S.ot || 0) * 12))}円`;
+  const W = [['所定の時間', base, 'var(--sky)'], ['残業', ot, 'var(--orange)'], ['賞与', bo, 'var(--sun)']], mx = Math.max(1, ...W.map(w => w[1]));
+  $('wf').innerHTML = W.map(([l, v, c]) => `<div><span>${l}</span><i style="width:${Math.max(v ? 3 : 0, v / mx * 100)}%;background:${c}"></i><span>${yen(v)}円</span></div>`).join('');
+  const r = +$('rg').value; $('up').innerHTML = `時給が <b>${r}円</b> 上がると、1か月 <b>＋${yen(r * per(S).month)}円</b>、1年で <b>＋${yen(r * per(S).year)}円</b>（時給 ${yen(hr)}円 → ${yen(hr + r)}円）。`;
+  const g = parseFloat(String(ST.goal).replace(/[^\d.]/g, '')) || 0;
+  $('gl').innerHTML = g ? `${yen(g)}円を得るには、時給 ${yen(hr)}円で <b>${Math.ceil(g / hr * 10) / 10}時間</b>（${S.h}時間勤務なら 約<b>${Math.ceil(g / hr / S.h * 10) / 10}日</b>）です。` : '金額を入れると、必要な労働時間を表示します。';
+  const [A, B] = ST.P, rows = [['時給', hourly(A), hourly(B)], ['月収（平均）', annual(A) / 12, annual(B) / 12], ['年収', annual(A), annual(B)], ['月の労働時間', per(A).month + (A.ot || 0), per(B).month + (B.ot || 0)]];
+  $('cmp').innerHTML = '<span></span><span class="h">A</span><span class="h">B</span>' + rows.map(([l, a, b], i) => { const unit = i === 3 ? '時間' : '円'; const f = v => isFinite(v) ? (i === 3 ? Math.round(v) : yen(v)) + unit : '—'; const better = i === 3 ? (a < b ? 0 : a > b ? 1 : -1) : (a > b ? 0 : a < b ? 1 : -1); return `<span>${l}</span><span class="${better === 0 ? 'win' : ''}">${f(a)}</span><span class="${better === 1 ? 'win' : ''}">${f(b)}</span>`; }).join('');
+}
+function draw(focus) {
+  const p = per(S), base = hourly(S);
+  if (!focus) $('out').innerHTML = R.map(([k, l]) => `<div class="o" id="o_${k}"><span>${l}</span><input id="v_${k}" inputmode="numeric" aria-label="${l}"></div>`).join('');
+  R.forEach(([k]) => { const e = $('v_' + k); if (k !== focus) e.value = isFinite(base) ? yen(base * p[k]) : ''; $('o_' + k).classList.toggle('me', k === S.k); });
+  extra(); Kit.store.set('kyuyo', ST);
+}
+function load() {
+  $('tabs').innerHTML = ['A', 'B'].map((l, i) => `<button class="k-chip" data-t="${i}" aria-pressed="${ST.cur === i}">${l}</button>`).join('');
+  ['h', 'd'].forEach(id => $(id).value = S[id]); $('ot').value = S.ot || ''; $('bo').value = S.bo || ''; draw();
+}
+$('out').addEventListener('input', e => { const k = e.target.id.slice(2); S.k = k; S.v = parseFloat(e.target.value.replace(/[^\d.]/g, '')) || 0; draw(k); });
+['h', 'd'].forEach(id => $(id).addEventListener('input', e => { S[id] = Math.max(0, parseFloat(e.target.value) || 0); draw(); }));
+['ot', 'bo'].forEach(id => $(id).addEventListener('input', e => { S[id] = Math.max(0, parseFloat(e.target.value.replace(/[^\d.]/g, '')) || 0); extra(); Kit.store.set('kyuyo', ST); }));
+$('goal').value = ST.goal || ''; $('goal').addEventListener('input', e => { ST.goal = e.target.value; extra(); Kit.store.set('kyuyo', ST); });
+$('pre').innerHTML = PRE.map((p, i) => `<button class="k-chip" data-i="${i}">${p[0]}</button>`).join('');
+$('pre').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const p = PRE[+b.dataset.i]; const hr = hourly(S); S.h = p[1]; S.d = p[2]; S.k = 'hour'; S.v = isFinite(hr) ? Math.round(hr) : S.v; Kit.sfx('tap'); load(); };
+$('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ST.cur = +b.dataset.t; S = ST.P[ST.cur]; Kit.sfx('select'); load(); };
+$('rg').addEventListener('input', extra);
+load();
+</script>
+</body>
+</html>

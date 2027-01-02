@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>グッズ交換リスト</title>
+<meta name="theme-color" content="#1f2328">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../../../common/kit.css">
+<link rel="stylesheet" href="../../style.css">
+<!--TITLE:グッズ交換リスト-->
+<style>
+  .k-wrap { max-width: 620px; }
+  .band { display: block; background: var(--soft); color: var(--ink); font-weight: 700; padding: 5px 12px; border-left: 4px solid var(--ink); border-radius: 4px 8px 8px 4px; letter-spacing: .06em; font-size: .9rem; }
+  .sets { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .sets .k-chip { min-height: 34px; padding: 3px 12px; font-size: .85rem; }
+  .pbar { height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; }
+  .pbar i { display: block; height: 100%; background: var(--grass); transition: width .3s; }
+  .cs { font-size: .88rem; color: var(--muted); text-align: center; }
+  .comp { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+  .comp button { position: relative; min-height: 70px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: .82rem; cursor: pointer; display: grid; place-items: center; padding: 6px 4px; line-height: 1.3; }
+  .comp button b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+  .comp .c0 { background: color-mix(in srgb, var(--berry) 10%, var(--card)); border-color: color-mix(in srgb, var(--berry) 45%, var(--line)); }
+  .comp .c1 { background: color-mix(in srgb, var(--grass) 10%, var(--card)); }
+  .comp .c2 { background: color-mix(in srgb, var(--sky) 14%, var(--card)); border-color: color-mix(in srgb, var(--sky) 45%, var(--line)); }
+  .comp .tg { position: absolute; top: -8px; right: -4px; font-size: .62rem; color: var(--on-color); border-radius: 6px; padding: 0 6px; }
+  .comp .c0 .tg { background: var(--berry); } .comp .c2 .tg { background: var(--sky); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .col h3 { margin: 0 0 6px; font-size: .95rem; }
+  .it { display: grid; grid-template-columns: minmax(0, 1fr) auto 22px; gap: 4px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  .it .n { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+  .it .n button { width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; padding: 0; font: inherit; font-size: .8rem; }
+  .it .x { border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .it.done span:first-child { text-decoration: line-through; color: var(--muted); }
+  .add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 6px; }
+  .add input { min-height: 40px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg .k-chip { min-height: 34px; padding: 3px 12px; font-size: .85rem; }
+  .prev { white-space: pre-wrap; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--soft); line-height: 1.8; font-size: .92rem; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .note { font-size: .82rem; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main class="k-wrap">
+  <div class="sets" id="sets"></div>
+  <input class="k-input" id="tt" placeholder="グッズの名前（例：ランダム缶バッジ 第2弾）" maxlength="40">
+  <section class="k-card k-stack">
+    <div class="row" style="justify-content:space-between;align-items:center"><span class="band" style="flex:1">コンプ表（持っている数をタップで入力）</span><button class="k-btn is-small" id="ce">種類を入れる</button></div>
+    <div class="pbar"><i id="cb"></i></div><div class="cs" id="cs"></div>
+    <div class="comp" id="comp"></div>
+    <div class="row"><button class="k-btn is-small" id="cm" aria-pressed="false">減らすモード</button><button class="k-btn is-small is-sun" id="cg">コンプ表から求・譲を作る</button></div>
+  </section>
+  <section class="cols">
+    <div class="k-card"><h3>求</h3><div id="w"></div><div class="add"><input class="k-input" id="wn" placeholder="ほしいもの"><button class="k-btn is-small" data-a="w">追加</button></div></div>
+    <div class="k-card"><h3>譲</h3><div id="g"></div><div class="add"><input class="k-input" id="gn" placeholder="譲れるもの"><button class="k-btn is-small" data-a="g">追加</button></div></div>
+  </section>
+  <section class="k-card k-stack">
+    <span class="band">投稿用の文</span>
+    <div class="seg" id="st"></div>
+    <div class="seg" id="cd"></div>
+    <div class="prev" id="pv"></div>
+    <button class="k-btn is-sun" id="cp">コピー</button>
+  </section>
+  <p class="note">交換が済んだものは名前をタップすると線が引かれ、投稿用の文から外れます。お金のやりとりや住所などの個人情報の扱いには十分ご注意ください。このページから投稿や送信はしません。</p>
+</main>
+<script src="../../../common/kit.js" data-ns="asobibako-otona:" data-home="../../index.html" data-tone="adult"></script>
+<script>
+'use strict';
+Kit.bar({ id: 'koukan', title: 'グッズ交換リスト', help: `
+  <p>ランダムグッズなどの交換用に、ほしいもの（求）と譲れるもの（譲）をまとめます。</p>
+  <p><b>コンプ表</b>：「種類を入れる」でメンバー名や絵柄を並べ、持っている数をタップで入力します。0個は「求」、2個以上は「譲」として色が変わり、「コンプ表から求・譲を作る」でリストに反映できます。</p>
+  <p>投稿用の文は3つの形から選べ、郵送可などの条件も付けられます。グッズごとに複数のリストを分けて管理できます。内容はこの端末の中だけに保存されます。</p>` });
+const $ = id => document.getElementById(id);
+const blank = () => ({ tt: '', w: [], g: [], st: 0, cp: [], cd: [] });
+const ST = Object.assign({ cur: 0, list: [blank()] }, Kit.store.get('koukan', {}));
+let S = ST.list[ST.cur] || (ST.list[0] = blank());
+const FORM = ['【求】\n{w}\n\n【譲】\n{g}', '求 ▶ {w1}\n譲 ▶ {g1}', '＼ 交換お願いします ／\n\n求：\n{w}\n\n譲：\n{g}'];
+const CD = ['郵送可', '手渡し可', '同種交換', 'まとめて歓迎', '詳細はDMで'];
+let txt = '', minus = false;
+const save = () => Kit.store.set('koukan', ST);
+function comp() {
+  const n = S.cp.length, have = S.cp.filter(x => x.c > 0).length;
+  $('comp').innerHTML = S.cp.map((x, i) => `<button class="c${Math.min(2, x.c)}" data-cp="${i}">${x.c === 0 ? '<span class="tg">求</span>' : x.c > 1 ? '<span class="tg">譲</span>' : ''}${Kit.esc(x.n)}<b>${x.c}</b></button>`).join('') || '<p class="note">「種類を入れる」から、メンバー名や絵柄を1行に1つずつ入れてください。</p>';
+  $('cb').style.width = (n ? have / n * 100 : 0) + '%';
+  $('cs').textContent = n ? (have === n ? 'コンプリートしました' : `${have} / ${n} 種類（あと ${n - have}）`) : '';
+  $('cm').textContent = minus ? '増やすモードに戻す' : '減らすモード'; $('cm').setAttribute('aria-pressed', String(minus));
+}
+function list(k) { $(k).innerHTML = S[k].map((x, i) => `<div class="it ${x.d ? 'done' : ''}"><span data-t="${k},${i}" style="cursor:pointer">${Kit.esc(x.n)}</span><span class="n"><button data-m="${k},${i}" aria-label="減らす">−</button>${x.c}<button data-p="${k},${i}" aria-label="増やす">＋</button></span><button class="x" data-x="${k},${i}" aria-label="削除">✕</button></div>`).join('') || '<p class="note">なし</p>'; }
+function draw() {
+  $('sets').innerHTML = ST.list.map((t, i) => `<button class="k-chip" data-l="${i}" aria-pressed="${i === ST.cur}">${Kit.esc(t.tt || '（名前なし）')}</button>`).join('') + '<button class="k-chip" id="nw">＋ 別のグッズ</button>';
+  comp(); list('w'); list('g'); $('tt').value = S.tt;
+  $('st').innerHTML = ['まとめ', '1行', 'お願い'].map((l, i) => `<button class="k-chip" data-s="${i}" aria-pressed="${S.st === i}">${l}</button>`).join('');
+  $('cd').innerHTML = CD.map((c, i) => `<button class="k-chip" data-cd="${i}" aria-pressed="${S.cd.includes(i)}">${c}</button>`).join('');
+  const f = a => a.filter(x => !x.d).map(x => `・${x.n}${x.c > 1 ? ` ×${x.c}` : ''}`).join('\n') || '・なし', f1 = a => a.filter(x => !x.d).map(x => x.n + (x.c > 1 ? `×${x.c}` : '')).join('、') || 'なし';
+  txt = (S.tt ? `${S.tt}\n` : '') + FORM[S.st].replace('{w}', f(S.w)).replace('{g}', f(S.g)).replace('{w1}', f1(S.w)).replace('{g1}', f1(S.g));
+  if (S.cd.length) txt += `\n\n${S.cd.slice().sort().map(i => CD[i]).join('／')}`;
+  $('pv').textContent = txt; save();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-t]'); if (!b) return; const d = b.dataset; const at = v => { const [k, i] = v.split(','); return [k, +i]; };
+  if (d.l != null) { ST.cur = +d.l; S = ST.list[ST.cur]; Kit.sfx('select'); draw(); }
+  else if (b.id === 'nw') { if (ST.list.length >= 12) return; ST.list.push(blank()); ST.cur = ST.list.length - 1; S = ST.list[ST.cur]; draw(); }
+  else if (d.a) { const inp = $(d.a + 'n'), n = inp.value.trim(); if (!n) return; const ex = S[d.a].find(x => x.n === n && !x.d); if (ex) ex.c++; else S[d.a].push({ n, c: 1, d: false }); inp.value = ''; Kit.sfx('pop'); draw(); }
+  else if (d.p) { const [k, i] = at(d.p); S[k][i].c++; draw(); }
+  else if (d.m) { const [k, i] = at(d.m); S[k][i].c = Math.max(1, S[k][i].c - 1); draw(); }
+  else if (d.x) { const [k, i] = at(d.x); S[k].splice(i, 1); draw(); }
+  else if (d.t) { const [k, i] = at(d.t); S[k][i].d = !S[k][i].d; if (S[k][i].d) Kit.sfx('good'); draw(); }
+  else if (d.s) { S.st = +d.s; draw(); }
+  else if (d.cd) { const i = +d.cd, k = S.cd.indexOf(i); k >= 0 ? S.cd.splice(k, 1) : S.cd.push(i); draw(); }
+  else if (d.cp) { const x = S.cp[+d.cp], was = x.c; x.c = Math.max(0, x.c + (minus ? -1 : 1)); Kit.sfx(minus ? 'tap' : 'pop'); draw(); if (!minus && was === 0 && S.cp.every(y => y.c > 0)) { Kit.sfx('win'); Kit.confetti(); } }
+  else if (b.id === 'cm') { minus = !minus; comp(); }
+  else if (b.id === 'cg') { if (!S.cp.length) return; S.w = S.cp.filter(x => x.c === 0).map(x => ({ n: x.n, c: 1, d: false })); S.g = S.cp.filter(x => x.c > 1).map(x => ({ n: x.n, c: x.c - 1, d: false })); Kit.sfx('good'); Kit.toast('求・譲を作りました'); draw(); }
+  else if (b.id === 'ce') {
+    const ta = Kit.el(`<textarea class="k-input" style="min-height:180px" placeholder="1行に1種類">${Kit.esc(S.cp.map(x => x.n).join('\n'))}</textarea>`);
+    Kit.modal({ title: '種類を入れる（1行に1つ）', body: ta, actions: [{ label: 'やめる' }, { label: '決める', primary: true, onClick: () => { const ns = ta.value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 80); S.cp = ns.map(n => ({ n, c: (S.cp.find(x => x.n === n) || { c: 0 }).c })); draw(); } }] });
+  }
+});
+['wn', 'gn'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector(`[data-a="${id[0]}"]`).click(); }));
+$('tt').addEventListener('input', () => { S.tt = $('tt').value; draw(); });
+$('sets').addEventListener('contextmenu', e => { const b = e.target.closest('[data-l]'); if (!b || ST.list.length < 2) return; e.preventDefault(); Kit.ask('このリストを削除しますか？', '削除', 'やめる').then(y => { if (y) { ST.list.splice(+b.dataset.l, 1); ST.cur = 0; S = ST.list[0]; draw(); } }); });
+$('cp').onclick = () => navigator.clipboard?.writeText(txt).then(() => { Kit.sfx('good'); Kit.toast('コピーしました'); }, () => Kit.toast('コピーできませんでした'));
+draw();
+</script>
+</body>
+</html>
