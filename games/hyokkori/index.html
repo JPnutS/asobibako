@@ -77,6 +77,19 @@ button,input,select,textarea{font:inherit;color:inherit}
   .stage{position:relative;border:4px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 6px 0 var(--line);touch-action:none;user-select:none;-webkit-user-select:none;background:#8fd16f}
   .stage canvas{display:block;width:100%;cursor:pointer}
   .stage.fever{box-shadow:0 6px 0 var(--line),0 0 0 4px #ffd23c,0 0 24px 6px #ff9ad6}
+  .mfx{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:radial-gradient(circle,#1a1430b0 20%,#1a1430e8);animation:k-fade .2s}
+  .mfx .rays{position:absolute;width:150vmax;height:150vmax;background:repeating-conic-gradient(#fff3 0 9deg,#fff0 9deg 18deg);animation:fx-spin 8s linear infinite;border-radius:50%}
+  .mfx .box{position:relative;display:grid;justify-items:center;gap:6px;text-align:center}
+  .mfx .mdl{position:relative;width:150px;height:190px;animation:mdrop .6s cubic-bezier(.3,1.6,.5,1)}
+  .mfx .mdl i{position:absolute;top:0;width:44px;height:90px;border:4px solid #2a2238;background:#4cb8ff}
+  .mfx .mdl i:first-child{left:30px;transform:skewX(14deg);background:#ff5d8f}.mfx .mdl i:nth-child(2){right:30px;transform:skewX(-14deg)}
+  .mfx .mdl b{position:absolute;left:5px;bottom:0;width:140px;height:140px;border-radius:50%;border:5px solid #2a2238;box-shadow:inset 0 0 0 10px #fff6,0 6px 0 #2a2238;display:grid;place-items:center;animation:mshine 1.2s .5s}
+  .mfx .mdl span{font:400 4rem/1 var(--display);color:#fff;text-shadow:0 0 0 #0000,3px 3px 0 #2a2238,-3px 3px 0 #2a2238,3px -3px 0 #2a2238,-3px -3px 0 #2a2238,0 4px 0 #2a2238,0 -4px 0 #2a2238,4px 0 0 #2a2238,-4px 0 0 #2a2238}
+  .mfx strong{font-family:var(--display);font-weight:400;font-size:clamp(2.4rem,12vw,3.6rem);line-height:1.15;color:#ffd23c;letter-spacing:.02em;animation:fx-zoom .5s .25s backwards cubic-bezier(.3,1.8,.5,1);
+    text-shadow:3px 3px 0 #2a2238,-3px 3px 0 #2a2238,3px -3px 0 #2a2238,-3px -3px 0 #2a2238,0 4px 0 #2a2238,0 -4px 0 #2a2238,4px 0 0 #2a2238,-4px 0 0 #2a2238,0 8px 0 #2a2238}
+  .mfx small{font-weight:900;font-size:1.4rem;color:#fff;text-shadow:2px 2px 0 #2a2238,-2px 2px 0 #2a2238,2px -2px 0 #2a2238,-2px -2px 0 #2a2238}
+  @keyframes mdrop{from{transform:translateY(-60vh) rotate(-20deg)}}
+  @keyframes mshine{40%{filter:brightness(1.5)}}
   .res{display:grid;gap:8px;text-align:center;justify-items:center}
   .res .md{font-size:4rem;line-height:1;animation:k-pop .35s}
   .res .sc{font-family:var(--display);font-size:2.2rem;line-height:1.1}
@@ -337,10 +350,19 @@ function drawHole(g,w,h,H,t){const rise=riseOf(H,t);
   if(rise>.85&&(H.kind==='ham'||H.kind==='bear'||H.kind==='bad')){const u=h.u,c=H.kind==='ham'?'#f2a65a':H.kind==='bear'?'#a0693f':'#8a5d3b';for(const s of[-1,1]){ell(g,h.x+s*.22*u,h.y+h.ry*.2,.1*u,.07*u,c,u*.035);g.strokeStyle=OUT;g.lineWidth=u*.02;for(const d of[-1,1]){g.beginPath();g.moveTo(h.x+s*.22*u+d*.035*u,h.y+h.ry*.2+.02*u);g.lineTo(h.x+s*.22*u+d*.035*u,h.y+h.ry*.2+.065*u);g.stroke()}}}}
 
 /* ===== ピコピコ ハンマー ===== */
-function drawHammer(g,x,y,k,u,gold){g.save();g.translate(x+u*.55,y+u*.5);const a=k<.35?-1.1+k/.35*1.5:.4-(k-.35)*.6;g.rotate(a);g.globalAlpha=k>.6?1-(k-.6)/.4:1;
-  g.fillStyle='#ffc93c';g.strokeStyle=OUT;g.lineWidth=u*.04;g.beginPath();g.roundRect(-u*.05,-u*.02,u*.1,u*.75,u*.04);g.fill();g.stroke();
-  g.translate(0,-u*.02);const hx=u*.62,hy=u*.3;g.beginPath();g.roundRect(-hx*.5-u*.55,-hy/2,hx,hy,hy*.4);g.fillStyle=gold?'#ffd23c':'#ff5d5d';g.fill();g.stroke();
-  g.fillStyle='#fff';g.fillRect(-hx*.5-u*.55+hx*.18,-hy/2+u*.02,hx*.12,hy-u*.04);g.fillRect(-hx*.5-u*.55+hx*.7,-hy/2+u*.02,hx*.12,hy-u*.04);
+function drawHammer(g,x,y,k,u,gold){const L=u*.9,hit=-Math.PI/4;g.save();g.translate(x+L*.707,y+L*.707);
+  const a=k<.3?hit+1.25*(1-k/.3)*(1-k/.3):hit+Math.sin(Math.min(1,(k-.3)/.25)*Math.PI)*.18;g.rotate(a);g.globalAlpha=k>.65?1-(k-.65)/.35:1;
+  const hw=u*.78,hh=u*.4,lw=u*.045;g.strokeStyle=OUT;g.lineWidth=lw;g.lineJoin='round';
+  /* え（にぎり から あたまの まんなかまで） */
+  g.fillStyle='#ffc93c';g.beginPath();g.roundRect(-u*.055,-L,u*.11,L+u*.06,u*.05);g.fill();g.stroke();
+  g.fillStyle='#ff8a3d';g.beginPath();g.roundRect(-u*.075,-u*.2,u*.15,u*.26,u*.06);g.fill();g.stroke();
+  /* あたま（よこむきの たる。え に ささっている） */
+  g.translate(0,-L);const main=gold?'#ffd23c':'#ff5d5d',dark=gold?'#e0a800':'#d63a4a';
+  g.beginPath();g.roundRect(-hw/2,-hh/2,hw,hh,hh*.35);g.fillStyle=main;g.fill();
+  g.save();g.clip();g.fillStyle=dark;g.fillRect(-hw/2,-hh/2,hw*.16,hh);g.fillRect(hw/2-hw*.16,-hh/2,hw*.16,hh);
+  g.fillStyle='#fff';g.fillRect(-hw/2+hw*.22,-hh/2,hw*.09,hh);g.fillRect(hw/2-hw*.31,-hh/2,hw*.09,hh);
+  g.fillStyle='rgba(255,255,255,.45)';g.fillRect(-hw/2,-hh/2+hh*.12,hw,hh*.16);g.restore();
+  g.beginPath();g.roundRect(-hw/2,-hh/2,hw,hh,hh*.35);g.stroke();
   g.restore();g.globalAlpha=1}
 
 /* ===== つぶ・もじ ===== */
@@ -423,12 +445,16 @@ function hit(i){const H=G.holes[i],h=G.lo.holes[i],t=G.gt,w=H.kind,hy=h.y-h.u*.5
   floatTxt(h.x,hy-h.u*.2,'+'+p,w==='star'?'#ffe14d':mul>1?'#ff9ad6':'#fff',h.u*(p>=3?.45:.36));
   if(G.combo>=3&&G.combo%5===0)floatTxt(G.lo.W/2,G.lo.H*.5,G.combo+' れんぞく！','#ffb347',G.lo.W*.07);
   H.leaveAt=t+.38;paint();bumpPill()}
+function medalFx(m,s){return new Promise(res=>{const col=[null,['#f3b27a','#c8743c','#9a5426'],['#f4f7fb','#c3ccd8','#8d99aa'],['#fff3a0','#ffc93c','#d99a00']][m];
+  const d=Kit.el(`<div class="mfx"><div class="rays"></div><div class="box"><div class="mdl"><i></i><i></i><b style="background:radial-gradient(circle at 35% 30%,${col[0]},${col[1]} 55%,${col[2]})"><span>${m===3?'1':m===2?'2':'3'}</span></b></div><strong>${MNAME[m]}メダル！</strong><small>${s}てん</small></div></div>`);
+  document.body.appendChild(d);if(snd())Kit.play([[523,.1,0],[659,.1,.1],[784,.1,.2],[1047,.35,.3]]);try{Fx.fireworks(m*3)}catch(_){}
+  const done=()=>{if(d.isConnected){d.remove();res()}};setTimeout(done,2100);d.addEventListener('pointerdown',done)})}
 async function finish(){if(G.ended)return;G.ended=true;G.endAt=performance.now();G.fever=false;$('stage').classList.remove('fever');const t=G.gt;for(const H of G.holes)if(H.kind&&H.leaveAt>t)H.leaveAt=t;
   T(1400,.12,'square',.06);T(1400,.3,'square',.06,.16);paint();
   const g0=G;await new Promise(r=>setTimeout(r,1300));if(G!==g0)return;
   const L=G.L,s=G.score,m=medalOf(L,s),old=BEST[L.id]||0,rec=s>old;if(rec){BEST[L.id]=s;Kit.store.set('hyokkori:best',BEST)}
   stop();
-  if(m){try{await Fx.clear(m,`${MNAME[m]} メダル！`,`${s}てん`)}catch(_){}}else if(rec&&s>0){try{Fx.fireworks(4)}catch(_){}}
+  if(m){await medalFx(m,s)}else if(rec&&s>0){try{Fx.fireworks(4)}catch(_){}}
   if(G!==g0)return;
   const nx=m<3?`<div class="nx">${MEDAL[m+1]} ${MNAME[m+1]}メダルまで あと ${L.medal[m]-s}てん</div>`:'<div class="nx">すごい！ いちばん うえの メダルだよ</div>';
   const v=await Kit.modal({title:m?'やったね！':'タイム アップ',html:`<div class="res"><div class="md">${m?MEDAL[m]:'🐹'}</div><div class="sc">${s}てん</div>${rec&&old?'<span class="nr">しんきろく！</span>':''}<div class="st"><span>🐹×${G.cnt.ham}</span><span>⭐×${G.cnt.star}</span>${L.bear?`<span>🐻×${G.cnt.bear}</span>`:''}<span>⏰×${G.cnt.clock}</span><span>🦔×${G.cnt.bad}</span></div><div class="st"><span>さいこう ${G.maxc}れんぞく</span><span>${L.name}の さいこう ${BEST[L.id]||0}てん</span></div>${nx}</div>`,actions:[{label:'むずかしさ',value:0},{label:'もういちど',value:1,cls:'is-sun'}]});
