@@ -18,7 +18,7 @@ self.ASOBI_GAMES = [
   { id: 'irotsunagi', cat: 'play', name: 'おなじ いろ つなぎ', icon: '🔗', color: 'grape', tag: '一人で', who: '1人', desc: 'おなじ いろの たまを、せんが まじわらないように ぜんぶ つなごう' },
   { id: 'slide', cat: 'play', name: 'スライド パズル', icon: '🧩', color: 'grass', tag: '一人で', who: '1人', desc: 'タイルを すべらせて え を もとどおりに。12ステージ。じぶんの しゃしんも パズルに できるよ' },
   { id: 'block', cat: 'play', name: 'ぽよん ブロック', icon: '🧱', color: 'grape', tag: '一人で', who: '1人', desc: 'パドルで ボールを はねかえして ブロックを こわそう。💣や はがねの ブロックも。30ステージ' },
-  { id: 'hyokkori', cat: 'play', name: 'ひょっこり タッチ', icon: '🐹', color: 'grass', tag: '一人で', who: '1人', desc: 'あなから でてくる 🐹を タッチ！ 🦔は さわっちゃ だめ。やさしい・ふつう・むずかしい の 3つ。30びょうで メダルを めざそう' },
+  { id: 'hyokkori', cat: 'play', name: 'ひょっこり タッチ', icon: '🐹', color: 'grass', tag: 'みんなで', who: '1人', online: '2〜4人', desc: 'あなから でてくる 🐹を タッチ！ 🦔は さわっちゃ だめ。30びょうで メダルを めざそう。オンラインで たいせん・きょうりょくも できるよ' },
   { id: 'sujipuzzle', cat: 'play', name: 'すうじ ならべ パズル', icon: '🔢', color: 'sky', tag: '一人で', who: '1人', desc: 'たて・よこ・わくに おなじものが はいらないように うめよう。すうじ・くだもの・どうぶつ。30ステージ' },
   { id: 'daruma', cat: 'play', name: 'だるまさんが ころんだ', icon: '🙈', color: 'orange', tag: '一人で', who: '1人', desc: 'おにが ふりむいたら ぴたっと とまろう。こうえん・うみべ・ゆきの ひ 15レベル' },
   { id: 'takara', cat: 'play', name: 'たから さがし', icon: '💎', color: 'sun', tag: '一人で', who: '1〜2人', desc: 'しまを ほって たからを さがそう。「あつい・つめたい」が ヒント。24の しま' },
