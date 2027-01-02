@@ -85,7 +85,7 @@ Kit.bar({ id: 'lban', title: 'L判プリント', help: `
   <p><b>入れ方</b>：向きが合わない写真（縦の写真を横のL判にするときなど）の入れ方です。</p>
   <p>・<b>余白つき</b>：写真は切らずに全部入れて、余白をつけます。<br>
   ・<b>2枚ならべ</b>：同じ向きの写真を2枚ずつ並べて1枚にします。ほとんど切れず、紙も半分で済みます。<br>
-  ・<b>3枚ならべ</b>：3枚ずつ並べて1枚にします。1枚ずつが細長くなるので、左右（縦のL判では上下）が切れます。写真をタップして位置や大きさを調整してください。<br>
+  ・<b>3枚ならべ</b>：3枚ずつ並べて1枚にします。並び順は、写真をタップして選んだ写真を「左へ」「右へ」で動かして変えられます（2枚ならべも同じ）。1枚ずつが細長くなるので、左右（縦のL判では上下）が切れます。写真をタップして位置や大きさを調整してください。<br>
   ・<b>切り取り</b>：紙いっぱいに切り取ります。大きく切れるので、位置を調整してください。</p>
   <p><b>拡大・縮小と位置</b>：写真をタップすると大きく表示されます。2本指でつまむか、下のつまみで大きさを変えられ、ドラッグで位置を動かせます。小さくしたときの余白は「余白」で選んだもので塗ります。「左右中央」「上下中央」で、ワンタッチで真ん中に合わせられます。</p>
   <p><b>余白</b>：「ぼかし」は同じ写真をぼかして背景にします。「写真の色」は写真の端の色でなじませます。</p>
@@ -264,6 +264,7 @@ function openEdit(job) {
     <canvas id="big"></canvas>
     <div class="hint" style="margin-top:8px">ドラッグで位置、2本指でつまむと大きさを変えられます。${job.length > 1 ? 'それぞれの写真を別々に動かせます。中央合わせは、最後に触った写真に効きます。' : ''}</div>
     <div class="zoom"><span style="min-width:auto">大きさ</span><input type="range" id="zr" min="30" max="400" step="1"><span id="zv"></span></div>
+    ${job.length > 1 ? '<div class="edit-row"><span class="hint" style="flex:1 1 100%">並び順：写真をタップして選び、動かします</span><button class="k-btn is-small" data-a="mvA"></button><button class="k-btn is-small" data-a="mvB"></button></div>' : ''}
     <div class="orient"><span>この写真の向き</span><span class="seg" id="or"></span></div>
     <div class="edit-row">
       <button class="k-btn is-small" data-a="cx">左右中央</button>
@@ -277,8 +278,24 @@ function openEdit(job) {
   const m = Kit.modal({ title: '大きく見る', body, actions: [{ label: '閉じる', primary: true, onClick: () => renderAll() }] });
   const big = body.querySelector('#big'), zr = body.querySelector('#zr'), zv = body.querySelector('#zv');
   let last = null;
+  const mvA = body.querySelector('[data-a="mvA"]'), mvB = body.querySelector('[data-a="mvB"]');
+  // 並び順の入れ替え：この1枚の中と、全体の並び（photos）の両方で入れ替えると、まとまり方は変わらない
+  const move = d => {
+    const i = job.indexOf(cur), j = i + d; if (j < 0 || j >= job.length) return;
+    const pi = photos.indexOf(job[i]), pj = photos.indexOf(job[j]);
+    [job[i], job[j]] = [job[j], job[i]]; [photos[pi], photos[pj]] = [photos[pj], photos[pi]]; paint();
+  };
+  if (mvA) { mvA.onclick = () => move(-1); mvB.onclick = () => move(1); }
   const paint = () => {
-    last = render(job, 1100); big.width = last.width; big.height = last.height; big.getContext('2d').drawImage(last, 0, 0);
+    last = render(job, 1100); big.width = last.width; big.height = last.height;
+    const bx = big.getContext('2d'); bx.drawImage(last, 0, 0);
+    if (job.length > 1) {   // 選んでいる写真に枠（画面の表示だけ。保存する画像には入らない）
+      const a = last.areas.find(x => x.p === cur);
+      bx.save(); bx.strokeStyle = 'rgba(0,0,0,.55)'; bx.lineWidth = 16; bx.strokeRect(a.x + 8, a.y + 8, a.w - 16, a.h - 16); bx.strokeStyle = '#fff'; bx.lineWidth = 6; bx.strokeRect(a.x + 8, a.y + 8, a.w - 16, a.h - 16); bx.restore();
+      const i = job.indexOf(cur), wide = last.width >= last.height;
+      mvA.textContent = wide ? '← 左へ' : '↑ 上へ'; mvB.textContent = wide ? '右へ →' : '下へ ↓';
+      mvA.disabled = i === 0; mvB.disabled = i === job.length - 1;
+    }
     zr.value = Math.round(cur.z * 100); zv.textContent = Math.round(cur.z * 100) + '%';
   };
   const orBox = body.querySelector('#or');
